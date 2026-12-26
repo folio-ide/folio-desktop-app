@@ -1274,3 +1274,112 @@ pub const IMAGE_ACTION_REMOVE_FROM_TEXT: MessageKey =
 /// Image notification action: send to agent.
 pub const IMAGE_ACTION_SEND_TO_AGENT: MessageKey =
     MessageKey::from_static("image.action.send_to_agent");
+
+/// Bibliography citation diagnostic: missing key title.
+pub const BIB_CITATION_MISSING_TITLE: MessageKey =
+    MessageKey::from_static("bib.citation.missing.title");
+/// Bibliography citation diagnostic: missing key detail without suggestion.
+pub const BIB_CITATION_MISSING_DETAIL: MessageKey =
+    MessageKey::from_static("bib.citation.missing.detail");
+/// Bibliography citation diagnostic: missing key detail with similar key suggestion.
+pub const BIB_CITATION_MISSING_SUGGEST_DETAIL: MessageKey =
+    MessageKey::from_static("bib.citation.missing.suggest_detail");
+/// Bibliography citation quick-fix: replace with suggested key.
+pub const BIB_ACTION_REPLACE_KEY: MessageKey =
+    MessageKey::from_static("bib.action.replace_key");
+/// Bibliography import modal title.
+pub const BIB_IMPORT_TITLE: MessageKey = MessageKey::from_static("bib.import.title");
+/// Bibliography import summary line.
+pub const BIB_IMPORT_SUMMARY: MessageKey = MessageKey::from_static("bib.import.summary");
+/// Bibliography import duplicate count title.
+pub const BIB_IMPORT_DUPLICATES_TITLE: MessageKey =
+    MessageKey::from_static("bib.import.duplicates.title");
+/// Bibliography import duplicate count subtitle.
+pub const BIB_IMPORT_DUPLICATES_DESC: MessageKey =
+    MessageKey::from_static("bib.import.duplicates.desc");
+/// Bibliography import compare button.
+pub const BIB_IMPORT_COMPARE: MessageKey = MessageKey::from_static("bib.import.compare");
+/// Bibliography import hide comparison button.
+pub const BIB_IMPORT_HIDE_COMPARE: MessageKey =
+    MessageKey::from_static("bib.import.hide_compare");
+/// Bibliography import existing label in comparison.
+pub const BIB_IMPORT_EXISTING_LABEL: MessageKey =
+    MessageKey::from_static("bib.import.existing_label");
+/// Bibliography import incoming label in comparison.
+pub const BIB_IMPORT_INCOMING_LABEL: MessageKey =
+    MessageKey::from_static("bib.import.incoming_label");
+/// Bibliography import confirm button.
+pub const BIB_IMPORT_ADD_COUNT: MessageKey = MessageKey::from_static("bib.import.add_count");
+/// Bibliography import cancel button.
+pub const BIB_IMPORT_CANCEL: MessageKey = MessageKey::from_static("bib.import.cancel");
+/// Bibliography import button in sidebar/header.
+pub const BIB_IMPORT_OPEN: MessageKey = MessageKey::from_static("bib.import.open");
+/// Bibliography import success toast.
+pub const BIB_IMPORT_DONE: MessageKey = MessageKey::from_static("bib.import.done");
+
+/// Bibliography studio: subtitle.
+pub const BIB_STUDIO_SUBTITLE: MessageKey = MessageKey::from_static("bib.studio.subtitle");
+/// Bibliography studio: use another BibTeX file button.
+pub const BIB_STUDIO_USE_OTHER_BIB: MessageKey =
+    MessageKey::from_static("bib.studio.use_other_bib");
+/// Bibliography studio: add source button.
+pub const BIB_STUDIO_ADD_SOURCE: MessageKey = MessageKey::from_static("bib.studio.add_source");
+/// Bibliography studio: search input placeholder.
+pub const BIB_STUDIO_SEARCH_PLACEHOLDER: MessageKey =
+    MessageKey::from_static("bib.studio.search_placeholder");
+/// Bibliography studio: filter tab All.
+pub const BIB_STUDIO_FILTER_ALL: MessageKey = MessageKey::from_static("bib.studio.filter.all");
+/// Bibliography studio: filter tab Cited.
+pub const BIB_STUDIO_FILTER_CITED: MessageKey =
+    MessageKey::from_static("bib.studio.filter.cited");
+/// Bibliography studio: filter tab Uncited.
+pub const BIB_STUDIO_FILTER_UNCITED: MessageKey =
+    MessageKey::from_static("bib.studio.filter.uncited");
+/// Bibliography studio: singular citation count.
+pub const BIB_STUDIO_CITE_ONE: MessageKey = MessageKey::from_static("bib.studio.cite_one");
+/// Bibliography studio: plural citation count.
+pub const BIB_STUDIO_CITE_MANY: MessageKey = MessageKey::from_static("bib.studio.cite_many");
+/// Bibliography studio: uncited badge.
+pub const BIB_STUDIO_UNCITED_BADGE: MessageKey =
+    MessageKey::from_static("bib.studio.uncited_badge");
+/// Bibliography studio: empty state.
+pub const BIB_STUDIO_EMPTY: MessageKey = MessageKey::from_static("bib.studio.empty");
+/// Bibliography studio: menu copy key.
+pub const BIB_STUDIO_MENU_COPY_KEY: MessageKey =
+    MessageKey::from_static("bib.studio.menu.copy_key");
+/// Bibliography studio: menu insert citation.
+pub const BIB_STUDIO_MENU_INSERT: MessageKey = MessageKey::from_static("bib.studio.menu.insert");
+/// Bibliography studio: menu open references.bib.
+pub const BIB_STUDIO_MENU_OPEN_BIB: MessageKey =
+    MessageKey::from_static("bib.studio.menu.open_bib");
+/// Bibliography studio: menu delete entry.
+pub const BIB_STUDIO_MENU_DELETE: MessageKey = MessageKey::from_static("bib.studio.menu.delete");
+/// Bibliography studio: add source modal title.
+pub const BIB_STUDIO_ADD_TITLE: MessageKey = MessageKey::from_static("bib.studio.add.title");
+/// Bibliography studio: add source modal key label.
+pub const BIB_STUDIO_ADD_KEY: MessageKey = MessageKey::from_static("bib.studio.add.key");
+/// Bibliography studio: add source modal title field.
+pub const BIB_STUDIO_ADD_FIELD_TITLE: MessageKey =
+    MessageKey::from_static("bib.studio.add.field_title");
+/// Bibliography studio: add source modal author field.
+pub const BIB_STUDIO_ADD_AUTHOR: MessageKey = MessageKey::from_static("bib.studio.add.author");
+/// Bibliography studio: add source modal venue field.
+pub const BIB_STUDIO_ADD_VENUE: MessageKey = MessageKey::from_static("bib.studio.add.venue");
+/// Bibliography studio: add source modal year field.
+pub const BIB_STUDIO_ADD_YEAR: MessageKey = MessageKey::from_static("bib.studio.add.year");
+/// Bibliography studio: add source confirm button.
+pub const BIB_STUDIO_ADD_CONFIRM: MessageKey = MessageKey::from_static("bib.studio.add.confirm");
+
+/// Bibliography backup: missing references.bib title.
+pub const BIB_BACKUP_MISSING_TITLE: MessageKey =
+    MessageKey::from_static("bib.backup.missing.title");
+/// Bibliography backup: missing references.bib detail.
+pub const BIB_BACKUP_MISSING_DETAIL: MessageKey =
+    MessageKey::from_static("bib.backup.missing.detail");
+/// Bibliography backup: restore button.
+pub const BIB_BACKUP_RESTORE: MessageKey = MessageKey::from_static("bib.backup.restore");
+/// Bibliography backup: create empty button.
+pub const BIB_BACKUP_CREATE_EMPTY: MessageKey =
+    MessageKey::from_static("bib.backup.create_empty");
+/// Bibliography backup: restored toast.
+pub const BIB_BACKUP_RESTORED: MessageKey = MessageKey::from_static("bib.backup.restored");

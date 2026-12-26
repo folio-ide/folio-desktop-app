@@ -174,6 +174,26 @@ impl FolioShell {
                         }
                     }
                 }
+                let active_cite_keys: std::collections::HashSet<String> = diags
+                    .iter()
+                    .filter(|d| d.code().as_str() == "folio.missing_citation")
+                    .map(|d| format!("{}:{}:{}", d.document_id().as_str(), d.span().start(), d.span().end()))
+                    .collect();
+                self.notified_citation_keys
+                    .retain(|k| !k.starts_with(&prefix) || active_cite_keys.contains(k));
+                for d in &diags {
+                    if d.code().as_str() == "folio.missing_citation" {
+                        let k = format!(
+                            "{}:{}:{}",
+                            d.document_id().as_str(),
+                            d.span().start(),
+                            d.span().end()
+                        );
+                        if self.notified_citation_keys.insert(k) {
+                            self.pending_citation_toasts.push_back(d.clone());
+                        }
+                    }
+                }
                 self.diagnostics = diags;
                 self.sync_all_editor_diagnostics(cx);
             }

@@ -147,23 +147,28 @@ impl FolioShell {
             .active_doc()
             .map(|id| id.as_str().to_owned())
             .unwrap_or_default();
-        let in_bib = Path::new(&active_rel)
-            .extension()
-            .is_some_and(|ext| ext.eq_ignore_ascii_case("bib"));
+        let in_bib = !self.settings_open
+            && !self.project_settings_open
+            && !self.assets_catalog_open
+            && !self.diagrams_studio_open
+            && self.bibliography_studio_open;
         let in_style = !self.settings_open
             && !self.assets_catalog_open
             && !self.diagrams_studio_open
+            && !self.bibliography_studio_open
             && !self.project_settings_open
             && (self.pdf_studio.open || active_rel.ends_with("style.typ"));
         let in_proj_cfg = !self.settings_open
             && !self.assets_catalog_open
             && !self.diagrams_studio_open
+            && !self.bibliography_studio_open
             && (self.project_settings_open
                 || active_rel == ".folio/config.toml"
                 || active_rel == "doc.toml");
         let in_doc = !self.settings_open
             && !self.assets_catalog_open
             && !self.diagrams_studio_open
+            && !self.bibliography_studio_open
             && !self.project_settings_open
             && self.doc_viewer_open;
         let in_assets = !self.settings_open && !self.project_settings_open && self.assets_catalog_open;
@@ -197,7 +202,7 @@ impl FolioShell {
                 (counts.bib_entries > 0).then_some(counts.bib_entries),
                 in_bib,
                 cx.listener(|this, _, win, cx| {
-                    this.open_workspace_rel_if_exists(Path::new("references.bib"), win, cx);
+                    this.open_bibliography_studio(win, cx);
                 }),
                 cx,
             ))
@@ -294,7 +299,7 @@ impl FolioShell {
             ))
     }
 
-    fn open_workspace_rel_if_exists(
+    pub(crate) fn open_workspace_rel_if_exists(
         &mut self,
         rel: &Path,
         window: &mut gpui_kit::Window,
@@ -308,6 +313,7 @@ impl FolioShell {
             self.settings_open = false;
             self.assets_catalog_open = false;
             self.diagrams_studio_open = false;
+            self.bibliography_studio_open = false;
             self.doc_viewer_open = false;
             self.pdf_studio.open = false;
             self.open_document_path(rel, window, cx);

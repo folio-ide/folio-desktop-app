@@ -80,6 +80,7 @@ impl FolioShell {
     /// Opens Project Settings (`Archivos y orden`).
     pub(crate) fn open_project_settings(&mut self, cx: &mut Context<Self>) {
         self.project_settings_open = true;
+        self.bibliography_studio_open = false;
         self.diagrams_studio_open = false;
         self.assets_catalog_open = false;
         self.doc_viewer_open = false;
