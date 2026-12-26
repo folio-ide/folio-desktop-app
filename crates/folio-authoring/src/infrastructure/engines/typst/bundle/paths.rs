@@ -44,8 +44,13 @@ fn match_typst_path_literal(src: &str, pos: usize) -> Option<(usize, usize, &str
         pos + "import".len()
     } else if rest.starts_with("include") {
         pos + "include".len()
-    } else if rest.starts_with("image") {
-        let mut idx = pos + "image".len();
+    } else if rest.starts_with("image") || rest.starts_with("bibliography") {
+        let kw_len = if rest.starts_with("image") {
+            "image".len()
+        } else {
+            "bibliography".len()
+        };
+        let mut idx = pos + kw_len;
         while idx < bytes.len() && bytes[idx].is_ascii_whitespace() {
             idx += 1;
         }
@@ -58,6 +63,7 @@ fn match_typst_path_literal(src: &str, pos: usize) -> Option<(usize, usize, &str
     };
 
     if !rest.starts_with("image")
+        && !rest.starts_with("bibliography")
         && !src[after_kw..]
             .chars()
             .next()

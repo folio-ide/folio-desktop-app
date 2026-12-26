@@ -11,11 +11,13 @@ pub mod core;
 pub mod i18n;
 
 pub use core::{
-    Analyzer, CompiledDocument, CoreError, Diagnostic, DiagnosticCode, DiagnosticRule,
-    DiagnosticSource, DocumentEngine, DocumentFormat, DocumentId, DocumentSnapshot,
-    EngineCapabilities, EngineId, ExportFormat, OutlineItem, PreviewPage, RenderedContent,
-    Severity, SourcePosition, SourceSpan, WorkspaceFileResolver,
-    EquationCommandIssue, EquationSpan, extract_equation_spans, find_unrecognized_equation_command,
+    Analyzer, BibEntry, BibEntryMetadata, BibMergePlan, CitationHit, CompiledDocument, CoreError,
+    Diagnostic, DiagnosticCode, DiagnosticRule, DiagnosticSource, DocumentEngine, DocumentFormat,
+    DocumentId, DocumentSnapshot, EngineCapabilities, EngineId, EquationCommandIssue, EquationSpan,
+    ExportFormat, OutlineItem, PreviewPage, RenderedContent, Severity, SourcePosition, SourceSpan,
+    WorkspaceFileResolver, append_bibtex_entries, extract_bib_metadata, extract_citation_hits,
+    extract_equation_spans, find_unrecognized_equation_command, parse_bibtex_entries,
+    parse_citation_key_at, plan_bibtex_merge, remove_bibtex_entry, suggest_similar_bib_key,
     try_parse_inline_math,
 };
 

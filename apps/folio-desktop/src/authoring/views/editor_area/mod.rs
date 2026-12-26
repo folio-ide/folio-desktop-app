@@ -2,6 +2,7 @@
 
 
 mod assets_catalog;
+mod bibliography_studio;
 mod diagrams_studio;
 mod document_viewer;
 mod pdf_studio_host;
@@ -10,6 +11,7 @@ mod project_settings;
 pub(crate) use self::assets_catalog::{
     AssetCatalogItem, AssetsFormatFilter, scan_workspace_assets,
 };
+pub(crate) use self::bibliography_studio::BibFilter;
 pub(crate) use self::diagrams_studio::{DiagramKind, DiagramOutputFormat, DiagramsRightTab};
 pub(crate) use self::project_settings::{
     ProjectOrderFileItem, compare_by_part_and_name, describe_uncommitted_order_change,
@@ -46,6 +48,12 @@ impl FolioShell {
         }
         if self.assets_catalog_open {
             return self.render_assets_catalog(window, cx);
+        }
+        if self.bibliography_studio_open {
+            return crate::shell::render::home::motion::section_fade_in(
+                "ide-view-bibliography",
+                self.render_bibliography_studio(window, cx),
+            );
         }
         if self.project_settings_open {
             return self.render_project_settings(window, cx);

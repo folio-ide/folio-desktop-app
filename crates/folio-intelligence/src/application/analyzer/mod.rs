@@ -1,5 +1,6 @@
 //! Unified diagnostics pipeline and cross-document Docs-as-Code rules for Folio.
 
+pub mod bibliography;
 pub mod image_assets;
 mod pipeline;
 pub mod rules;
@@ -8,6 +9,7 @@ pub mod typst_blocks;
 pub mod typst_equations;
 
 pub use folio_kernel;
+pub use bibliography::{BibliographyCitationRule, CODE_MISSING_CITATION};
 pub use image_assets::{CODE_OUTSIDE_PROJECT_IMAGE, CODE_REMOTE_IMAGE, ImageSourceRule};
 pub use pipeline::FolioAnalyzer;
 pub use rules::{
@@ -26,6 +28,7 @@ pub fn default_analyzer() -> FolioAnalyzer {
         .with_rule(BrokenLinkRule)
         .with_rule(MissingAssetRule)
         .with_rule(ImageSourceRule)
+        .with_rule(BibliographyCitationRule)
         .with_rule(FormatMismatchRule)
         .with_rule(UnclosedBlockRule)
         .with_rule(PortablePathRule)

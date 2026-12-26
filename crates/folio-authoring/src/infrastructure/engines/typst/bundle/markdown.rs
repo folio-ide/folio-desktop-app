@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::path::Path;
 
-use folio_kernel::WorkspaceFileResolver;
+use folio_kernel::{WorkspaceFileResolver, parse_citation_key_at};
 
 use super::equations::{
     EquationPlacement, render_typst_equation, try_parse_inline_math,
@@ -579,11 +579,30 @@ fn format_inline_with_footnotes(
             continue;
         }
 
+        if bytes[i] == b'['
+            && let Some((typst_cite, consumed)) = try_consume_bracketed_citation(&input[i..])
+        {
+            out.push_str(&typst_cite);
+            i += consumed;
+            continue;
+        }
+
         if bytes[i] == b'@'
             && let Some(crossref) = parse_typst_crossref(&input[i..])
         {
             out.push_str(crossref);
             i += crossref.len();
+            continue;
+        }
+
+        if bytes[i] == b'@'
+            && (i == 0
+                || !(bytes[i - 1].is_ascii_alphanumeric()
+                    || matches!(bytes[i - 1], b'_' | b'.' | b'\\')))
+            && let Some(cite_key) = parse_citation_key_at(&input[i..])
+        {
+            let _ = write!(out, "#cite(<{cite_key}>, form: \"prose\")");
+            i += 1 + cite_key.len();
             continue;
         }
 
@@ -609,6 +628,33 @@ fn format_inline_with_footnotes(
     }
 
     out
+}
+
+fn try_consume_bracketed_citation(input: &str) -> Option<(String, usize)> {
+    let rest = input.strip_prefix('[')?;
+    let close = rest.find(']')?;
+    if rest[..close].contains('\n') || rest[close + 1..].starts_with('(') {
+        return None;
+    }
+    let inner = rest[..close].trim();
+    if !inner.contains('@') {
+        return None;
+    }
+    let parts: Vec<&str> = inner.split(';').map(str::trim).collect();
+    let mut rendered = String::new();
+    for part in parts {
+        let key_start = part.find('@')?;
+        let key = parse_citation_key_at(&part[key_start..])?;
+        let after_key = part[key_start + 1 + key.len()..]
+            .trim_start_matches([',', ' '])
+            .trim();
+        if after_key.is_empty() {
+            let _ = write!(rendered, "#cite(<{key}>)");
+        } else {
+            let _ = write!(rendered, "#cite(<{key}>, supplement: [{after_key}])");
+        }
+    }
+    Some((rendered, close + 2))
 }
 
 fn try_consume_inline_html(
