@@ -1245,3 +1245,32 @@ pub const TYPST_EQUATION_UNKNOWN_CMD_MSG: MessageKey =
 /// Typst equation diagnostic: unrecognized command detail.
 pub const TYPST_EQUATION_UNKNOWN_CMD_DETAIL: MessageKey =
     MessageKey::from_static("typst.equation.unknown_command.detail");
+
+/// Image diagnostic: remote internet image title.
+pub const IMAGE_REMOTE_TITLE: MessageKey = MessageKey::from_static("image.remote.title");
+/// Image diagnostic: remote internet image detail.
+pub const IMAGE_REMOTE_DETAIL: MessageKey = MessageKey::from_static("image.remote.detail");
+/// Image diagnostic: outside project image title.
+pub const IMAGE_OUTSIDE_PROJECT_TITLE: MessageKey =
+    MessageKey::from_static("image.outside_project.title");
+/// Image diagnostic: outside project image detail.
+pub const IMAGE_OUTSIDE_PROJECT_DETAIL: MessageKey =
+    MessageKey::from_static("image.outside_project.detail");
+/// Image diagnostic: missing project image title.
+pub const IMAGE_MISSING_TITLE: MessageKey = MessageKey::from_static("image.missing.title");
+/// Image diagnostic: missing project image detail.
+pub const IMAGE_MISSING_DETAIL: MessageKey = MessageKey::from_static("image.missing.detail");
+/// Image notification action: choose from project.
+pub const IMAGE_ACTION_CHOOSE_PROJECT: MessageKey =
+    MessageKey::from_static("image.action.choose_project");
+/// Image notification action: choose another image.
+pub const IMAGE_ACTION_CHOOSE_OTHER: MessageKey =
+    MessageKey::from_static("image.action.choose_other");
+/// Image notification action: bring a copy into assets.
+pub const IMAGE_ACTION_BRING_COPY: MessageKey = MessageKey::from_static("image.action.bring_copy");
+/// Image notification action: remove image reference from text.
+pub const IMAGE_ACTION_REMOVE_FROM_TEXT: MessageKey =
+    MessageKey::from_static("image.action.remove_from_text");
+/// Image notification action: send to agent.
+pub const IMAGE_ACTION_SEND_TO_AGENT: MessageKey =
+    MessageKey::from_static("image.action.send_to_agent");

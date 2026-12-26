@@ -1,6 +1,7 @@
 //! Multi-file Typst & Markdown bundle composition for paginated PDF preview and export.
 
 mod equations;
+mod figures;
 mod markdown;
 mod paths;
 
