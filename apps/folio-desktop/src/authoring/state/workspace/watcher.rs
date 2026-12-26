@@ -266,6 +266,330 @@ impl FolioShell {
         while let Some(diag) = self.pending_typst_block_toasts.pop_front() {
             self.push_typst_block_toast(&diag, window, cx);
         }
+
+        while let Some(diag) = self.pending_image_issue_toasts.pop_front() {
+            self.push_image_issue_toast(&diag, window, cx);
+        }
+    }
+
+    fn replace_doc_span(
+        &mut self,
+        doc: &DocumentId,
+        start: usize,
+        end: usize,
+        replacement: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(ws) = &mut self.workspace
+            && let Some(buf) = ws.buffer(doc)
+        {
+            let text = buf.text();
+            let s = start.min(text.len());
+            let e = end.min(text.len());
+            let mut updated = String::with_capacity(text.len() + replacement.len());
+            updated.push_str(&text[..s]);
+            updated.push_str(replacement);
+            updated.push_str(&text[e..]);
+            self.syncing_editor = true;
+            for pe in self.pane_editors.values() {
+                if pe.doc_id.as_ref() == Some(doc) {
+                    pe.editor.update(cx, |st, cx| {
+                        st.replace_all(updated.clone(), window, cx);
+                    });
+                }
+            }
+            self.syncing_editor = false;
+        }
+    }
+
+    fn remove_doc_line_at(
+        &mut self,
+        doc: &DocumentId,
+        offset: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(ws) = &mut self.workspace
+            && let Some(buf) = ws.buffer(doc)
+        {
+            let text = buf.text();
+            let pos = offset.min(text.len());
+            let line_start = text[..pos].rfind('\n').map_or(0, |i| i + 1);
+            let line_end = text[pos..]
+                .find('\n')
+                .map_or(text.len(), |i| pos + i + 1);
+            let mut updated = String::with_capacity(text.len());
+            updated.push_str(&text[..line_start]);
+            updated.push_str(&text[line_end..]);
+            self.syncing_editor = true;
+            for pe in self.pane_editors.values() {
+                if pe.doc_id.as_ref() == Some(doc) {
+                    pe.editor.update(cx, |st, cx| {
+                        st.replace_all(updated.clone(), window, cx);
+                    });
+                }
+            }
+            self.syncing_editor = false;
+        }
+    }
+
+    fn pick_project_image_and_replace(
+        &self,
+        doc: DocumentId,
+        span: folio_kernel::SourceSpan,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let rx = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: None,
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(Ok(Some(paths))) = rx.await else {
+                return;
+            };
+            let Some(picked) = paths.into_iter().next() else {
+                return;
+            };
+            let _ = this.update_in(cx, |shell, win, cx| {
+                let Some(ws_root) = shell.workspace.as_ref().map(|w| w.root().to_path_buf()) else {
+                    return;
+                };
+                let rel_from_root = picked
+                    .strip_prefix(&ws_root)
+                    .ok()
+                    .map(|p| p.to_string_lossy().replace('\\', "/"));
+                let Some(rel_path) = rel_from_root else {
+                    return;
+                };
+                let doc_dir = std::path::Path::new(doc.as_str()).parent();
+                let final_ref = if let Some(dir) = doc_dir.filter(|d| !d.as_os_str().is_empty()) {
+                    let depth = dir.components().count();
+                    format!("{}{}", "../".repeat(depth), rel_path)
+                } else {
+                    rel_path
+                };
+                shell.replace_doc_span(&doc, span.start(), span.end(), &final_ref, win, cx);
+            });
+        })
+        .detach();
+    }
+
+    fn push_image_issue_toast(
+        &self,
+        diag: &folio_kernel::Diagnostic,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let code = diag.code().as_str();
+        let doc_path = diag.document_id().as_str().to_owned();
+        let line_num = self
+            .workspace
+            .as_ref()
+            .and_then(|ws| ws.buffer(diag.document_id()))
+            .map_or(1, |b| {
+                let text = b.text();
+                let start = diag.span().start().min(text.len());
+                text[..start].bytes().filter(|&ch| ch == b'\n').count() + 1
+            });
+        let target_path = self
+            .workspace
+            .as_ref()
+            .and_then(|ws| ws.buffer(diag.document_id()))
+            .map(|b| {
+                let text = b.text();
+                let s = diag.span().start().min(text.len());
+                let e = diag.span().end().min(text.len());
+                text[s..e].trim().to_owned()
+            })
+            .unwrap_or_default();
+
+        let shell_ent = cx.entity();
+        let doc = diag.document_id().clone();
+        let span = diag.span();
+
+        if code == "folio.remote_image" {
+            let title = self.t(&LocalizedMessage::new(keys::IMAGE_REMOTE_TITLE));
+            let desc = diag.hint().map(|h| self.t(h)).unwrap_or_default();
+            let choose_lbl = self.t(&LocalizedMessage::new(keys::IMAGE_ACTION_CHOOSE_PROJECT));
+            let send_lbl = self.t(&LocalizedMessage::new(keys::IMAGE_ACTION_SEND_TO_AGENT));
+            let agent_summary = format!("{title} ({doc_path}:{line_num}): {desc}");
+            let sh1 = shell_ent.clone();
+            let sh2 = shell_ent;
+            let doc1 = doc;
+            let notif = Notification::error(desc)
+                .title(title)
+                .action(move |_, _, cx| {
+                    let sh = sh1.clone();
+                    let d = doc1.clone();
+                    let n_ent = cx.entity();
+                    Button::new("img-remote-choose")
+                        .outline()
+                        .small()
+                        .label(choose_lbl.clone())
+                        .on_click(move |_, win, cx| {
+                            sh.update(cx, |s, cx| {
+                                s.pick_project_image_and_replace(d.clone(), span, win, cx);
+                            });
+                            n_ent.update(cx, |t, cx| t.dismiss(win, cx));
+                        })
+                })
+                .action(move |_, _, cx| {
+                    let sh = sh2.clone();
+                    let msg = agent_summary.clone();
+                    let n_ent = cx.entity();
+                    Button::new("img-remote-agent")
+                        .outline()
+                        .small()
+                        .label(send_lbl.clone())
+                        .on_click(move |_, win, cx| {
+                            sh.update(cx, |s, cx| {
+                                s.send_diagnostics_to_active_agent(&msg, win, cx);
+                            });
+                            n_ent.update(cx, |t, cx| t.dismiss(win, cx));
+                        })
+                });
+            window.push_notification(notif, cx);
+        } else if code == "folio.outside_project_image" {
+            let title = self.t(&LocalizedMessage::new(keys::IMAGE_OUTSIDE_PROJECT_TITLE));
+            let desc = diag.hint().map(|h| self.t(h)).unwrap_or_default();
+            let copy_lbl = self.t(&LocalizedMessage::new(keys::IMAGE_ACTION_BRING_COPY));
+            let choose_lbl = self.t(&LocalizedMessage::new(keys::IMAGE_ACTION_CHOOSE_PROJECT));
+            let sh1 = shell_ent.clone();
+            let sh2 = shell_ent;
+            let doc1 = doc.clone();
+            let doc2 = doc;
+            let ext_src = target_path;
+            let notif = Notification::error(desc)
+                .title(title)
+                .action(move |_, _, cx| {
+                    let sh = sh1.clone();
+                    let d = doc1.clone();
+                    let src = ext_src.clone();
+                    let n_ent = cx.entity();
+                    Button::new("img-outside-copy")
+                        .outline()
+                        .small()
+                        .label(copy_lbl.clone())
+                        .on_click(move |_, win, cx| {
+                            sh.update(cx, |s, cx| {
+                                let Some(ws_root) =
+                                    s.workspace.as_ref().map(|w| w.root().to_path_buf())
+                                else {
+                                    return;
+                                };
+                                let src_path = std::path::PathBuf::from(&src);
+                                let abs_src = if src_path.is_absolute() {
+                                    src_path
+                                } else if let Some(dir) =
+                                    std::path::Path::new(d.as_str()).parent()
+                                {
+                                    ws_root.join(dir).join(&src_path)
+                                } else {
+                                    ws_root.join(&src_path)
+                                };
+                                if let Some(fname) = abs_src.file_name() {
+                                    let assets_dir = ws_root.join("assets");
+                                    let _ = std::fs::create_dir_all(&assets_dir);
+                                    let dest = assets_dir.join(fname);
+                                    if std::fs::copy(&abs_src, &dest).is_ok() {
+                                        let rel = format!(
+                                            "assets/{}",
+                                            fname.to_string_lossy()
+                                        );
+                                        let doc_dir =
+                                            std::path::Path::new(d.as_str()).parent();
+                                        let final_ref = if let Some(dir) =
+                                            doc_dir.filter(|p| !p.as_os_str().is_empty())
+                                        {
+                                            let depth = dir.components().count();
+                                            format!("{}{}", "../".repeat(depth), rel)
+                                        } else {
+                                            rel
+                                        };
+                                        s.replace_doc_span(
+                                            &d,
+                                            span.start(),
+                                            span.end(),
+                                            &final_ref,
+                                            win,
+                                            cx,
+                                        );
+                                    }
+                                }
+                            });
+                            n_ent.update(cx, |t, cx| t.dismiss(win, cx));
+                        })
+                })
+                .action(move |_, _, cx| {
+                    let sh = sh2.clone();
+                    let d = doc2.clone();
+                    let n_ent = cx.entity();
+                    Button::new("img-outside-choose")
+                        .outline()
+                        .small()
+                        .label(choose_lbl.clone())
+                        .on_click(move |_, win, cx| {
+                            sh.update(cx, |s, cx| {
+                                s.pick_project_image_and_replace(d.clone(), span, win, cx);
+                            });
+                            n_ent.update(cx, |t, cx| t.dismiss(win, cx));
+                        })
+                });
+            window.push_notification(notif, cx);
+        } else if code == "folio.missing_asset" {
+            let title = self.t(
+                &LocalizedMessage::new(keys::IMAGE_MISSING_TITLE)
+                    .with_arg("path", target_path),
+            );
+            let desc = self.t(
+                &LocalizedMessage::new(keys::IMAGE_MISSING_DETAIL)
+                    .with_arg("file", doc_path)
+                    .with_arg("line", line_num as i64),
+            );
+            let choose_lbl = self.t(&LocalizedMessage::new(keys::IMAGE_ACTION_CHOOSE_OTHER));
+            let remove_lbl = self.t(&LocalizedMessage::new(keys::IMAGE_ACTION_REMOVE_FROM_TEXT));
+            let sh1 = shell_ent.clone();
+            let sh2 = shell_ent;
+            let doc1 = doc.clone();
+            let doc2 = doc;
+            let notif = Notification::error(desc)
+                .title(title)
+                .action(move |_, _, cx| {
+                    let sh = sh1.clone();
+                    let d = doc1.clone();
+                    let n_ent = cx.entity();
+                    Button::new("img-missing-choose")
+                        .outline()
+                        .small()
+                        .label(choose_lbl.clone())
+                        .on_click(move |_, win, cx| {
+                            sh.update(cx, |s, cx| {
+                                s.pick_project_image_and_replace(d.clone(), span, win, cx);
+                            });
+                            n_ent.update(cx, |t, cx| t.dismiss(win, cx));
+                        })
+                })
+                .action(move |_, _, cx| {
+                    let sh = sh2.clone();
+                    let d = doc2.clone();
+                    let n_ent = cx.entity();
+                    Button::new("img-missing-remove")
+                        .outline()
+                        .small()
+                        .label(remove_lbl.clone())
+                        .on_click(move |_, win, cx| {
+                            sh.update(cx, |s, cx| {
+                                s.remove_doc_line_at(&d, span.start(), win, cx);
+                            });
+                            n_ent.update(cx, |t, cx| t.dismiss(win, cx));
+                        })
+                });
+            window.push_notification(notif, cx);
+        }
     }
 
     fn push_typst_block_toast(

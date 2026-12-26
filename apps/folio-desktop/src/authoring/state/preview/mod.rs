@@ -133,6 +133,47 @@ impl FolioShell {
                         }
                     }
                 }
+                let active_img_keys: std::collections::HashSet<String> = diags
+                    .iter()
+                    .filter(|d| {
+                        matches!(
+                            d.code().as_str(),
+                            "folio.remote_image"
+                                | "folio.outside_project_image"
+                                | "folio.missing_asset"
+                        )
+                    })
+                    .map(|d| {
+                        format!(
+                            "{}:{}:{}:{}",
+                            d.code().as_str(),
+                            d.document_id().as_str(),
+                            d.span().start(),
+                            d.span().end()
+                        )
+                    })
+                    .collect();
+                self.notified_image_issue_keys
+                    .retain(|k| !k.contains(&format!(":{prefix}")) || active_img_keys.contains(k));
+                for d in &diags {
+                    if matches!(
+                        d.code().as_str(),
+                        "folio.remote_image"
+                            | "folio.outside_project_image"
+                            | "folio.missing_asset"
+                    ) {
+                        let k = format!(
+                            "{}:{}:{}:{}",
+                            d.code().as_str(),
+                            d.document_id().as_str(),
+                            d.span().start(),
+                            d.span().end()
+                        );
+                        if self.notified_image_issue_keys.insert(k) {
+                            self.pending_image_issue_toasts.push_back(d.clone());
+                        }
+                    }
+                }
                 self.diagnostics = diags;
                 self.sync_all_editor_diagnostics(cx);
             }

@@ -442,6 +442,8 @@ impl FolioShell {
             pending_save_error_toast: None,
             notified_typst_block_keys: std::collections::HashSet::new(),
             pending_typst_block_toasts: VecDeque::new(),
+            notified_image_issue_keys: std::collections::HashSet::new(),
+            pending_image_issue_toasts: VecDeque::new(),
             active_diff: None,
             diff_state: cx.new(|cx| DiffState::new(Vec::new(), cx)),
             commit_input: ui.commit_input,

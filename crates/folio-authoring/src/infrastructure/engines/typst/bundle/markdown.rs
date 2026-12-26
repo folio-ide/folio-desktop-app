@@ -9,6 +9,11 @@ use folio_kernel::WorkspaceFileResolver;
 use super::equations::{
     EquationPlacement, render_typst_equation, try_parse_inline_math,
 };
+use super::figures::{
+    emit_figure_note, emit_typst_figure_image, emit_typst_subfigures,
+    normalize_typst_length, parse_figure_attrs, parse_markdown_figure_image_line,
+    parse_table_caption_line, parse_typst_crossref,
+};
 use super::paths::resolve_image_path;
 
 /// Converts a Markdown (or Markdown + ```` ```{=typst} ```` hybrid) document into Typst markup.
@@ -113,6 +118,25 @@ pub(super) fn markdown_to_typst_with_resolver(
             continue;
         }
 
+        if let Some(rest) = trimmed.strip_prefix("::: figures") {
+            let attrs = parse_figure_attrs(rest);
+            let mut items = Vec::new();
+            idx += 1;
+            while idx < lines.len() && lines[idx].trim() != ":::" {
+                if let Some(item) = parse_markdown_figure_image_line(lines[idx].trim()) {
+                    items.push(item);
+                }
+                idx += 1;
+            }
+            if idx < lines.len() && lines[idx].trim() == ":::" {
+                idx += 1;
+            }
+            emit_typst_subfigures(&mut out, &items, &attrs, doc_dir, resolver, |s| {
+                format_inline_with_footnotes(s, doc_dir, resolver, &footnotes)
+            });
+            continue;
+        }
+
         if trimmed.starts_with(":::") {
             idx += 1;
             continue;
@@ -194,16 +218,18 @@ pub(super) fn markdown_to_typst_with_resolver(
                 rows.push(split_table_row(lines[idx].trim()));
                 idx += 1;
             }
+
+            let mut table_src = String::new();
             let _ = writeln!(
-                out,
+                table_src,
                 "#table(columns: {cols}, stroke: 0.5pt + luma(200), inset: 6pt,"
             );
             for cell in headers {
                 if cell.trim().is_empty() {
-                    out.push_str("  [],\n");
+                    table_src.push_str("  [],\n");
                 } else {
                     let _ = writeln!(
-                        out,
+                        table_src,
                         "  [#strong[{}]],",
                         format_inline_with_footnotes(&cell, doc_dir, resolver, &footnotes)
                     );
@@ -213,13 +239,39 @@ pub(super) fn markdown_to_typst_with_resolver(
                 for col_idx in 0..cols {
                     let cell = row.get(col_idx).map_or("", String::as_str);
                     let _ = writeln!(
-                        out,
+                        table_src,
                         "  [{}],",
                         format_inline_with_footnotes(cell, doc_dir, resolver, &footnotes)
                     );
                 }
             }
-            out.push_str(")\n");
+            table_src.push(')');
+
+            let caption_idx = if idx < lines.len() && lines[idx].trim().is_empty() {
+                idx + 1
+            } else {
+                idx
+            };
+            if caption_idx < lines.len()
+                && let Some((cap, attrs)) = parse_table_caption_line(lines[caption_idx].trim())
+            {
+                let escaped_cap = format_inline_with_footnotes(&cap, doc_dir, resolver, &footnotes);
+                let _ = write!(
+                    out,
+                    "#figure(\n{table_src},\n  caption: [{escaped_cap}]\n)"
+                );
+                if let Some(label) = attrs.label.as_deref() {
+                    let _ = write!(out, " <{label}>");
+                }
+                out.push('\n');
+                emit_figure_note(&mut out, attrs.note.as_deref(), &|s| {
+                    format_inline_with_footnotes(s, doc_dir, resolver, &footnotes)
+                });
+                idx = caption_idx + 1;
+            } else {
+                out.push_str(&table_src);
+                out.push('\n');
+            }
             continue;
         }
 
@@ -256,8 +308,10 @@ pub(super) fn markdown_to_typst_with_resolver(
             continue;
         }
 
-        if let Some((src, width)) = parse_markdown_image_line(trimmed) {
-            emit_typst_image(&mut out, &src, width.as_deref(), doc_dir, resolver);
+        if let Some((alt, src, attrs)) = parse_markdown_figure_image_line(trimmed) {
+            emit_typst_figure_image(&mut out, &alt, &src, &attrs, doc_dir, resolver, |s| {
+                format_inline_with_footnotes(s, doc_dir, resolver, &footnotes)
+            });
             idx += 1;
             continue;
         }
@@ -363,31 +417,6 @@ fn parse_html_img_line(trimmed: &str) -> Option<(String, Option<String>)> {
     Some((src, width))
 }
 
-fn parse_markdown_image_line(trimmed: &str) -> Option<(String, Option<String>)> {
-    if !trimmed.starts_with("![") {
-        return None;
-    }
-    let close_alt = trimmed.find("](")?;
-    let rest = &trimmed[close_alt + 2..];
-    let close_url = rest.find(')')?;
-    let raw_target = rest[..close_url].trim();
-    let src = strip_markdown_target_title(raw_target).to_owned();
-    let after = rest[close_url + 1..].trim();
-    if !(after.is_empty() || after.starts_with('{') && after.ends_with('}')) {
-        return None;
-    }
-    let width = after
-        .strip_prefix('{')
-        .and_then(|s| s.strip_suffix('}'))
-        .and_then(|attrs| {
-            attrs.split_whitespace().find_map(|tok| {
-                tok.strip_prefix("width=")
-                    .map(|val| normalize_typst_length(val.trim_matches('"')))
-            })
-        });
-    Some((src, width))
-}
-
 fn strip_markdown_target_title(raw: &str) -> &str {
     let trimmed = raw.trim();
     if let Some(inner) = trimmed.strip_prefix('<')
@@ -410,17 +439,6 @@ fn extract_attr(tag: &str, name: &str) -> Option<String> {
     let start = lower.find(&needle)? + needle.len();
     let end = tag[start..].find('"')?;
     Some(tag[start..start + end].to_owned())
-}
-
-fn normalize_typst_length(raw: &str) -> String {
-    let trimmed = raw.trim();
-    if let Some(px_val) = trimmed.strip_suffix("px") {
-        format!("{px_val}pt")
-    } else if trimmed.chars().all(|c| c.is_ascii_digit()) {
-        format!("{trimmed}pt")
-    } else {
-        trimmed.to_owned()
-    }
 }
 
 fn emit_typst_image(
@@ -558,6 +576,14 @@ fn format_inline_with_footnotes(
                 format_inline_typst_ctx(label, doc_dir, resolver)
             );
             i = url_start + close_paren + 1;
+            continue;
+        }
+
+        if bytes[i] == b'@'
+            && let Some(crossref) = parse_typst_crossref(&input[i..])
+        {
+            out.push_str(crossref);
+            i += crossref.len();
             continue;
         }
 

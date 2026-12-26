@@ -429,6 +429,8 @@ pub struct FolioShell {
     pub(crate) pending_save_error_toast: Option<(DocumentId, String)>,
     pub(crate) notified_typst_block_keys: std::collections::HashSet<String>,
     pub(crate) pending_typst_block_toasts: std::collections::VecDeque<folio_kernel::Diagnostic>,
+    pub(crate) notified_image_issue_keys: std::collections::HashSet<String>,
+    pub(crate) pending_image_issue_toasts: std::collections::VecDeque<folio_kernel::Diagnostic>,
     pub(crate) active_diff: Option<ActiveDiff>,
     pub(crate) diff_state: Entity<DiffState>,
     pub(crate) commit_input: Entity<InputState>,
