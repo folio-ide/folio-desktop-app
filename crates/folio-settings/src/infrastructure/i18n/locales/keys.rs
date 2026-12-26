@@ -1238,3 +1238,10 @@ pub const AGENT_MIGRATION_REVIEW_DELETED: MessageKey =
 /// Migration review dialog: close button.
 pub const AGENT_MIGRATION_REVIEW_CLOSE: MessageKey =
     MessageKey::from_static("agent.migration.review.close");
+
+/// Typst equation diagnostic: unrecognized command title.
+pub const TYPST_EQUATION_UNKNOWN_CMD_MSG: MessageKey =
+    MessageKey::from_static("typst.equation.unknown_command.msg");
+/// Typst equation diagnostic: unrecognized command detail.
+pub const TYPST_EQUATION_UNKNOWN_CMD_DETAIL: MessageKey =
+    MessageKey::from_static("typst.equation.unknown_command.detail");

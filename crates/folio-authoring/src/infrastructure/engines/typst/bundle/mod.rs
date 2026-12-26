@@ -1,5 +1,6 @@
 //! Multi-file Typst & Markdown bundle composition for paginated PDF preview and export.
 
+mod equations;
 mod markdown;
 mod paths;
 
@@ -194,9 +195,11 @@ pub fn pandoc_markdown_to_typst(
         reason: format!("Failed to spawn pandoc at '{}': {err}", pandoc_bin.display()),
     })?;
 
+    let (protected_markdown, math_replacements) = equations::protect_typst_math_for_pandoc(markdown);
+
     if let Some(mut stdin) = child.stdin.take() {
         stdin
-            .write_all(markdown.as_bytes())
+            .write_all(protected_markdown.as_bytes())
             .map_err(|err| CoreError::EngineFailure {
                 engine: "pandoc".to_owned(),
                 reason: format!("Failed to write Markdown to pandoc stdin: {err}"),
@@ -217,6 +220,7 @@ pub fn pandoc_markdown_to_typst(
     }
 
     let typst = String::from_utf8_lossy(&output.stdout);
+    let typst = equations::restore_typst_math_from_pandoc(typst.into_owned(), &math_replacements);
     Ok(rebase_typst_paths(&typst, doc_dir, resolver))
 }
 

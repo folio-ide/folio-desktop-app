@@ -15,6 +15,8 @@ pub use core::{
     DiagnosticSource, DocumentEngine, DocumentFormat, DocumentId, DocumentSnapshot,
     EngineCapabilities, EngineId, ExportFormat, OutlineItem, PreviewPage, RenderedContent,
     Severity, SourcePosition, SourceSpan, WorkspaceFileResolver,
+    EquationCommandIssue, EquationSpan, extract_equation_spans, find_unrecognized_equation_command,
+    try_parse_inline_math,
 };
 
 /// Canonical result alias used across Folio's domain and application layers.

@@ -488,3 +488,5 @@ _version: 1
 "agent.migration.review.modified": "Contenido modificado"
 "agent.migration.review.deleted": "Eliminados"
 "agent.migration.review.close": "Cerrar"
+"typst.equation.unknown_command.msg": "Orden no reconocida en ecuación: «{command}»"
+"typst.equation.unknown_command.detail": "Folio no reconoce «{command}» dentro de esta ecuación de Typst. Revisa el nombre o usa sintaxis matemática nativa de Typst."
