@@ -9,6 +9,7 @@ mod diagnostic;
 mod document;
 mod engine;
 mod error;
+mod typst_equations;
 
 pub use crate::i18n as folio_i18n;
 pub use analyzer::{Analyzer, DiagnosticRule};
@@ -21,3 +22,7 @@ pub use engine::{
     RenderedContent, WorkspaceFileResolver,
 };
 pub use error::CoreError;
+pub use typst_equations::{
+    EquationCommandIssue, EquationSpan, extract_equation_spans, find_unrecognized_equation_command,
+    try_parse_inline_math,
+};

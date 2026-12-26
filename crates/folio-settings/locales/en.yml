@@ -488,3 +488,5 @@ _version: 1
 "agent.migration.review.modified": "Content modified"
 "agent.migration.review.deleted": "Deleted"
 "agent.migration.review.close": "Close"
+"typst.equation.unknown_command.msg": "Unrecognized equation command «{command}»"
+"typst.equation.unknown_command.detail": "Folio could not recognize «{command}» inside this Typst equation. Check the command name or use native Typst math syntax."

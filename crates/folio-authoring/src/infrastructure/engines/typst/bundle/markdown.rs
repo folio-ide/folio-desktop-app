@@ -6,6 +6,9 @@ use std::path::Path;
 
 use folio_kernel::WorkspaceFileResolver;
 
+use super::equations::{
+    EquationPlacement, render_typst_equation, try_parse_inline_math,
+};
 use super::paths::resolve_image_path;
 
 /// Converts a Markdown (or Markdown + ```` ```{=typst} ```` hybrid) document into Typst markup.
@@ -133,6 +136,37 @@ pub(super) fn markdown_to_typst_with_resolver(
 
         if is_horizontal_rule(trimmed) {
             out.push_str("#line(length: 100%, stroke: 0.5pt + luma(180))\n");
+            idx += 1;
+            continue;
+        }
+
+        if trimmed.starts_with("$$") && trimmed.ends_with("$$") && trimmed.len() >= 4 {
+            let inner = &trimmed[2..trimmed.len() - 2];
+            out.push_str(&render_typst_equation(inner, EquationPlacement::Block));
+            idx += 1;
+            continue;
+        }
+
+        if trimmed == "$$" {
+            let mut end = idx + 1;
+            let mut body = Vec::new();
+            while end < lines.len() && lines[end].trim() != "$$" {
+                body.push(lines[end]);
+                end += 1;
+            }
+            if end < lines.len() {
+                out.push_str(&render_typst_equation(
+                    &body.join("\n"),
+                    EquationPlacement::Block,
+                ));
+                idx = end + 1;
+                continue;
+            }
+        }
+
+        if trimmed.starts_with("$ ") && trimmed.ends_with(" $") && trimmed.len() > 3 {
+            let inner = &trimmed[2..trimmed.len() - 2];
+            out.push_str(&render_typst_equation(inner, EquationPlacement::Block));
             idx += 1;
             continue;
         }
@@ -524,6 +558,14 @@ fn format_inline_with_footnotes(
                 format_inline_typst_ctx(label, doc_dir, resolver)
             );
             i = url_start + close_paren + 1;
+            continue;
+        }
+
+        if bytes[i] == b'$'
+            && let Some((inner, consumed)) = try_parse_inline_math(&input[i..])
+        {
+            out.push_str(&render_typst_equation(inner, EquationPlacement::Inline));
+            i += consumed;
             continue;
         }
 
