@@ -5,8 +5,9 @@ use folio_agent::infrastructure::provider::{
     AgentProviderKind, ProviderRequestConfig, discover_provider_models,
 };
 use folio_extensions::infrastructure::acp_registry::{
-    AcpCompatibility, AcpRegistryAgent, cache_acp_registry_icons, fetch_acp_registry,
-    fetch_antigravity_usage, inspect_acp_install_requirements, install_acp_agent,
+    AcpCompatibility, AcpInstallProgress, AcpRegistryAgent, acp_agent_installed_size_bytes,
+    cache_acp_registry_icons, fetch_acp_registry, fetch_antigravity_usage,
+    inspect_acp_install_requirements, install_acp_agent_with_progress_and_cancel,
     installed_acp_version, remove_acp_agent, resolve_installed_acp_command,
 };
 use folio_settings::i18n::LocalizedMessage;
@@ -271,10 +272,20 @@ impl FolioShell {
             &LocalizedMessage::new(keys::AGENTS_UNINSTALL_CONFIRM_TITLE)
                 .with_arg("name", agent_name.clone()),
         );
-        let desc = self.t(
-            &LocalizedMessage::new(keys::AGENTS_UNINSTALL_CONFIRM_DESC)
-                .with_arg("name", agent_name.clone()),
-        );
+        let size_bytes = acp_agent_installed_size_bytes(&agent_id);
+        let desc = if size_bytes > 0 {
+            let size_str = crate::agent::views::settings_providers::acp_card::format_acp_bytes(size_bytes);
+            self.t(
+                &LocalizedMessage::new(keys::AGENTS_UNINSTALL_CONFIRM_DESC_SIZE)
+                    .with_arg("name", agent_name.clone())
+                    .with_arg("size", size_str),
+            )
+        } else {
+            self.t(
+                &LocalizedMessage::new(keys::AGENTS_UNINSTALL_CONFIRM_DESC)
+                    .with_arg("name", agent_name.clone()),
+            )
+        };
         let confirm_lbl = self.t(&LocalizedMessage::new(keys::AGENTS_UNINSTALL_BTN));
         let cancel_lbl = self.t(&LocalizedMessage::new(keys::ASSETS_CONFLICT_CANCEL));
         let shell_ent = cx.entity();
@@ -300,7 +311,7 @@ impl FolioShell {
                         )
                         .child(
                             Button::new("acp-uninstall-confirm")
-                                .primary()
+                                .danger()
                                 .label(confirm_lbl.clone())
                                 .on_click(move |_, win, cx| {
                                     sh.update(cx, |s, cx| {
@@ -311,6 +322,13 @@ impl FolioShell {
                         ),
                 )
         });
+    }
+
+    pub(crate) fn cancel_acp_install(&mut self, agent_id: &str, cx: &mut Context<Self>) {
+        if let Some(flag) = self.acp_install_cancels.get(agent_id) {
+            flag.store(true, std::sync::atomic::Ordering::Release);
+        }
+        cx.notify();
     }
 
     pub(crate) fn install_acp_registry_agent(&mut self, agent: AcpRegistryAgent, cx: &mut Context<Self>) {
@@ -343,17 +361,66 @@ impl FolioShell {
             }
         }
         self.installing_acp_ids.insert(agent_id.clone());
+        self.acp_install_progress.remove(&agent_id);
+        let cancel_flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        self.acp_install_cancels
+            .insert(agent_id.clone(), std::sync::Arc::clone(&cancel_flag));
+        self.pending_acp_progress_toasts.push_back(agent.clone());
         let in_prog = self.t(
             &LocalizedMessage::new(keys::AGENTS_INSTALL_IN_PROGRESS)
                 .with_arg("name", agent.name.clone()),
         );
         self.acp_registry_status = Some(in_prog.to_string());
         self.ensure_lsp_animation_ticker(cx);
+
+        let progress_slot: std::sync::Arc<std::sync::Mutex<Option<AcpInstallProgress>>> =
+            std::sync::Arc::new(std::sync::Mutex::new(None));
+        let progress_bg = std::sync::Arc::clone(&progress_slot);
+        let done_flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let done_bg = std::sync::Arc::clone(&done_flag);
+
+        let id_poll = agent_id.clone();
+        let slot_poll = std::sync::Arc::clone(&progress_slot);
+        let done_poll = std::sync::Arc::clone(&done_flag);
+        cx.spawn(async move |this, cx| {
+            let mut last: Option<AcpInstallProgress> = None;
+            loop {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(80))
+                    .await;
+                let cur = slot_poll.lock().ok().and_then(|g| *g);
+                if cur != last
+                    && let Some(prog) = cur
+                {
+                    last = Some(prog);
+                    let _ = this.update(cx, |shell, cx| {
+                        shell.acp_install_progress.insert(id_poll.clone(), prog);
+                        cx.notify();
+                    });
+                }
+                if done_poll.load(std::sync::atomic::Ordering::Acquire) {
+                    break;
+                }
+            }
+        })
+        .detach();
+
         let agent_for_task = agent.clone();
         let agent_ver = agent.version.clone();
+        let cancel_bg = std::sync::Arc::clone(&cancel_flag);
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
-            let _ = tx.send(install_acp_agent(&agent_for_task));
+            let res = install_acp_agent_with_progress_and_cancel(
+                &agent_for_task,
+                Some(&cancel_bg),
+                |prog| {
+                    if let Ok(mut g) = progress_bg.lock() {
+                        *g = Some(prog);
+                    }
+                },
+            );
+            done_bg.store(true, std::sync::atomic::Ordering::Release);
+            let _ = tx.send(res);
         });
         cx.spawn(async move |this, cx| {
             let result = cx
@@ -363,6 +430,11 @@ impl FolioShell {
             if let Ok(res) = result {
                 let _ = this.update(cx, |shell, cx| {
                     shell.installing_acp_ids.remove(&agent_id);
+                    shell.acp_install_progress.remove(&agent_id);
+                    shell.acp_install_cancels.remove(&agent_id);
+                    shell
+                        .pending_acp_progress_toasts
+                        .retain(|a| a.id != agent_id);
                     match res {
                         Ok(_) => {
                             shell.agent_panel.installed_acp_ids.insert(agent_id.clone());
@@ -381,7 +453,15 @@ impl FolioShell {
                                 .insert(agent_id, (true, None, std::time::Instant::now()));
                         }
                         Err(err) => {
-                            let msg = err.to_string();
+                            let cancelled =
+                                cancel_flag.load(std::sync::atomic::Ordering::Acquire);
+                            let msg = if cancelled {
+                                shell
+                                    .t(&LocalizedMessage::new(keys::AGENTS_INSTALL_CANCELLED))
+                                    .to_string()
+                            } else {
+                                err.to_string()
+                            };
                             shell.acp_registry_status = Some(msg.clone());
                             shell
                                 .pending_acp_install_toasts
@@ -406,12 +486,14 @@ impl FolioShell {
         display_name: Option<&str>,
         cx: &mut Context<Self>,
     ) {
+        let freed_bytes = acp_agent_installed_size_bytes(id);
         let _ = remove_acp_agent(id);
         self.agent_panel.installed_acp_ids.remove(id);
         self.agent_panel.installed_acp_versions.remove(id);
         self.acp_registry_status = None;
         let label = display_name.unwrap_or(id).to_owned();
-        self.pending_acp_uninstall_toasts.push_back(label);
+        self.pending_acp_uninstall_toasts
+            .push_back((label, freed_bytes));
         self.acp_recent_reactions.insert(
             id.to_owned(),
             (true, Some("Removed".to_owned()), std::time::Instant::now()),

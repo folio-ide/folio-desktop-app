@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 use std::fs;
+use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use folio_kernel::DomainError;
 
@@ -306,12 +308,90 @@ pub fn inspect_acp_install_requirements(agent: &AcpRegistryAgent) -> AcpInstallR
     }
 }
 
+/// Stage of an in-progress ACP agent installation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AcpInstallStage {
+    /// Connecting to the download server or preparing the package runner.
+    Connecting,
+    /// Streaming the archive or binary payload.
+    Downloading,
+    /// Extracting the downloaded archive.
+    Extracting,
+    /// Verifying the executable and cleaning up older versions.
+    Verifying,
+}
+
+/// Live progress snapshot reported while installing an ACP agent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AcpInstallProgress {
+    /// Current installation stage.
+    pub stage: AcpInstallStage,
+    /// Bytes downloaded so far.
+    pub downloaded_bytes: u64,
+    /// Total expected bytes (`Content-Length`), when known.
+    pub total_bytes: Option<u64>,
+}
+
 /// Installs or updates an agent from the ACP Registry into `~/.local/share/folio/acp-registry/<id>`.
 ///
 /// # Errors
 ///
 /// Returns [`DomainError`] on unsupported target, download failure, or extraction error.
 pub fn install_acp_agent(agent: &AcpRegistryAgent) -> Result<AcpResolvedCommand, DomainError> {
+    install_acp_agent_with_progress(agent, |_| {})
+}
+
+/// Returns total disk size in bytes currently used by a Folio-managed ACP agent.
+#[must_use]
+pub fn acp_agent_installed_size_bytes(agent_id: &str) -> u64 {
+    fn dir_size(path: &Path) -> u64 {
+        let Ok(entries) = fs::read_dir(path) else {
+            return 0;
+        };
+        let mut total: u64 = 0;
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if let Ok(meta) = entry.metadata() {
+                if meta.is_dir() {
+                    total = total.saturating_add(dir_size(&p));
+                } else if meta.is_file() {
+                    total = total.saturating_add(meta.len());
+                }
+            }
+        }
+        total
+    }
+    dir_size(&folio_acp_root().join(agent_id))
+}
+
+/// Installs or updates an agent from the ACP Registry, reporting live progress snapshots.
+///
+/// # Errors
+///
+/// Returns [`DomainError`] on unsupported target, download failure, or extraction error.
+pub fn install_acp_agent_with_progress<F>(
+    agent: &AcpRegistryAgent,
+    on_progress: F,
+) -> Result<AcpResolvedCommand, DomainError>
+where
+    F: FnMut(AcpInstallProgress),
+{
+    install_acp_agent_with_progress_and_cancel(agent, None, on_progress)
+}
+
+/// Installs or updates an agent from the ACP Registry with live progress and optional cancellation.
+///
+/// # Errors
+///
+/// Returns [`DomainError`] on unsupported target, cancellation, download failure, or extraction error.
+pub fn install_acp_agent_with_progress_and_cancel<F>(
+    agent: &AcpRegistryAgent,
+    cancel: Option<&AtomicBool>,
+    mut on_progress: F,
+) -> Result<AcpResolvedCommand, DomainError>
+where
+    F: FnMut(AcpInstallProgress),
+{
     if installed_acp_version(agent).as_deref() == Some(agent.version.as_str())
         && let Some(existing) = resolve_installed_acp_command(agent)
     {
@@ -338,12 +418,18 @@ pub fn install_acp_agent(agent: &AcpRegistryAgent) -> Result<AcpResolvedCommand,
         let dest_dir = folio_acp_root().join(&agent.id).join(&agent.version);
         fs::create_dir_all(&dest_dir)?;
 
+        on_progress(AcpInstallProgress {
+            stage: AcpInstallStage::Connecting,
+            downloaded_bytes: 0,
+            total_bytes: None,
+        });
+
         let client = reqwest::blocking::Client::builder()
             .user_agent("Folio/0.1")
             .timeout(std::time::Duration::from_secs(120))
             .build()
             .map_err(|err| DomainError::Infrastructure(err.to_string()))?;
-        let resp = client
+        let mut resp = client
             .get(&bin.archive)
             .send()
             .map_err(|err| DomainError::Infrastructure(format!("Download failed: {err}")))?;
@@ -353,9 +439,55 @@ pub fn install_acp_agent(agent: &AcpRegistryAgent) -> Result<AcpResolvedCommand,
                 resp.status()
             )));
         }
-        let bytes = resp
-            .bytes()
-            .map_err(|err| DomainError::Infrastructure(format!("Read archive failed: {err}")))?;
+        let total_bytes = resp.content_length();
+        on_progress(AcpInstallProgress {
+            stage: AcpInstallStage::Downloading,
+            downloaded_bytes: 0,
+            total_bytes,
+        });
+
+        let mut bytes = Vec::with_capacity(
+            usize::try_from(total_bytes.unwrap_or(0)).unwrap_or(0),
+        );
+        let mut buf = [0u8; 32 * 1024];
+        let mut downloaded_bytes: u64 = 0;
+        let mut last_reported: u64 = 0;
+        loop {
+            if cancel.is_some_and(|c| c.load(Ordering::Acquire)) {
+                let _ = fs::remove_dir_all(&dest_dir);
+                return Err(DomainError::Validation("Cancelled".to_owned()));
+            }
+            let read = resp
+                .read(&mut buf)
+                .map_err(|err| {
+                    let _ = fs::remove_dir_all(&dest_dir);
+                    DomainError::Infrastructure(format!("Read archive failed: {err}"))
+                })?;
+            if read == 0 {
+                break;
+            }
+            bytes.extend_from_slice(&buf[..read]);
+            downloaded_bytes = downloaded_bytes.saturating_add(read as u64);
+            if downloaded_bytes.saturating_sub(last_reported) >= 64 * 1024 {
+                last_reported = downloaded_bytes;
+                on_progress(AcpInstallProgress {
+                    stage: AcpInstallStage::Downloading,
+                    downloaded_bytes,
+                    total_bytes,
+                });
+            }
+        }
+        on_progress(AcpInstallProgress {
+            stage: AcpInstallStage::Downloading,
+            downloaded_bytes,
+            total_bytes,
+        });
+
+        on_progress(AcpInstallProgress {
+            stage: AcpInstallStage::Extracting,
+            downloaded_bytes,
+            total_bytes,
+        });
 
         let rel_cmd = bin.cmd.trim_start_matches("./");
         let cmd_path = dest_dir.join(rel_cmd);
@@ -373,6 +505,11 @@ pub fn install_acp_agent(agent: &AcpRegistryAgent) -> Result<AcpResolvedCommand,
                 let _ = fs::remove_file(&archive_path);
             }
         }
+        on_progress(AcpInstallProgress {
+            stage: AcpInstallStage::Verifying,
+            downloaded_bytes,
+            total_bytes,
+        });
         if !cmd_path.is_file() {
             return Err(DomainError::Validation(format!(
                 "Expected executable '{}' not found after extraction",

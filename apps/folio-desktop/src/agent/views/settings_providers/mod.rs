@@ -1,6 +1,6 @@
 //! Presentation views for the Agent bounded context.
 
-mod acp_card;
+pub(crate) mod acp_card;
 
 use crate::agent::AgentSettingsTab;
 use crate::shell::settings::views::render_action_row;

@@ -17,8 +17,8 @@ use gpui_kit::component::notification::Notification;
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::gpui::{
-    Context, FontWeight, InteractiveElement as _, ParentElement as _, Styled as _,
-    Window, div, px,
+    Context, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    SharedString, Styled as _, Window, div, px,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use std::collections::BTreeSet;
@@ -282,7 +282,72 @@ impl FolioShell {
             self.push_citation_toast(&diag, window, cx);
         }
 
+        struct AcpInstallNotification;
+
+        while let Some(agent) = self.pending_acp_progress_toasts.pop_front() {
+            if !self.installing_acp_ids.contains(&agent.id) {
+                continue;
+            }
+            let title = self.t(
+                &LocalizedMessage::new(keys::AGENTS_INSTALL_IN_PROGRESS)
+                    .with_arg("name", agent.name.clone()),
+            );
+            let cancel_lbl = self.t(&LocalizedMessage::new(keys::AGENTS_INSTALL_CANCEL));
+            let id_key: SharedString = agent.id.clone().into();
+            let id_bar: SharedString = format!("acp-toast-bar-{}", agent.id).into();
+            let id_cancel = agent.id.clone();
+            let sh = cx.entity();
+            let sh_content = sh.clone();
+            let ag_content = agent.clone();
+
+            let notif = Notification::new()
+                .id1::<AcpInstallNotification>(id_key)
+                .with_type(gpui_kit::component::notification::NotificationType::Info)
+                .autohide(false)
+                .title(title)
+                .content(move |_, _, cx| {
+                    let shell = sh_content.read(cx);
+                    let (detail, pct, indeterminate) =
+                        crate::agent::views::settings_providers::acp_card::acp_install_progress_view(
+                            shell,
+                            &ag_content,
+                        );
+                    v_flex()
+                        .w_full()
+                        .gap_1p5()
+                        .child(
+                            gpui_kit::component::progress::Progress::new(id_bar.clone())
+                                .xsmall()
+                                .loading(indeterminate)
+                                .value(pct)
+                                .color(cx.theme().primary),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(cx.theme().muted_foreground)
+                                .child(detail),
+                        )
+                        .into_any_element()
+                })
+                .action(move |_, _, _| {
+                    let sh = sh.clone();
+                    let id_c = id_cancel.clone();
+                    Button::new("acp-toast-cancel")
+                        .outline()
+                        .small()
+                        .label(cancel_lbl.clone())
+                        .on_click(move |_, _, cx| {
+                            sh.update(cx, |s, cx| {
+                                s.cancel_acp_install(&id_c, cx);
+                            });
+                        })
+                });
+            window.push_notification(notif, cx);
+        }
+
         while let Some((ok, agent, err_reason)) = self.pending_acp_install_toasts.pop_front() {
+            let id_key: SharedString = agent.id.clone().into();
             if ok {
                 let title = self.t(
                     &LocalizedMessage::new(keys::AGENTS_INSTALL_DONE_TITLE)
@@ -290,9 +355,35 @@ impl FolioShell {
                 );
                 let desc = self.t(
                     &LocalizedMessage::new(keys::AGENTS_INSTALL_DONE_DESC)
-                        .with_arg("name", agent.name),
+                        .with_arg("name", agent.name.clone()),
                 );
-                window.push_notification(Notification::success(desc).title(title), cx);
+                let open_lbl = self.t(&LocalizedMessage::new(keys::AGENTS_OPEN_BTN));
+                let sh = cx.entity();
+                let kind = folio_agent::infrastructure::threads::ThreadKind::AcpAgent {
+                    id: agent.id.clone(),
+                    name: agent.name.clone(),
+                };
+                let notif = Notification::success(desc)
+                    .id1::<AcpInstallNotification>(id_key)
+                    .title(title)
+                    .action(move |_, _, cx| {
+                        let sh = sh.clone();
+                        let k = kind.clone();
+                        let n_ent = cx.entity();
+                        Button::new("acp-install-open")
+                            .outline()
+                            .small()
+                            .label(open_lbl.clone())
+                            .on_click(move |_, win, cx| {
+                                sh.update(cx, |s, cx| {
+                                    s.start_new_agent_thread_kind(&k, win, cx);
+                                    s.home_section = crate::shell::HomeSection::Compose;
+                                    cx.notify();
+                                });
+                                n_ent.update(cx, |t, cx| t.dismiss(win, cx));
+                            })
+                    });
+                window.push_notification(notif, cx);
             } else {
                 let title = self.t(
                     &LocalizedMessage::new(keys::AGENTS_INSTALL_FAILED_TITLE)
@@ -307,6 +398,7 @@ impl FolioShell {
                 let sh = cx.entity();
                 let ag = agent.clone();
                 let notif = Notification::error(desc)
+                    .id1::<AcpInstallNotification>(id_key)
                     .title(title)
                     .action(move |_, _, cx| {
                         let sh = sh.clone();
@@ -327,13 +419,21 @@ impl FolioShell {
             }
         }
 
-        while let Some(name) = self.pending_acp_uninstall_toasts.pop_front() {
+        while let Some((name, freed_bytes)) = self.pending_acp_uninstall_toasts.pop_front() {
             let title = self.t(
                 &LocalizedMessage::new(keys::AGENTS_UNINSTALL_DONE_TITLE)
                     .with_arg("name", name),
             );
-            let desc = self.t(&LocalizedMessage::new(keys::AGENTS_UNINSTALL_DONE_DESC));
-            window.push_notification(Notification::info(desc).title(title), cx);
+            let desc = if freed_bytes > 0 {
+                let size_str = crate::agent::views::settings_providers::acp_card::format_acp_bytes(freed_bytes);
+                self.t(
+                    &LocalizedMessage::new(keys::AGENTS_UNINSTALL_DONE_DESC_SIZE)
+                        .with_arg("size", size_str),
+                )
+            } else {
+                self.t(&LocalizedMessage::new(keys::AGENTS_UNINSTALL_DONE_DESC))
+            };
+            window.push_notification(Notification::success(desc).title(title), cx);
         }
 
         if let Some(ws_root) = self.workspace.as_ref().map(|w| w.root().to_path_buf()) {

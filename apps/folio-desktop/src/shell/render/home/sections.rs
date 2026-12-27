@@ -4,7 +4,6 @@ use folio_agent::infrastructure::threads::ThreadKind;
 use folio_settings::i18n::MessageKey;
 use folio_settings::i18n::locales::keys;
 use gpui_kit::assets::IconName as LucideIcon;
-use gpui_kit::base::Disableable as _;
 use gpui_kit::component::{Icon, WindowExt as _};
 use gpui_kit::component::input::Input;
 use gpui_kit::component::list::ListItem;
@@ -1278,6 +1277,62 @@ impl FolioShell {
                 this.toggle_settings(&ClickEvent::default(), win, cx);
             }));
 
+        if self.home_agents_show_all {
+            let back_lbl = self.t(&LocalizedMessage::new(keys::AGENTS_CATALOG_BACK));
+            let catalog_title = self.t(&LocalizedMessage::new(keys::AGENTS_CATALOG_TITLE));
+            return div()
+                .w_full()
+                .max_w(px(840.0))
+                .h_full()
+                .min_h_0()
+                .v_flex()
+                .gap_4()
+                .child(
+                    div()
+                        .h_flex()
+                        .items_center()
+                        .justify_between()
+                        .gap_3()
+                        .child(
+                            div()
+                                .h_flex()
+                                .items_center()
+                                .gap_3()
+                                .child(
+                                    Button::new("home-agents-back")
+                                        .outline()
+                                        .small()
+                                        .icon(LucideIcon::ArrowLeft)
+                                        .label(back_lbl)
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.home_agents_show_all = false;
+                                            cx.notify();
+                                        })),
+                                )
+                                .child(
+                                    div()
+                                        .text_xl()
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(cx.theme().foreground)
+                                        .child(catalog_title),
+                                ),
+                        )
+                        .child(action),
+                )
+                .child(
+                    div()
+                        .id("home-agents-all-scroll")
+                        .w_full()
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_y_scrollbar()
+                        .v_flex()
+                        .gap_4()
+                        .child(self.render_acp_registry_settings(cx)),
+                )
+                .into_any_element();
+        }
+
         let installed_list = has_installed.then(|| {
             let update_lbl = self.t(&LocalizedMessage::new(keys::AGENTS_UPDATE_BTN));
             let uninstall_lbl = self.t(&LocalizedMessage::new(keys::AGENTS_UNINSTALL_BTN));
@@ -1320,6 +1375,11 @@ impl FolioShell {
                         }
                     }
 
+                    let install_progress = reg_agent
+                        .as_ref()
+                        .filter(|a| self.installing_acp_ids.contains(&a.id))
+                        .map(|a| crate::agent::views::settings_providers::acp_card::acp_install_progress_view(self, a));
+
                     let acp_actions = reg_agent.as_ref().map(|agent| {
                         let is_installing = self.installing_acp_ids.contains(&agent.id);
                         let installed_ver = self.agent_panel.installed_acp_versions.get(&agent.id);
@@ -1328,22 +1388,32 @@ impl FolioShell {
                             && !agent.version.trim().is_empty();
 
                         if is_installing {
-                            let prog = self.t(
-                                &LocalizedMessage::new(keys::AGENTS_INSTALL_IN_PROGRESS)
-                                    .with_arg("name", agent.name.clone()),
-                            );
+                            let prog = install_progress
+                                .as_ref()
+                                .map(|(lbl, _, _)| lbl.clone())
+                                .unwrap_or_default();
+                            let cancel_lbl =
+                                self.t(&LocalizedMessage::new(keys::AGENTS_INSTALL_CANCEL));
+                            let id_cancel = agent.id.clone();
                             div()
                                 .h_flex()
                                 .items_center()
                                 .gap_1p5()
-                                .text_xs()
-                                .text_color(cx.theme().primary)
+                                .child(crate::agent::views::settings_providers::acp_card::render_acp_installing_indicator(
+                                    ("home-inst-circle", ix),
+                                    ("home-inst-marker", ix),
+                                    prog,
+                                    cx,
+                                ))
                                 .child(
-                                    gpui_kit::component::spinner::Spinner::new()
+                                    Button::new(("home-inst-cancel", ix))
+                                        .outline()
                                         .xsmall()
-                                        .color(cx.theme().primary),
+                                        .label(cancel_lbl)
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            this.cancel_acp_install(&id_cancel, cx);
+                                        })),
                                 )
-                                .child(prog)
                                 .into_any_element()
                         } else {
                             let agent_up = agent.clone();
@@ -1392,70 +1462,86 @@ impl FolioShell {
                         .px_3()
                         .when(ix > 0, |d| d.border_t_1().border_color(cx.theme().border))
                         .when(active, |d| d.bg(cx.theme().accent.opacity(0.45)))
-                        .h_flex()
-                        .items_center()
-                        .justify_between()
-                        .gap_3()
+                        .v_flex()
+                        .gap_2()
                         .child(
                             div()
-                                .id(("home-agent-open", ix))
-                                .flex_1()
-                                .min_w_0()
-                                .cursor_pointer()
+                                .w_full()
                                 .h_flex()
                                 .items_center()
+                                .justify_between()
                                 .gap_3()
-                                .on_click(cx.listener(move |this, _, win, cx| {
-                                    this.start_new_agent_thread_kind(&kind_click, win, cx);
-                                    this.home_section = HomeSection::Compose;
-                                    cx.notify();
-                                }))
-                                .child(super::compose::render_agent_kind_icon(&kind, 18.0, cx))
                                 .child(
                                     div()
-                                        .v_flex()
-                                        .gap_0p5()
+                                        .id(("home-agent-open", ix))
+                                        .flex_1()
                                         .min_w_0()
+                                        .cursor_pointer()
+                                        .h_flex()
+                                        .items_center()
+                                        .gap_3()
+                                        .on_click(cx.listener(move |this, _, win, cx| {
+                                            this.start_new_agent_thread_kind(&kind_click, win, cx);
+                                            this.home_section = HomeSection::Compose;
+                                            cx.notify();
+                                        }))
+                                        .child(super::compose::render_agent_kind_icon(&kind, 18.0, cx))
                                         .child(
                                             div()
-                                                .h_flex()
-                                                .items_center()
-                                                .gap_2()
+                                                .v_flex()
+                                                .gap_0p5()
+                                                .min_w_0()
                                                 .child(
                                                     div()
-                                                        .text_sm()
-                                                        .font_weight(FontWeight::MEDIUM)
-                                                        .text_color(cx.theme().foreground)
-                                                        .truncate()
-                                                        .child(opt.label),
+                                                        .h_flex()
+                                                        .items_center()
+                                                        .gap_2()
+                                                        .child(
+                                                            div()
+                                                                .text_sm()
+                                                                .font_weight(FontWeight::MEDIUM)
+                                                                .text_color(cx.theme().foreground)
+                                                                .truncate()
+                                                                .child(opt.label),
+                                                        )
+                                                        .when_some(reg_agent.as_ref(), |d, a| {
+                                                            d.child(render_acp_os_icons(a, cx))
+                                                        }),
                                                 )
-                                                .when_some(reg_agent.as_ref(), |d, a| {
-                                                    d.child(render_acp_os_icons(a, cx))
-                                                }),
-                                        )
-                                        .child(
-                                            div()
-                                                .text_xs()
-                                                .text_color(cx.theme().muted_foreground)
-                                                .truncate()
-                                                .child(subtitle_parts.join(" · ")),
+                                                .child(
+                                                    div()
+                                                        .text_xs()
+                                                        .text_color(cx.theme().muted_foreground)
+                                                        .truncate()
+                                                        .child(subtitle_parts.join(" · ")),
+                                                ),
                                         ),
+                                )
+                                .child(
+                                    div()
+                                        .h_flex()
+                                        .items_center()
+                                        .gap_2()
+                                        .when_some(acp_actions, |d, actions| d.child(actions))
+                                        .when(active, |d| {
+                                            d.child(
+                                                Icon::new(IconName::Check)
+                                                    .xsmall()
+                                                    .text_color(cx.theme().primary),
+                                            )
+                                        }),
                                 ),
                         )
-                        .child(
-                            div()
-                                .h_flex()
-                                .items_center()
-                                .gap_2()
-                                .when_some(acp_actions, |d, actions| d.child(actions))
-                                .when(active, |d| {
-                                    d.child(
-                                        Icon::new(IconName::Check)
-                                            .xsmall()
-                                            .text_color(cx.theme().primary),
-                                    )
-                                }),
-                        )
+                        .when_some(install_progress, |d, (_, pct, indeterminate)| {
+                            d.child(
+                                crate::agent::views::settings_providers::acp_card::render_acp_installing_progress(
+                                    ("home-inst-progress", ix),
+                                    pct,
+                                    indeterminate,
+                                    cx,
+                                ),
+                            )
+                        })
                 }))
         });
 
@@ -1481,6 +1567,11 @@ impl FolioShell {
 
             let rows = recommended_agents.into_iter().enumerate().map(|(ix, agent)| {
                 let is_installing = self.installing_acp_ids.contains(&agent.id);
+                let install_progress = is_installing.then(|| {
+                    crate::agent::views::settings_providers::acp_card::acp_install_progress_view(
+                        self, agent,
+                    )
+                });
                 let req = folio_extensions::infrastructure::acp_registry::inspect_acp_install_requirements(agent);
                 let req_text = match req.extra_program {
                     Some(program) => self.t(
@@ -1511,66 +1602,105 @@ impl FolioShell {
                     .py_3()
                     .px_3p5()
                     .when(ix > 0, |d| d.border_t_1().border_color(cx.theme().border))
-                    .h_flex()
-                    .items_center()
-                    .justify_between()
-                    .gap_3()
+                    .v_flex()
+                    .gap_2()
                     .child(
                         div()
+                            .w_full()
                             .h_flex()
                             .items_center()
+                            .justify_between()
                             .gap_3()
-                            .flex_1()
-                            .min_w_0()
-                            .child(crate::icons::acp_agent_icon_element(&agent.id, 18.0, cx))
                             .child(
                                 div()
-                                    .v_flex()
-                                    .gap_0p5()
+                                    .h_flex()
+                                    .items_center()
+                                    .gap_3()
+                                    .flex_1()
                                     .min_w_0()
+                                    .child(crate::icons::acp_agent_icon_element(&agent.id, 18.0, cx))
                                     .child(
                                         div()
-                                            .h_flex()
-                                            .items_center()
-                                            .gap_2()
+                                            .v_flex()
+                                            .gap_0p5()
+                                            .min_w_0()
                                             .child(
                                                 div()
-                                                    .text_sm()
-                                                    .font_weight(FontWeight::MEDIUM)
-                                                    .text_color(cx.theme().foreground)
-                                                    .truncate()
-                                                    .child(agent.name.clone()),
+                                                    .h_flex()
+                                                    .items_center()
+                                                    .gap_2()
+                                                    .child(
+                                                        div()
+                                                            .text_sm()
+                                                            .font_weight(FontWeight::MEDIUM)
+                                                            .text_color(cx.theme().foreground)
+                                                            .truncate()
+                                                            .child(agent.name.clone()),
+                                                    )
+                                                    .when(!agent.version.trim().is_empty(), |d| {
+                                                        d.child(
+                                                            div()
+                                                                .text_size(px(10.0))
+                                                                .text_color(cx.theme().muted_foreground)
+                                                                .child(format!("v{}", agent.version.trim())),
+                                                        )
+                                                    })
+                                                    .child(render_acp_os_icons(agent, cx)),
                                             )
-                                            .when(!agent.version.trim().is_empty(), |d| {
-                                                d.child(
-                                                    div()
-                                                        .text_size(px(10.0))
-                                                        .text_color(cx.theme().muted_foreground)
-                                                        .child(format!("v{}", agent.version.trim())),
-                                                )
-                                            })
-                                            .child(render_acp_os_icons(agent, cx)),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_xs()
-                                            .text_color(cx.theme().muted_foreground)
-                                            .truncate()
-                                            .child(subtitle),
+                                            .child(
+                                                div()
+                                                    .text_xs()
+                                                    .text_color(cx.theme().muted_foreground)
+                                                    .truncate()
+                                                    .child(subtitle),
+                                            ),
                                     ),
+                            )
+                            .child(if let Some((prog, _, _)) = install_progress.as_ref() {
+                                let cancel_lbl =
+                                    self.t(&LocalizedMessage::new(keys::AGENTS_INSTALL_CANCEL));
+                                let id_cancel = agent.id.clone();
+                                div()
+                                    .h_flex()
+                                    .items_center()
+                                    .gap_1p5()
+                                    .child(crate::agent::views::settings_providers::acp_card::render_acp_installing_indicator(
+                                        ("home-rec-circle", ix),
+                                        ("home-rec-marker", ix),
+                                        prog.clone(),
+                                        cx,
+                                    ))
+                                    .child(
+                                        Button::new(("home-rec-cancel", ix))
+                                            .outline()
+                                            .small()
+                                            .label(cancel_lbl)
+                                            .on_click(cx.listener(move |this, _, _, cx| {
+                                                this.cancel_acp_install(&id_cancel, cx);
+                                            })),
+                                    )
+                                    .into_any_element()
+                            } else {
+                                Button::new(("home-rec-install", ix))
+                                    .outline()
+                                    .small()
+                                    .label(install_label.clone())
+                                    .on_click(cx.listener(move |this, _, win, cx| {
+                                        this.request_install_acp_agent(agent_owned.clone(), win, cx);
+                                    }))
+                                    .into_any_element()
+                            }),
+                    )
+                    .when_some(install_progress, |d, (_, pct, indeterminate)| {
+                        d.child(
+                            crate::agent::views::settings_providers::acp_card::render_acp_installing_progress(
+                                ("home-rec-progress", ix),
+                                pct,
+                                indeterminate,
+                                cx,
                             ),
-                    )
-                    .child(
-                        Button::new(("home-rec-install", ix))
-                            .outline()
-                            .small()
-                            .loading(is_installing)
-                            .disabled(is_installing)
-                            .label(install_label.clone())
-                            .on_click(cx.listener(move |this, _, win, cx| {
-                                this.request_install_acp_agent(agent_owned.clone(), win, cx);
-                            })),
-                    )
+                        )
+                    })
             });
 
             div()
@@ -1745,11 +1875,7 @@ impl FolioShell {
         };
 
         let footer_text = self.t(&LocalizedMessage::new(keys::AGENTS_CATALOG_COMPAT_FOOTER));
-        let toggle_label = if self.home_agents_show_all {
-            self.t(&LocalizedMessage::new(keys::AGENTS_CATALOG_HIDE_ALL))
-        } else {
-            self.t(&LocalizedMessage::new(keys::AGENTS_CATALOG_SEE_ALL))
-        };
+        let see_all_label = self.t(&LocalizedMessage::new(keys::AGENTS_CATALOG_SEE_ALL));
 
         let catalog_footer = div()
             .w_full()
@@ -1763,9 +1889,9 @@ impl FolioShell {
                 Button::new("home-agents-toggle-all")
                     .link()
                     .small()
-                    .label(toggle_label)
+                    .label(see_all_label)
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.home_agents_show_all = !this.home_agents_show_all;
+                        this.home_agents_show_all = true;
                         cx.notify();
                     })),
             );
@@ -1790,11 +1916,9 @@ impl FolioShell {
                     .when_some(installed_list, |d, list| d.child(list))
                     .when_some(recommended_section, |d, rec| d.child(rec))
                     .child(other_ways)
-                    .child(catalog_footer)
-                    .when(self.home_agents_show_all, |d| {
-                        d.child(self.render_acp_registry_settings(cx))
-                    }),
+                    .child(catalog_footer),
             )
+            .into_any_element()
     }
 }
 

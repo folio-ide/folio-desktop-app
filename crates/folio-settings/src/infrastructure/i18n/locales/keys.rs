@@ -1526,3 +1526,33 @@ pub const AGENTS_UPDATE_AVAILABLE: MessageKey = MessageKey::from_static("agents.
 pub const AGENTS_WEBSITE_BTN: MessageKey = MessageKey::from_static("agents.website.btn");
 /// Agent repository link button.
 pub const AGENTS_REPO_BTN: MessageKey = MessageKey::from_static("agents.repo.btn");
+/// Agent install stage: connecting.
+pub const AGENTS_INSTALL_STAGE_CONNECTING: MessageKey =
+    MessageKey::from_static("agents.install.stage_connecting");
+/// Agent install stage: downloading with known total.
+pub const AGENTS_INSTALL_STAGE_DOWNLOADING: MessageKey =
+    MessageKey::from_static("agents.install.stage_downloading");
+/// Agent install stage: downloading with unknown total.
+pub const AGENTS_INSTALL_STAGE_DOWNLOADING_UNKNOWN: MessageKey =
+    MessageKey::from_static("agents.install.stage_downloading_unknown");
+/// Agent install stage: extracting.
+pub const AGENTS_INSTALL_STAGE_EXTRACTING: MessageKey =
+    MessageKey::from_static("agents.install.stage_extracting");
+/// Agent install stage: verifying.
+pub const AGENTS_INSTALL_STAGE_VERIFYING: MessageKey =
+    MessageKey::from_static("agents.install.stage_verifying");
+/// All compatible agents view title.
+pub const AGENTS_CATALOG_TITLE: MessageKey = MessageKey::from_static("agents.catalog.title");
+/// Back button from all compatible agents view.
+pub const AGENTS_CATALOG_BACK: MessageKey = MessageKey::from_static("agents.catalog.back");
+/// Agent install: cancel button.
+pub const AGENTS_INSTALL_CANCEL: MessageKey = MessageKey::from_static("agents.install.cancel");
+/// Agent install: cancelled reason.
+pub const AGENTS_INSTALL_CANCELLED: MessageKey =
+    MessageKey::from_static("agents.install.cancelled");
+/// Agent uninstall: confirm detail with freed size.
+pub const AGENTS_UNINSTALL_CONFIRM_DESC_SIZE: MessageKey =
+    MessageKey::from_static("agents.uninstall.confirm_desc_size");
+/// Agent uninstall: finished detail with freed size.
+pub const AGENTS_UNINSTALL_DONE_DESC_SIZE: MessageKey =
+    MessageKey::from_static("agents.uninstall.done_desc_size");
