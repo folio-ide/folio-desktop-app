@@ -92,6 +92,13 @@ impl FolioShell {
                 .current_thread()
                 .map(|t| t.id.clone())
                 .unwrap_or_default();
+            {
+                let thread = self.agent_panel.current_thread_mut();
+                thread.pending_auth_retry_prompt =
+                    Some((prompt.clone(), attached_files.clone()));
+                thread.acp_auth_expired = false;
+                thread.acp_auth_error = None;
+            }
             self.ensure_acp_session_for_thread(&thread_id, id, name, ws_root, cx);
             if let Some(session) = self.acp_sessions.get(&thread_id) {
                 self.agent_panel.running = true;
@@ -186,24 +193,42 @@ impl FolioShell {
                     tier,
                     capabilities,
                 } => {
-                    let thread = self.agent_panel.current_thread_mut();
-                    thread.acp_connecting = false;
-                    thread.acp_auth_prompt = None;
-                    thread.acp_trust_prompt = None;
-                    thread.acp_session_id = Some(session_id);
-                    thread.acp_models = models;
-                    thread.acp_current_model = current_model_id;
-                    thread.acp_modes = modes;
-                    thread.acp_current_mode = current_mode_id;
-                    thread.acp_config_options = config_options;
-                    thread.acp_tier = tier;
-                    thread.acp_capabilities = capabilities;
-                    for entry in &mut thread.entries {
-                        if let AgentChatEntry::ToolCall { ok, .. } = entry
-                            && ok.is_none()
-                        {
-                            *ok = Some(true);
+                    let signed_in_name = {
+                        let thread = self.agent_panel.current_thread_mut();
+                        let name = if thread.acp_auth_awaiting_session {
+                            Some(match &thread.kind {
+                                ThreadKind::AcpAgent { name, .. } => name.clone(),
+                                _ => thread.title.clone(),
+                            })
+                        } else {
+                            None
+                        };
+                        thread.acp_connecting = false;
+                        thread.acp_auth_prompt = None;
+                        thread.acp_auth_expired = false;
+                        thread.acp_auth_error = None;
+                        thread.acp_auth_awaiting_session = false;
+                        thread.acp_trust_prompt = None;
+                        thread.acp_session_id = Some(session_id);
+                        thread.acp_models = models;
+                        thread.acp_current_model = current_model_id;
+                        thread.acp_modes = modes;
+                        thread.acp_current_mode = current_mode_id;
+                        thread.acp_config_options = config_options;
+                        thread.acp_tier = tier;
+                        thread.acp_capabilities = capabilities;
+                        for entry in &mut thread.entries {
+                            if let AgentChatEntry::ToolCall { ok, .. } = entry
+                                && ok.is_none()
+                            {
+                                *ok = Some(true);
+                            }
                         }
+                        name
+                    };
+                    if let Some(name) = signed_in_name {
+                        self.pending_acp_auth_toasts
+                            .push_back(crate::agent::panel::AcpAuthToast::SignedIn(name));
                     }
                     self.agent_panel.running = false;
                     self.persist_active_agent_thread();
@@ -246,11 +271,56 @@ impl FolioShell {
                     agent_name,
                     methods,
                 } => {
+                    let preserved = {
+                        let thread = self.agent_panel.current_thread_mut();
+                        thread.acp_connecting = false;
+                        thread.acp_auth_prompt = Some((agent_name, methods));
+                        thread.acp_trust_prompt = None;
+                        if let Some((saved_prompt, saved_files)) =
+                            thread.pending_auth_retry_prompt.take()
+                        {
+                            thread.acp_auth_expired = true;
+                            if matches!(
+                                thread.entries.last(),
+                                Some(AgentChatEntry::User { text, .. }) if text == &saved_prompt
+                            ) {
+                                thread.entries.pop();
+                            }
+                            Some((saved_prompt, saved_files))
+                        } else {
+                            None
+                        }
+                    };
+                    if let Some(preserved) = preserved {
+                        self.pending_restore_agent_prompt = Some(preserved);
+                    }
+                    self.agent_panel.running = false;
+                }
+                AgentEvent::AcpAuthFailed {
+                    agent_name,
+                    methods,
+                    reason,
+                } => {
                     let thread = self.agent_panel.current_thread_mut();
                     thread.acp_connecting = false;
-                    thread.acp_auth_prompt = Some((agent_name, methods));
-                    thread.acp_trust_prompt = None;
+                    thread.acp_auth_awaiting_session = false;
+                    thread.acp_auth_prompt = Some((agent_name.clone(), methods));
+                    thread.acp_auth_error = Some(reason.clone());
                     self.agent_panel.running = false;
+                    self.pending_acp_auth_toasts.push_back(
+                        crate::agent::panel::AcpAuthToast::FailedOrCancelled {
+                            agent_name,
+                            reason,
+                        },
+                    );
+                }
+                AgentEvent::AcpLoggedOut { agent_name } => {
+                    let thread = self.agent_panel.current_thread_mut();
+                    thread.acp_auth_awaiting_session = false;
+                    thread.acp_auth_expired = false;
+                    thread.acp_auth_error = None;
+                    self.pending_acp_auth_toasts
+                        .push_back(crate::agent::panel::AcpAuthToast::LoggedOut(agent_name));
                 }
                 AgentEvent::AcpWorkspaceTrustRequired {
                     agent_name,
@@ -350,6 +420,7 @@ impl FolioShell {
                         .map(|s| now_epoch_secs().saturating_sub(s));
                     let thread = self.agent_panel.current_thread_mut();
                     thread.last_worked_secs = worked;
+                    thread.pending_auth_retry_prompt = None;
                     for entry in &mut thread.entries {
                         if let AgentChatEntry::ToolCall { ok, .. } = entry
                             && ok.is_none()

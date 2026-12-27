@@ -419,6 +419,54 @@ impl FolioShell {
             }
         }
 
+        if let Some((saved_prompt, saved_files)) = self.pending_restore_agent_prompt.take() {
+            if self.agent_prompt_input.read(cx).value().trim().is_empty() {
+                self.agent_prompt_input.update(cx, |state, cx| {
+                    state.set_value(saved_prompt, window, cx);
+                });
+            }
+            for f in saved_files {
+                if !self.agent_panel.attached_files.contains(&f) {
+                    self.agent_panel.attached_files.push(f);
+                }
+            }
+        }
+
+        while let Some(toast) = self.pending_acp_auth_toasts.pop_front() {
+            match toast {
+                crate::agent::panel::AcpAuthToast::SignedIn(name) => {
+                    let title = self.t(
+                        &LocalizedMessage::new(keys::AGENTS_AUTH_SIGNED_IN_TITLE)
+                            .with_arg("name", name.clone()),
+                    );
+                    let desc = self.t(
+                        &LocalizedMessage::new(keys::AGENTS_AUTH_SIGNED_IN_DESC)
+                            .with_arg("name", name),
+                    );
+                    window.push_notification(Notification::success(desc).title(title), cx);
+                }
+                crate::agent::panel::AcpAuthToast::FailedOrCancelled { agent_name, reason } => {
+                    let title = self.t(
+                        &LocalizedMessage::new(keys::AGENTS_AUTH_FAILED_TITLE)
+                            .with_arg("name", agent_name),
+                    );
+                    let desc = self.t(
+                        &LocalizedMessage::new(keys::AGENTS_AUTH_FAILED_DESC)
+                            .with_arg("reason", reason),
+                    );
+                    window.push_notification(Notification::warning(desc).title(title), cx);
+                }
+                crate::agent::panel::AcpAuthToast::LoggedOut(name) => {
+                    let title = self.t(
+                        &LocalizedMessage::new(keys::AGENTS_LOGOUT_DONE_TITLE)
+                            .with_arg("name", name),
+                    );
+                    let desc = self.t(&LocalizedMessage::new(keys::AGENTS_LOGOUT_DONE_DESC));
+                    window.push_notification(Notification::info(desc).title(title), cx);
+                }
+            }
+        }
+
         while let Some((name, freed_bytes)) = self.pending_acp_uninstall_toasts.pop_front() {
             let title = self.t(
                 &LocalizedMessage::new(keys::AGENTS_UNINSTALL_DONE_TITLE)

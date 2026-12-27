@@ -6,12 +6,36 @@ impl FolioShell {
     pub(super) fn handle_cancel_acp_connect(&mut self, cx: &mut Context<Self>) {
         let thread_snap = self.agent_panel.current_thread().cloned();
         if let Some(t) = thread_snap {
+            let was_auth = t.acp_auth_awaiting_session || t.acp_auth_prompt.is_some();
             if let Some(handle) = self.acp_sessions.remove(&t.id) {
                 handle.abort();
             }
-            let thread_mut = self.agent_panel.current_thread_mut();
-            thread_mut.acp_connecting = false;
+            let cancelled_reason = self
+                .t(&folio_settings::i18n::LocalizedMessage::new(
+                    folio_settings::i18n::locales::keys::AGENTS_AUTH_CANCELLED_REASON,
+                ))
+                .to_string();
+            {
+                let thread_mut = self.agent_panel.current_thread_mut();
+                thread_mut.acp_connecting = false;
+                thread_mut.acp_auth_awaiting_session = false;
+                if was_auth {
+                    thread_mut.acp_auth_error = Some(cancelled_reason.clone());
+                }
+            }
             self.agent_panel.running = false;
+            if was_auth {
+                let agent_name = match &t.kind {
+                    ThreadKind::AcpAgent { name, .. } => name.clone(),
+                    _ => t.title.clone(),
+                };
+                self.pending_acp_auth_toasts.push_back(
+                    crate::agent::panel::AcpAuthToast::FailedOrCancelled {
+                        agent_name,
+                        reason: cancelled_reason,
+                    },
+                );
+            }
             if let ThreadKind::AcpAgent { id, name } = &t.kind {
                 self.ensure_acp_session_for_thread(&t.id, id, name, t.workspace_root.clone(), cx);
             }
