@@ -6,6 +6,8 @@ use std::path::Path;
 
 use folio_kernel::{WorkspaceFileResolver, parse_citation_key_at};
 
+use super::charts::render_typst_chart;
+use super::diagrams::{TextDiagramKind, render_typst_inline_diagram};
 use super::equations::{
     EquationPlacement, render_typst_equation, try_parse_inline_math,
 };
@@ -14,7 +16,12 @@ use super::figures::{
     normalize_typst_length, parse_figure_attrs, parse_markdown_figure_image_line,
     parse_table_caption_line, parse_typst_crossref,
 };
+use super::glossary::{
+    GlossaryEntry, collect_glossary_entries, emit_typst_glossary_block, parse_glossary_line,
+    try_match_glossary_term,
+};
 use super::paths::resolve_image_path;
+use super::units::try_parse_inline_qty;
 
 /// Converts a Markdown (or Markdown + ```` ```{=typst} ```` hybrid) document into Typst markup.
 #[must_use]
@@ -30,6 +37,7 @@ pub(super) fn markdown_to_typst_with_resolver(
 ) -> String {
     let lines: Vec<&str> = markdown.lines().collect();
     let footnotes = collect_footnote_definitions(&lines);
+    let glossary = collect_glossary_entries(&lines);
     let mut out = String::with_capacity(markdown.len() + 128);
     let mut idx = 0;
     let mut center_depth = 0usize;
@@ -68,12 +76,28 @@ pub(super) fn markdown_to_typst_with_resolver(
                 }
             } else if info != "{=html}" {
                 let lang = info.split_whitespace().next().unwrap_or("");
-                let _ = writeln!(out, "```{lang}");
-                for b in body {
-                    out.push_str(b);
-                    out.push('\n');
+                if lang.eq_ignore_ascii_case("mermaid") {
+                    out.push_str(&render_typst_inline_diagram(
+                        TextDiagramKind::Mermaid,
+                        &body.join("\n"),
+                    ));
+                } else if lang.eq_ignore_ascii_case("plantuml")
+                    || lang.eq_ignore_ascii_case("puml")
+                {
+                    out.push_str(&render_typst_inline_diagram(
+                        TextDiagramKind::PlantUml,
+                        &body.join("\n"),
+                    ));
+                } else if lang.eq_ignore_ascii_case("chart") {
+                    out.push_str(&render_typst_chart(&body.join("\n")));
+                } else {
+                    let _ = writeln!(out, "```{lang}");
+                    for b in body {
+                        out.push_str(b);
+                        out.push('\n');
+                    }
+                    out.push_str("```\n");
                 }
-                out.push_str("```\n");
             }
             continue;
         }
@@ -115,6 +139,24 @@ pub(super) fn markdown_to_typst_with_resolver(
             center_depth -= 1;
             out.push_str("]\n");
             idx += 1;
+            continue;
+        }
+
+        if trimmed.eq_ignore_ascii_case("::: glossary") {
+            let mut entries = Vec::new();
+            idx += 1;
+            while idx < lines.len() && lines[idx].trim() != ":::" {
+                if let Some(entry) = parse_glossary_line(lines[idx].trim()) {
+                    entries.push(entry);
+                }
+                idx += 1;
+            }
+            if idx < lines.len() && lines[idx].trim() == ":::" {
+                idx += 1;
+            }
+            emit_typst_glossary_block(&mut out, &entries, |s| {
+                format_inline_with_footnotes(s, doc_dir, resolver, &footnotes)
+            });
             continue;
         }
 
@@ -322,7 +364,7 @@ pub(super) fn markdown_to_typst_with_resolver(
             let _ = writeln!(
                 out,
                 "{}",
-                format_inline_with_footnotes(line, doc_dir, resolver, &footnotes)
+                format_inline_with_glossary(line, doc_dir, resolver, &footnotes, &glossary)
             );
         }
         idx += 1;
@@ -488,11 +530,28 @@ fn format_inline_with_footnotes(
     resolver: Option<&dyn WorkspaceFileResolver>,
     footnotes: &HashMap<String, String>,
 ) -> String {
+    let empty_glossary = HashMap::new();
+    format_inline_with_glossary(input, doc_dir, resolver, footnotes, &empty_glossary)
+}
+
+fn format_inline_with_glossary(
+    input: &str,
+    doc_dir: Option<&Path>,
+    resolver: Option<&dyn WorkspaceFileResolver>,
+    footnotes: &HashMap<String, String>,
+    glossary: &HashMap<String, GlossaryEntry>,
+) -> String {
     let mut out = String::with_capacity(input.len() + 16);
     let bytes = input.as_bytes();
     let mut i = 0;
 
     while i < bytes.len() {
+        if let Some((qty_typst, consumed)) = try_parse_inline_qty(&input[i..]) {
+            out.push_str(&qty_typst);
+            i += consumed;
+            continue;
+        }
+
         if bytes[i] == b'<'
             && let Some(consumed) =
                 try_consume_inline_html(&input[i..], &mut out, doc_dir, resolver)
@@ -610,6 +669,14 @@ fn format_inline_with_footnotes(
             && let Some((inner, consumed)) = try_parse_inline_math(&input[i..])
         {
             out.push_str(&render_typst_equation(inner, EquationPlacement::Inline));
+            i += consumed;
+            continue;
+        }
+
+        let prev_byte = i.checked_sub(1).map(|idx| bytes[idx]);
+        if let Some((gls_link, consumed)) = try_match_glossary_term(&input[i..], prev_byte, glossary)
+        {
+            out.push_str(&gls_link);
             i += consumed;
             continue;
         }
