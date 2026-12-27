@@ -72,6 +72,20 @@ pub enum AgentEvent {
         /// Available authentication methods advertised by `initialize`.
         methods: Vec<AcpAuthMethod>,
     },
+    /// ACP authentication attempt failed; agent remains unauthenticated.
+    AcpAuthFailed {
+        /// Display name of the ACP agent.
+        agent_name: String,
+        /// Available authentication methods advertised by `initialize`.
+        methods: Vec<AcpAuthMethod>,
+        /// Human-readable failure reason.
+        reason: String,
+    },
+    /// ACP agent session was signed out via `logout`.
+    AcpLoggedOut {
+        /// Display name of the ACP agent.
+        agent_name: String,
+    },
     /// External ACP server requires trusting the workspace directory (e.g. Cursor ACP).
     AcpWorkspaceTrustRequired {
         /// Display name of the ACP agent.

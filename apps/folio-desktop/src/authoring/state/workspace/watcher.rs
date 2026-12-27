@@ -419,6 +419,108 @@ impl FolioShell {
             }
         }
 
+        if let Some(agent) = self.pending_acp_login_dialog.take() {
+            self.open_acp_login_dialog(agent, window, cx);
+        }
+
+        if let Some((saved_prompt, saved_files)) = self.pending_restore_agent_prompt.take() {
+            if self.agent_prompt_input.read(cx).value().trim().is_empty() {
+                self.agent_prompt_input.update(cx, |state, cx| {
+                    state.set_value(saved_prompt, window, cx);
+                });
+            }
+            for f in saved_files {
+                if !self.agent_panel.attached_files.contains(&f) {
+                    self.agent_panel.attached_files.push(f);
+                }
+            }
+        }
+
+        while let Some(toast) = self.pending_acp_auth_toasts.pop_front() {
+            match toast {
+                crate::agent::panel::AcpAuthToast::SignedIn(name) => {
+                    let title = self.t(
+                        &LocalizedMessage::new(keys::AGENTS_AUTH_SIGNED_IN_TITLE)
+                            .with_arg("name", name.clone()),
+                    );
+                    let desc = self.t(
+                        &LocalizedMessage::new(keys::AGENTS_AUTH_SIGNED_IN_DESC)
+                            .with_arg("name", name),
+                    );
+                    let chat_lbl = self.t(&LocalizedMessage::new(keys::AGENTS_START_CHATTING_BTN));
+                    let sh = cx.entity();
+                    let notif = Notification::success(desc)
+                        .title(title)
+                        .action(move |_, _, cx| {
+                            let sh = sh.clone();
+                            let n_ent = cx.entity();
+                            Button::new("acp-auth-start-chat")
+                                .outline()
+                                .small()
+                                .label(chat_lbl.clone())
+                                .on_click(move |_, win, cx| {
+                                    sh.update(cx, |s, cx| {
+                                        s.agent_panel.open = true;
+                                        s.home_section = crate::shell::HomeSection::Compose;
+                                        cx.notify();
+                                    });
+                                    n_ent.update(cx, |t, cx| t.dismiss(win, cx));
+                                })
+                        });
+                    window.push_notification(notif, cx);
+                }
+                crate::agent::panel::AcpAuthToast::FailedOrCancelled { agent_name, reason } => {
+                    let title = self.t(
+                        &LocalizedMessage::new(keys::AGENTS_AUTH_FAILED_TITLE)
+                            .with_arg("name", agent_name.clone()),
+                    );
+                    let desc = self.t(
+                        &LocalizedMessage::new(keys::AGENTS_AUTH_FAILED_DESC)
+                            .with_arg("reason", reason),
+                    );
+                    let retry_lbl = self.t(&LocalizedMessage::new(keys::AGENTS_RETRY_BTN));
+                    let sh = cx.entity();
+                    let reg_agent = self
+                        .agent_panel
+                        .acp_registry
+                        .iter()
+                        .find(|a| a.name == agent_name || a.id == agent_name)
+                        .cloned();
+                    let notif = Notification::warning(desc)
+                        .title(title)
+                        .action(move |_, _, cx| {
+                            let sh = sh.clone();
+                            let ag = reg_agent.clone();
+                            let n_ent = cx.entity();
+                            Button::new("acp-auth-retry")
+                                .outline()
+                                .small()
+                                .label(retry_lbl.clone())
+                                .on_click(move |_, win, cx| {
+                                    sh.update(cx, |s, cx| {
+                                        if let Some(agent) = ag.clone() {
+                                            s.open_acp_login_dialog(agent, win, cx);
+                                        } else {
+                                            s.agent_panel.open = true;
+                                            cx.notify();
+                                        }
+                                    });
+                                    n_ent.update(cx, |t, cx| t.dismiss(win, cx));
+                                })
+                        });
+                    window.push_notification(notif, cx);
+                }
+                crate::agent::panel::AcpAuthToast::LoggedOut(name) => {
+                    let title = self.t(
+                        &LocalizedMessage::new(keys::AGENTS_LOGOUT_DONE_TITLE)
+                            .with_arg("name", name),
+                    );
+                    let desc = self.t(&LocalizedMessage::new(keys::AGENTS_LOGOUT_DONE_DESC));
+                    window.push_notification(Notification::success(desc).title(title), cx);
+                }
+            }
+        }
+
         while let Some((name, freed_bytes)) = self.pending_acp_uninstall_toasts.pop_front() {
             let title = self.t(
                 &LocalizedMessage::new(keys::AGENTS_UNINSTALL_DONE_TITLE)

@@ -67,6 +67,40 @@ impl FolioShell {
         self.agent_scroller_sync = (thread_id, row_count, tail_sig);
     }
 
+    pub(crate) fn acp_auth_texts(&self) -> Option<crate::agent::panel::AcpAuthTexts> {
+        let thread = self.agent_panel.current_thread()?;
+        let (agent_name, _) = thread.acp_auth_prompt.as_ref()?;
+        let title = if thread.acp_auth_expired {
+            self.t(
+                &LocalizedMessage::new(keys::AGENTS_AUTH_EXPIRED_TITLE)
+                    .with_arg("name", agent_name.clone()),
+            )
+        } else {
+            self.t(
+                &LocalizedMessage::new(keys::AGENTS_AUTH_TITLE)
+                    .with_arg("name", agent_name.clone()),
+            )
+        };
+        let desc = if thread.acp_auth_expired {
+            self.t(&LocalizedMessage::new(keys::AGENTS_AUTH_EXPIRED_DESC))
+        } else {
+            self.t(&LocalizedMessage::new(keys::AGENTS_AUTH_DESC))
+        };
+        let error_banner = thread.acp_auth_error.as_ref().map(|reason| {
+            self.t(
+                &LocalizedMessage::new(keys::AGENTS_AUTH_FAILED_DESC)
+                    .with_arg("reason", reason.clone()),
+            )
+        });
+        Some(crate::agent::panel::AcpAuthTexts {
+            title,
+            desc,
+            terminal_btn: self.t(&LocalizedMessage::new(keys::AGENTS_AUTH_TERMINAL_BTN)),
+            cancel_btn: self.t(&LocalizedMessage::new(keys::AGENTS_AUTH_CANCEL_BTN)),
+            error_banner,
+        })
+    }
+
     pub(crate) fn render_agent_dock(
         &mut self,
         window: &mut Window,
@@ -77,11 +111,28 @@ impl FolioShell {
         } else {
             self.config.agent.model.clone().into()
         };
+        let logout_menu_label = self.agent_panel.current_thread().and_then(|t| match &t.kind {
+            ThreadKind::AcpAgent { name, .. } if t.acp_capabilities.supports_logout => Some(
+                self.t(
+                    &LocalizedMessage::new(keys::AGENTS_LOGOUT_MENU)
+                        .with_arg("name", name.clone()),
+                ),
+            ),
+            _ => None,
+        });
+        let no_session_badge = self
+            .agent_panel
+            .current_thread()
+            .is_some_and(|t| t.acp_auth_prompt.is_some())
+            .then(|| self.t(&LocalizedMessage::new(keys::AGENTS_NO_SESSION_BADGE)));
         let labels = AgentPanelLabels {
             title: self.t(&LocalizedMessage::new(keys::AGENT_PANEL_TITLE)),
             send: self.t(&LocalizedMessage::new(keys::AGENT_SEND)),
             restore_checkpoint: self.t(&LocalizedMessage::new(keys::AGENT_RESTORE_CHECKPOINT)),
             model_badge,
+            auth_texts: self.acp_auth_texts(),
+            logout_menu_label,
+            no_session_badge,
         };
         let workspace_files: Vec<PathBuf> = self
             .workspace
@@ -106,7 +157,80 @@ impl FolioShell {
                 None,
                 cx,
             );
-            self.render_pty_session_element_with_header(&active.id, false, window, cx)
+            let term_el = self.render_pty_session_element_with_header(&active.id, false, window, cx);
+            if active.ephemeral {
+                term_el.map(|el| {
+                    let hint = self.t(&LocalizedMessage::new(keys::AGENTS_AUTH_TERMINAL_HINT));
+                    let back_lbl = self.t(&LocalizedMessage::new(keys::AGENTS_AUTH_RETURN_BTN));
+                    let term_id = active.id.clone();
+                    div()
+                        .size_full()
+                        .v_flex()
+                        .min_h_0()
+                        .child(
+                            div()
+                                .w_full()
+                                .px_3()
+                                .py_2()
+                                .border_b_1()
+                                .border_color(cx.theme().border)
+                                .bg(cx.theme().secondary)
+                                .h_flex()
+                                .items_center()
+                                .justify_between()
+                                .gap_2()
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .text_xs()
+                                        .text_color(cx.theme().muted_foreground)
+                                        .child(hint),
+                                )
+                                .child(
+                                    gpui_kit::component::button::Button::new("acp-term-return")
+                                        .primary()
+                                        .xsmall()
+                                        .label(back_lbl)
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            this.pty_sessions.remove(&term_id);
+                                            if let Some(pos) = this
+                                                .agent_panel
+                                                .threads
+                                                .iter()
+                                                .position(|t| t.id == term_id)
+                                            {
+                                                this.agent_panel.threads.remove(pos);
+                                                if this.agent_panel.active_thread >= pos
+                                                    && this.agent_panel.active_thread > 0
+                                                {
+                                                    this.agent_panel.active_thread -= 1;
+                                                }
+                                            }
+                                            if let Some(t) = this.agent_panel.current_thread().cloned()
+                                                && let ThreadKind::AcpAgent { id, name } = &t.kind
+                                            {
+                                                if let Some(handle) = this.acp_sessions.remove(&t.id) {
+                                                    handle.abort();
+                                                }
+                                                this.ensure_acp_session_for_thread(
+                                                    &t.id,
+                                                    id,
+                                                    name,
+                                                    t.workspace_root.clone(),
+                                                    cx,
+                                                );
+                                            }
+                                            cx.notify();
+                                        })),
+                                ),
+                        )
+                        .child(div().flex_1().min_h_0().child(el))
+                        .into_any_element()
+                })
+            } else {
+                term_el
+            }
         } else {
             None
         };

@@ -1336,6 +1336,11 @@ impl FolioShell {
         let installed_list = has_installed.then(|| {
             let update_lbl = self.t(&LocalizedMessage::new(keys::AGENTS_UPDATE_BTN));
             let uninstall_lbl = self.t(&LocalizedMessage::new(keys::AGENTS_UNINSTALL_BTN));
+            let connect_lbl = self.t(&LocalizedMessage::new(keys::AGENTS_CONNECT_BTN));
+            let connected_lbl = self.t(&LocalizedMessage::new(keys::AGENTS_CONNECTED_BADGE));
+            let switch_lbl = self.t(&LocalizedMessage::new(keys::AGENTS_SWITCH_ACCOUNT));
+            let logout_lbl = self.t(&LocalizedMessage::new(keys::AGENTS_LOGOUT_CONFIRM_BTN));
+            let shell_entity = cx.entity();
 
             div()
                 .w_full()
@@ -1416,9 +1421,19 @@ impl FolioShell {
                                 )
                                 .into_any_element()
                         } else {
+                            let is_connected = self.is_acp_agent_connected(&agent.id);
                             let agent_up = agent.clone();
+                            let agent_connect = agent.clone();
+                            let agent_switch = agent.clone();
+                            let id_logout = agent.id.clone();
+                            let name_logout = agent.name.clone();
                             let id_remove = agent.id.clone();
                             let name_remove = agent.name.clone();
+                            let sh_menu = shell_entity.clone();
+                            let sw_lbl = switch_lbl.clone();
+                            let lo_lbl = logout_lbl.clone();
+                            let un_lbl = uninstall_lbl.clone();
+
                             div()
                                 .h_flex()
                                 .items_center()
@@ -1426,7 +1441,7 @@ impl FolioShell {
                                 .when_some(update_available.then_some(agent_up), |d, agent_up| {
                                     d.child(
                                         Button::new(("home-installed-update", ix))
-                                            .primary()
+                                            .outline()
                                             .xsmall()
                                             .label(update_lbl.clone())
                                             .on_click(cx.listener(move |this, _, win, cx| {
@@ -1438,19 +1453,97 @@ impl FolioShell {
                                             })),
                                     )
                                 })
-                                .child(
-                                    Button::new(("home-installed-uninstall", ix))
+                                .child(if is_connected {
+                                    div()
+                                        .px_2()
+                                        .py_0p5()
+                                        .rounded(cx.theme().radius)
+                                        .bg(cx.theme().success.opacity(0.14))
+                                        .text_xs()
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .text_color(cx.theme().success)
+                                        .child(connected_lbl.clone())
+                                        .into_any_element()
+                                } else {
+                                    let is_connecting = self
+                                        .pending_acp_connect_dialog_id
+                                        .as_deref()
+                                        == Some(agent.id.as_str());
+                                    Button::new(("home-installed-connect", ix))
                                         .outline()
                                         .xsmall()
-                                        .label(uninstall_lbl.clone())
+                                        .loading(is_connecting)
+                                        .label(connect_lbl.clone())
                                         .on_click(cx.listener(move |this, _, win, cx| {
-                                            this.request_uninstall_acp_agent(
-                                                id_remove.clone(),
-                                                name_remove.clone(),
+                                            this.connect_acp_agent_from_home(
+                                                agent_connect.clone(),
                                                 win,
                                                 cx,
                                             );
-                                        })),
+                                        }))
+                                        .into_any_element()
+                                })
+                                .child(
+                                    Button::new(("home-installed-menu", ix))
+                                        .ghost()
+                                        .xsmall()
+                                        .icon(LucideIcon::Ellipsis)
+                                        .dropdown_menu_with_anchor(
+                                            Anchor::TopRight,
+                                            move |menu, _, _| {
+                                                let sh1 = sh_menu.clone();
+                                                let sh2 = sh_menu.clone();
+                                                let sh3 = sh_menu.clone();
+                                                let ag_sw = agent_switch.clone();
+                                                let id_lo = id_logout.clone();
+                                                let nm_lo = name_logout.clone();
+                                                let id_rm = id_remove.clone();
+                                                let nm_rm = name_remove.clone();
+                                                let mut m = menu.item(
+                                                    PopupMenuItem::new(sw_lbl.clone())
+                                                        .icon(LucideIcon::UserRound)
+                                                        .on_click(move |_, win, cx| {
+                                                            sh1.update(cx, |s, cx| {
+                                                                s.open_acp_login_dialog(
+                                                                    ag_sw.clone(),
+                                                                    win,
+                                                                    cx,
+                                                                );
+                                                            });
+                                                        }),
+                                                );
+                                                if is_connected {
+                                                    m = m.item(
+                                                        PopupMenuItem::new(lo_lbl.clone())
+                                                            .icon(LucideIcon::LogOut)
+                                                            .on_click(move |_, win, cx| {
+                                                                sh2.update(cx, |s, cx| {
+                                                                    s.request_logout_acp_agent(
+                                                                        id_lo.clone(),
+                                                                        nm_lo.clone(),
+                                                                        win,
+                                                                        cx,
+                                                                    );
+                                                                });
+                                                            }),
+                                                    );
+                                                }
+                                                m.separator().item(
+                                                    PopupMenuItem::new(un_lbl.clone())
+                                                        .icon(LucideIcon::Trash)
+                                                        .on_click(move |_, win, cx| {
+                                                            sh3.update(cx, |s, cx| {
+                                                                s.request_uninstall_acp_agent(
+                                                                    id_rm.clone(),
+                                                                    nm_rm.clone(),
+                                                                    win,
+                                                                    cx,
+                                                                );
+                                                            });
+                                                        }),
+                                                )
+                                            },
+                                        ),
                                 )
                                 .into_any_element()
                         }

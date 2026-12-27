@@ -79,6 +79,14 @@ pub struct AgentThread {
     pub output_tokens: u64,
     /// Pending ACP authentication prompt `(agent_name, auth_methods)`.
     pub acp_auth_prompt: Option<(String, Vec<AcpAuthMethod>)>,
+    /// Whether `acp_auth_prompt` was triggered by an expired session during a turn.
+    pub acp_auth_expired: bool,
+    /// Optional reason shown when the last ACP sign-in attempt failed or was cancelled.
+    pub acp_auth_error: Option<String>,
+    /// Whether the user initiated an ACP sign-in and we should notify on `AcpReady`.
+    pub acp_auth_awaiting_session: bool,
+    /// Message preserved if the session expired mid-send `(prompt, attached_files)`.
+    pub pending_auth_retry_prompt: Option<(String, Vec<PathBuf>)>,
     /// Pending ACP workspace trust prompt `(agent_name, workspace_path)`.
     pub acp_trust_prompt: Option<(String, String)>,
     /// Whether an ACP session handshake is currently in flight.
@@ -133,6 +141,10 @@ impl AgentThread {
             input_tokens: 0,
             output_tokens: 0,
             acp_auth_prompt: None,
+            acp_auth_expired: false,
+            acp_auth_error: None,
+            acp_auth_awaiting_session: false,
+            pending_auth_retry_prompt: None,
             acp_trust_prompt: None,
             acp_connecting: false,
             acp_models: Vec::new(),
@@ -307,6 +319,21 @@ impl AgentPanelState {
     }
 }
 
+/// Localized texts for the ACP authentication card.
+#[derive(Debug, Clone)]
+pub struct AcpAuthTexts {
+    /// Card title (first sign-in or expired session).
+    pub title: SharedString,
+    /// Card subtitle (explaining methods or preserved message).
+    pub desc: SharedString,
+    /// Terminal login button label.
+    pub terminal_btn: SharedString,
+    /// Cancel button label.
+    pub cancel_btn: SharedString,
+    /// Optional warning/error banner when previous sign-in failed or was cancelled.
+    pub error_banner: Option<SharedString>,
+}
+
 /// Localized labels passed to [`render_agent_panel`].
 pub struct AgentPanelLabels {
     /// Panel title.
@@ -317,6 +344,12 @@ pub struct AgentPanelLabels {
     pub restore_checkpoint: SharedString,
     /// Active provider/model display label.
     pub model_badge: SharedString,
+    /// Localized ACP auth card texts when `acp_auth_prompt` is active.
+    pub auth_texts: Option<AcpAuthTexts>,
+    /// Localized logout menu label (`Cerrar sesión (Name)`), when supported.
+    pub logout_menu_label: Option<SharedString>,
+    /// Localized amber badge shown when the active agent session is signed out / expired.
+    pub no_session_badge: Option<SharedString>,
 }
 
 /// Typed click callback for Agent Panel actions.
@@ -334,6 +367,17 @@ pub type AgentDiffCb = Box<dyn Fn(PathBuf, String, String, &mut Window, &mut App
 pub type AgentConfigOptionCb = Box<dyn Fn(String, String, &mut Window, &mut App) + 'static>;
 
 /// Callbacks wired from `FolioShell` into [`render_agent_panel`].
+/// Notification queued by ACP authentication / logout transitions.
+#[derive(Debug, Clone)]
+pub enum AcpAuthToast {
+    /// Sign-in completed and session is ready.
+    SignedIn(String),
+    /// Sign-in was cancelled or failed; agent remains signed out.
+    FailedOrCancelled { agent_name: String, reason: String },
+    /// Agent account was signed out.
+    LoggedOut(String),
+}
+
 pub struct AgentPanelCallbacks {
     /// Close panel.
     pub close: AgentClickCb,

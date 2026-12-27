@@ -477,6 +477,12 @@ pub struct AcpServerCapabilities {
     pub supports_system_prompt_append: bool,
     /// Whether `_meta.antigravity.autoReview` is advertised.
     pub supports_auto_review: bool,
+    /// Whether `mcpCapabilities.http` is advertised.
+    #[serde(default)]
+    pub supports_mcp_http: bool,
+    /// Whether `mcpCapabilities.sse` is advertised.
+    #[serde(default)]
+    pub supports_mcp_sse: bool,
 }
 
 /// Concrete command + args ready to spawn as an ACP server subprocess.

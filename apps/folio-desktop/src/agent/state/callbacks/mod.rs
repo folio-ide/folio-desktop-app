@@ -12,7 +12,9 @@ use crate::shell::FolioShell;
 use folio_agent::infrastructure::provider::AgentProviderKind;
 use folio_agent::infrastructure::threads::ThreadKind;
 use folio_agent::infrastructure::tools::AgentMode;
-use gpui_kit::gpui::{Context, KeyDownEvent};
+use gpui_kit::component::button::ButtonVariants as _;
+use gpui_kit::component::{ActiveTheme as _, WindowExt as _};
+use gpui_kit::gpui::{Context, KeyDownEvent, ParentElement as _, Styled as _, div, px};
 use std::path::PathBuf;
 
 impl FolioShell {
@@ -258,6 +260,9 @@ impl FolioShell {
                                 ),
                             );
                             let full_cmd = parts.join(" ");
+                            let thread_mut = this.agent_panel.current_thread_mut();
+                            thread_mut.acp_auth_awaiting_session = true;
+                            thread_mut.acp_auth_error = None;
                             this.launch_terminal_auth_command(&method.name, full_cmd, win, cx);
                             return;
                         }
@@ -267,7 +272,8 @@ impl FolioShell {
                     if let Some(session) = this.acp_sessions.get(&tid) {
                         let thread_mut = this.agent_panel.current_thread_mut();
                         thread_mut.acp_connecting = true;
-                        thread_mut.acp_auth_prompt = None;
+                        thread_mut.acp_auth_awaiting_session = true;
+                        thread_mut.acp_auth_error = None;
                         session.authenticate(method_id);
                         cx.notify();
                     }
@@ -439,25 +445,82 @@ impl FolioShell {
                 this.agent_panel.new_thread_menu_open = false;
                 cx.notify();
             })),
-            logout_acp: Box::new(cx.listener(|this, _, _, cx| {
+            logout_acp: Box::new(cx.listener(|this, _, win, cx| {
                 this.agent_panel.settings_menu_open = false;
                 this.agent_panel.model_picker_open = false;
-                let tid = this
-                    .agent_panel
-                    .current_thread()
-                    .map(|t| t.id.clone())
-                    .unwrap_or_default();
-                if let Some(session) = this.acp_sessions.get(&tid) {
-                    let thread = this.agent_panel.current_thread_mut();
-                    thread.acp_connecting = true;
-                    thread.acp_session_id = None;
-                    thread.acp_models.clear();
-                    thread.acp_current_model = None;
-                    thread.acp_config_options.clear();
-                    thread.acp_tier = None;
-                    session.logout();
-                    cx.notify();
-                }
+                let Some(thread) = this.agent_panel.current_thread() else {
+                    return;
+                };
+                let tid = thread.id.clone();
+                let agent_name = match &thread.kind {
+                    ThreadKind::AcpAgent { name, .. } => name.clone(),
+                    _ => thread.title.clone(),
+                };
+                let title = this.t(
+                    &folio_settings::i18n::LocalizedMessage::new(
+                        folio_settings::i18n::locales::keys::AGENTS_LOGOUT_CONFIRM_TITLE,
+                    )
+                    .with_arg("name", agent_name.clone()),
+                );
+                let desc = this.t(
+                    &folio_settings::i18n::LocalizedMessage::new(
+                        folio_settings::i18n::locales::keys::AGENTS_LOGOUT_CONFIRM_DESC,
+                    )
+                    .with_arg("name", agent_name),
+                );
+                let confirm_lbl = this.t(&folio_settings::i18n::LocalizedMessage::new(
+                    folio_settings::i18n::locales::keys::AGENTS_LOGOUT_CONFIRM_BTN,
+                ));
+                let cancel_lbl = this.t(&folio_settings::i18n::LocalizedMessage::new(
+                    folio_settings::i18n::locales::keys::AGENTS_AUTH_CANCEL_BTN,
+                ));
+                let shell_ent = cx.entity();
+                win.open_dialog(cx, move |dialog, _, cx| {
+                    let sh = shell_ent.clone();
+                    let tid = tid.clone();
+                    dialog
+                        .w(px(400.))
+                        .title(title.clone())
+                        .child(
+                            div()
+                                .text_sm()
+                                .text_color(cx.theme().muted_foreground)
+                                .child(desc.clone()),
+                        )
+                        .footer(
+                            gpui_kit::component::h_flex()
+                                .w_full()
+                                .justify_end()
+                                .gap_2()
+                                .child(
+                                    gpui_kit::component::button::Button::new("acp-logout-cancel")
+                                        .ghost()
+                                        .label(cancel_lbl.clone())
+                                        .on_click(|_, win, cx| win.close_dialog(cx)),
+                                )
+                                .child(
+                                    gpui_kit::component::button::Button::new("acp-logout-confirm")
+                                        .danger()
+                                        .label(confirm_lbl.clone())
+                                        .on_click(move |_, win, cx| {
+                                            sh.update(cx, |s, cx| {
+                                                if let Some(session) = s.acp_sessions.get(&tid) {
+                                                    let thread = s.agent_panel.current_thread_mut();
+                                                    thread.acp_connecting = true;
+                                                    thread.acp_session_id = None;
+                                                    thread.acp_models.clear();
+                                                    thread.acp_current_model = None;
+                                                    thread.acp_config_options.clear();
+                                                    thread.acp_tier = None;
+                                                    session.logout();
+                                                    cx.notify();
+                                                }
+                                            });
+                                            win.close_dialog(cx);
+                                        }),
+                                ),
+                        )
+                });
             })),
             fork_acp_session: Box::new(cx.listener(|this, _, _, cx| {
                 this.agent_panel.settings_menu_open = false;

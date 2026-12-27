@@ -41,7 +41,32 @@ pub(super) fn parse_server_capabilities(init_resp: &Value) -> AcpServerCapabilit
             || has("/session_capabilities/additionalDirectories"),
         supports_system_prompt_append: has("/_meta/antigravity/systemPrompt/append"),
         supports_auto_review: has("/_meta/antigravity/autoReview"),
+        supports_mcp_http: has("/mcpCapabilities/http") || has("/mcp_capabilities/http"),
+        supports_mcp_sse: has("/mcpCapabilities/sse") || has("/mcp_capabilities/sse"),
     }
+}
+
+fn filter_mcp_servers(servers: &[Value], capabilities: &AcpServerCapabilities) -> Vec<Value> {
+    servers
+        .iter()
+        .filter_map(|srv| {
+            let ty = srv.get("type").and_then(Value::as_str);
+            match ty {
+                Some("http") if !capabilities.supports_mcp_http => None,
+                Some("sse") if !capabilities.supports_mcp_sse => None,
+                Some("http" | "sse") => {
+                    let mut obj = srv.clone();
+                    if let Some(map) = obj.as_object_mut()
+                        && !map.contains_key("headers")
+                    {
+                        map.insert("headers".to_owned(), Value::Array(Vec::new()));
+                    }
+                    Some(obj)
+                }
+                _ => Some(srv.clone()),
+            }
+        })
+        .collect()
 }
 
 #[expect(clippy::similar_names)]
@@ -147,7 +172,7 @@ pub(super) fn try_create_session(
     );
     params.insert(
         "mcpServers".to_owned(),
-        Value::Array(options.mcp_servers.clone()),
+        Value::Array(filter_mcp_servers(&options.mcp_servers, capabilities)),
     );
     if capabilities.supports_additional_dirs && !options.additional_directories.is_empty() {
         params.insert(

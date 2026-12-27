@@ -214,7 +214,11 @@ pub(super) fn run_acp_actor(
                         "params": { "methodId": method_id }
                     }),
                 ) {
-                    let _ = event_tx.send(AgentEvent::Error(err.to_string()));
+                    let _ = event_tx.send(AgentEvent::AcpAuthFailed {
+                        agent_name: agent_name.to_owned(),
+                        methods: auth_methods.clone(),
+                        reason: err.to_string(),
+                    });
                     continue;
                 }
                 match wait_for_response(
@@ -242,7 +246,11 @@ pub(super) fn run_acp_actor(
                         update_active_writer(active_writer, session_id.as_deref(), &writer);
                     }
                     Err(err) => {
-                        let _ = event_tx.send(AgentEvent::Error(err.to_string()));
+                        let _ = event_tx.send(AgentEvent::AcpAuthFailed {
+                            agent_name: agent_name.to_owned(),
+                            methods: auth_methods.clone(),
+                            reason: err.to_string(),
+                        });
                     }
                 }
             }
@@ -271,13 +279,20 @@ pub(super) fn run_acp_actor(
                     Ok(_) => {
                         session_id = None;
                         update_active_writer(active_writer, None, &writer);
+                        let _ = event_tx.send(AgentEvent::AcpLoggedOut {
+                            agent_name: agent_name.to_owned(),
+                        });
                         let _ = event_tx.send(AgentEvent::AcpAuthRequired {
                             agent_name: agent_name.to_owned(),
                             methods: auth_methods.clone(),
                         });
                     }
                     Err(err) => {
-                        let _ = event_tx.send(AgentEvent::Error(err.to_string()));
+                        let _ = event_tx.send(AgentEvent::AcpAuthFailed {
+                            agent_name: agent_name.to_owned(),
+                            methods: auth_methods.clone(),
+                            reason: err.to_string(),
+                        });
                     }
                 }
             }

@@ -137,7 +137,19 @@ pub fn render_agent_panel<V: 'static>(
                         .text_color(cx.theme().foreground)
                         .truncate()
                         .child(header_title),
-                ),
+                )
+                .children(labels.no_session_badge.clone().map(|badge| {
+                    div()
+                        .flex_shrink_0()
+                        .px_1p5()
+                        .py_0p5()
+                        .rounded(cx.theme().radius)
+                        .bg(cx.theme().warning.opacity(0.16))
+                        .text_size(px(10.0))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(cx.theme().warning)
+                        .child(badge)
+                })),
         )
         .child(
             div()
@@ -194,18 +206,12 @@ pub fn render_agent_panel<V: 'static>(
         )
     });
 
-    let acp_logout_label = active_thread.and_then(|t| match &t.kind {
-        ThreadKind::AcpAgent { name, .. } if t.acp_capabilities.supports_logout => {
-            Some(name.clone())
-        }
-        _ => None,
-    });
     let acp_supports_fork = active_thread.is_some_and(|t| {
         matches!(t.kind, ThreadKind::AcpAgent { .. }) && t.acp_capabilities.supports_fork
     });
     let settings_menu = state.settings_menu_open.then(|| {
         render_settings_dropdown_menu(
-            acp_logout_label.as_deref(),
+            labels.logout_menu_label.as_deref(),
             acp_supports_fork,
             &open_settings_rc,
             &fork_acp_rc,
@@ -219,6 +225,7 @@ pub fn render_agent_panel<V: 'static>(
         scroller,
         active_model,
         cx.theme().sidebar,
+        labels.auth_texts.as_ref(),
         &auth_acp_rc,
         &login_term_rc,
         &cancel_acp_rc,
@@ -344,6 +351,7 @@ pub fn render_agent_feed_scroller<V: 'static>(
     scroller: &Entity<MessageScrollerState>,
     active_model: &str,
     bottom_fade: Hsla,
+    auth_texts: Option<&super::types::AcpAuthTexts>,
     auth_acp_rc: &Rc<super::types::AgentArgCb<String>>,
     login_term_rc: &Rc<super::types::AgentClickCb>,
     cancel_acp_rc: &Rc<super::types::AgentClickCb>,
@@ -405,6 +413,7 @@ pub fn render_agent_feed_scroller<V: 'static>(
     let respond_perm = Rc::clone(respond_perm_rc);
     let pulse_tick = state.pulse_tick;
 
+    let auth_texts_owned = auth_texts.cloned();
     MessageScroller::new("agent-feed-scroller", scroller.clone(), move |row_idx, win, app| {
         let Some(row) = rows_rc.get(row_idx) else {
             return div().into_any_element();
@@ -417,7 +426,15 @@ pub fn render_agent_feed_scroller<V: 'static>(
             AgentFeedRow::AcpAuthPrompt {
                 agent_name,
                 methods,
-            } => render_acp_auth_prompt_card(agent_name, methods, Rc::clone(&login_term), &auth_acp, app),
+            } => render_acp_auth_prompt_card(
+                agent_name,
+                methods,
+                auth_texts_owned.as_ref(),
+                Rc::clone(&login_term),
+                &auth_acp,
+                &cancel_acp,
+                app,
+            ),
             AgentFeedRow::AcpTrustPrompt {
                 agent_name,
                 workspace_path,

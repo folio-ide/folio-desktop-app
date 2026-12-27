@@ -1556,3 +1556,81 @@ pub const AGENTS_UNINSTALL_CONFIRM_DESC_SIZE: MessageKey =
 /// Agent uninstall: finished detail with freed size.
 pub const AGENTS_UNINSTALL_DONE_DESC_SIZE: MessageKey =
     MessageKey::from_static("agents.uninstall.done_desc_size");
+/// Agent auth: prompt card title.
+pub const AGENTS_AUTH_TITLE: MessageKey = MessageKey::from_static("agents.auth.title");
+/// Agent auth: prompt card subtitle.
+pub const AGENTS_AUTH_DESC: MessageKey = MessageKey::from_static("agents.auth.desc");
+/// Agent auth: expired session title.
+pub const AGENTS_AUTH_EXPIRED_TITLE: MessageKey =
+    MessageKey::from_static("agents.auth.expired_title");
+/// Agent auth: expired session subtitle.
+pub const AGENTS_AUTH_EXPIRED_DESC: MessageKey =
+    MessageKey::from_static("agents.auth.expired_desc");
+/// Agent auth: login from terminal button.
+pub const AGENTS_AUTH_TERMINAL_BTN: MessageKey =
+    MessageKey::from_static("agents.auth.terminal_btn");
+/// Agent auth: terminal hint.
+pub const AGENTS_AUTH_TERMINAL_HINT: MessageKey =
+    MessageKey::from_static("agents.auth.terminal_hint");
+/// Agent auth: return to agent button from terminal.
+pub const AGENTS_AUTH_RETURN_BTN: MessageKey =
+    MessageKey::from_static("agents.auth.return_btn");
+/// Agent auth: cancel button.
+pub const AGENTS_AUTH_CANCEL_BTN: MessageKey =
+    MessageKey::from_static("agents.auth.cancel_btn");
+/// Agent auth: signed in notification title.
+pub const AGENTS_AUTH_SIGNED_IN_TITLE: MessageKey =
+    MessageKey::from_static("agents.auth.signed_in_title");
+/// Agent auth: signed in notification detail.
+pub const AGENTS_AUTH_SIGNED_IN_DESC: MessageKey =
+    MessageKey::from_static("agents.auth.signed_in_desc");
+/// Agent auth: cancelled or failed notification title.
+pub const AGENTS_AUTH_FAILED_TITLE: MessageKey =
+    MessageKey::from_static("agents.auth.failed_title");
+/// Agent auth: cancelled or failed detail.
+pub const AGENTS_AUTH_FAILED_DESC: MessageKey =
+    MessageKey::from_static("agents.auth.failed_desc");
+/// Agent auth: user cancelled reason.
+pub const AGENTS_AUTH_CANCELLED_REASON: MessageKey =
+    MessageKey::from_static("agents.auth.cancelled_reason");
+/// Agent logout: menu item label.
+pub const AGENTS_LOGOUT_MENU: MessageKey = MessageKey::from_static("agents.logout.menu");
+/// Agent logout: confirm dialog title.
+pub const AGENTS_LOGOUT_CONFIRM_TITLE: MessageKey =
+    MessageKey::from_static("agents.logout.confirm_title");
+/// Agent logout: confirm dialog detail.
+pub const AGENTS_LOGOUT_CONFIRM_DESC: MessageKey =
+    MessageKey::from_static("agents.logout.confirm_desc");
+/// Agent logout: confirm button.
+pub const AGENTS_LOGOUT_CONFIRM_BTN: MessageKey =
+    MessageKey::from_static("agents.logout.confirm_btn");
+/// Agent logout: finished notification title.
+pub const AGENTS_LOGOUT_DONE_TITLE: MessageKey =
+    MessageKey::from_static("agents.logout.done_title");
+/// Agent logout: finished notification detail.
+pub const AGENTS_LOGOUT_DONE_DESC: MessageKey =
+    MessageKey::from_static("agents.logout.done_desc");
+/// Agent connect button.
+pub const AGENTS_CONNECT_BTN: MessageKey = MessageKey::from_static("agents.connect.btn");
+/// Agent connected badge.
+pub const AGENTS_CONNECTED_BADGE: MessageKey = MessageKey::from_static("agents.connected.badge");
+/// Agent signed out / no session badge.
+pub const AGENTS_NO_SESSION_BADGE: MessageKey =
+    MessageKey::from_static("agents.no_session.badge");
+/// Agent auth modal continue button.
+pub const AGENTS_AUTH_CONTINUE_BTN: MessageKey =
+    MessageKey::from_static("agents.auth.continue_btn");
+/// Agent auth modal not now button.
+pub const AGENTS_AUTH_NOT_NOW_BTN: MessageKey =
+    MessageKey::from_static("agents.auth.not_now_btn");
+/// Agent auth modal terminal option description.
+pub const AGENTS_AUTH_TERMINAL_DESC: MessageKey =
+    MessageKey::from_static("agents.auth.terminal_desc");
+/// Agent switch account menu item.
+pub const AGENTS_SWITCH_ACCOUNT: MessageKey =
+    MessageKey::from_static("agents.switch_account");
+/// Agent start chatting notification button.
+pub const AGENTS_START_CHATTING_BTN: MessageKey =
+    MessageKey::from_static("agents.start_chatting_btn");
+/// Agent retry auth notification button.
+pub const AGENTS_RETRY_BTN: MessageKey = MessageKey::from_static("agents.retry_btn");
