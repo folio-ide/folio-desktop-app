@@ -91,6 +91,8 @@ pub struct AgentThread {
     pub provider_balance_error: Option<(String, String)>,
     /// Message preserved if a provider turn failed due to balance/key `(prompt, attached_files)`.
     pub pending_provider_retry_prompt: Option<(String, Vec<PathBuf>)>,
+    /// Whether the most recent turn in this thread was processed locally on this computer.
+    pub local_processed: bool,
     /// Pending ACP workspace trust prompt `(agent_name, workspace_path)`.
     pub acp_trust_prompt: Option<(String, String)>,
     /// Whether an ACP session handshake is currently in flight.
@@ -151,6 +153,7 @@ impl AgentThread {
             pending_auth_retry_prompt: None,
             provider_balance_error: None,
             pending_provider_retry_prompt: None,
+            local_processed: false,
             acp_trust_prompt: None,
             acp_connecting: false,
             acp_models: Vec::new(),
@@ -373,6 +376,8 @@ pub struct AgentPanelLabels {
     pub no_session_badge: Option<SharedString>,
     /// Localized provider balance/key error card and header badge.
     pub balance_texts: Option<ProviderBalanceTexts>,
+    /// Localized green badge shown when processed locally on this computer.
+    pub local_processed_badge: Option<SharedString>,
 }
 
 /// Typed click callback for Agent Panel actions.

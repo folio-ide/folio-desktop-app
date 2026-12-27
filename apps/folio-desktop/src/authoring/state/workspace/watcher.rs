@@ -423,6 +423,10 @@ impl FolioShell {
             self.open_acp_login_dialog(agent, window, cx);
         }
 
+        if let Some(model) = self.pending_local_no_tools_dialog.take() {
+            self.open_local_no_tools_dialog(model, window, cx);
+        }
+
         while let Some((ok, title, desc)) = self.pending_provider_toasts.pop_front() {
             if ok {
                 window.push_notification(Notification::success(desc).title(title), cx);

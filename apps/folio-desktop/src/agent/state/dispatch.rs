@@ -376,6 +376,23 @@ impl FolioShell {
                     self.agent_panel.running = false;
                     finished = true;
                 }
+                AgentEvent::LocalModelNoTools { model } => {
+                    self.local_model_no_tools = Some(model.clone());
+                    let title = self
+                        .t(
+                            &folio_settings::i18n::LocalizedMessage::new(
+                                folio_settings::i18n::locales::keys::LOCAL_NO_TOOLS_TITLE,
+                            )
+                            .with_arg("model", model),
+                        )
+                        .to_string();
+                    let desc = self
+                        .t(&folio_settings::i18n::LocalizedMessage::new(
+                            folio_settings::i18n::locales::keys::LOCAL_NO_TOOLS_DESC,
+                        ))
+                        .to_string();
+                    self.pending_provider_toasts.push_back((false, title, desc));
+                }
                 AgentEvent::AcpWorkspaceTrustRequired {
                     agent_name,
                     workspace_path,
@@ -472,11 +489,16 @@ impl FolioShell {
                         .agent_panel
                         .turn_started_epoch
                         .map(|s| now_epoch_secs().saturating_sub(s));
+                    let is_local = self.config.agent.provider
+                        == folio_agent::infrastructure::provider::AgentProviderKind::Ollama.id();
                     let thread = self.agent_panel.current_thread_mut();
                     thread.last_worked_secs = worked;
                     thread.pending_auth_retry_prompt = None;
                     thread.pending_provider_retry_prompt = None;
                     thread.provider_balance_error = None;
+                    if is_local && matches!(thread.kind, ThreadKind::FolioAgent) {
+                        thread.local_processed = true;
+                    }
                     for entry in &mut thread.entries {
                         if let AgentChatEntry::ToolCall { ok, .. } = entry
                             && ok.is_none()
