@@ -4,6 +4,7 @@ mod assets;
 mod buffer;
 mod error;
 mod manifest;
+mod platform;
 mod scaffold;
 mod store;
 mod thumbnails;
@@ -18,6 +19,7 @@ pub use manifest::{
     describe_uncommitted_order_change, find_duplicate_numbered_pair, is_orderable_doc_path,
     sync_manifest_on_create, sync_manifest_on_delete, sync_manifest_on_rename,
 };
+pub use platform::{copy_path_recursively, open_external_url, reveal_path_in_os};
 pub use scaffold::{
     DocumentLanguage, DualTemplate, DynamicTemplateFile, HybridTemplate, MarkdownTemplate,
     ProjectArchitecture, ProjectLayout, ProjectTemplate, ScaffoldError, ScaffoldResult,

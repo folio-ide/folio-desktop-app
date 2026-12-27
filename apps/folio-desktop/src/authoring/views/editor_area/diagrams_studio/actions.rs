@@ -1,7 +1,8 @@
 use super::svg::{
-    compute_fit_zoom_pct, detect_diagram_dimensions, find_drawio_executable, open_external_url,
+    compute_fit_zoom_pct, detect_diagram_dimensions, find_drawio_executable,
     sanitize_diagram_stem, svg_to_png,
 };
+use folio_authoring::workspace::open_external_url;
 use super::{DiagramKind, DiagramOutputFormat, DiagramsRightTab};
 use crate::shell::FolioShell;
 use folio_settings::i18n::LocalizedMessage;

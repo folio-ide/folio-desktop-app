@@ -244,11 +244,3 @@ impl FolioShell {
     }
 }
 
-pub(super) fn reveal_path_in_os(path: &std::path::Path) {
-    #[cfg(target_os = "macos")]
-    let _ = std::process::Command::new("open").arg(path).spawn();
-    #[cfg(target_os = "windows")]
-    let _ = std::process::Command::new("explorer").arg(path).spawn();
-    #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
-    let _ = std::process::Command::new("xdg-open").arg(path).spawn();
-}

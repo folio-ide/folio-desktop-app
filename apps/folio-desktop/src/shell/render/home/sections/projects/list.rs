@@ -1,7 +1,7 @@
 use super::super::super::super::*;
-use super::actions::reveal_path_in_os;
 use crate::shell::HomeSection;
 use crate::shell::render::home::snapshots;
+use folio_authoring::workspace::reveal_path_in_os;
 use folio_settings::i18n::MessageKey;
 use folio_settings::i18n::locales::keys;
 use gpui_kit::assets::IconName as LucideIcon;

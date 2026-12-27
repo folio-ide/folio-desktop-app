@@ -1,5 +1,5 @@
 use super::is_already_exists_error;
-use folio_authoring::workspace::{sync_manifest_on_delete, sync_manifest_on_rename};
+use folio_authoring::workspace::{copy_path_recursively, sync_manifest_on_delete, sync_manifest_on_rename};
 use crate::authoring::file_tree::FileTree;
 use crate::shell::FolioShell;
 use folio_settings::config::PdfProjectConfig;
@@ -307,19 +307,3 @@ impl FolioShell {
     }
 }
 
-pub(super) fn copy_path_recursively(src: &Path, dst: &Path) -> std::io::Result<()> {
-    if src.is_dir() {
-        std::fs::create_dir_all(dst)?;
-        for entry in std::fs::read_dir(src)? {
-            let entry = entry?;
-            copy_path_recursively(&entry.path(), &dst.join(entry.file_name()))?;
-        }
-        Ok(())
-    } else {
-        if let Some(parent) = dst.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        std::fs::copy(src, dst)?;
-        Ok(())
-    }
-}

@@ -1,6 +1,6 @@
-use super::operations::copy_path_recursively;
 use crate::authoring::file_tree::FileTree;
 use crate::shell::FolioShell;
+use folio_authoring::workspace::copy_path_recursively;
 use folio_settings::config::PdfProjectConfig;
 use folio_settings::i18n::LocalizedMessage;
 use folio_settings::i18n::locales::keys;

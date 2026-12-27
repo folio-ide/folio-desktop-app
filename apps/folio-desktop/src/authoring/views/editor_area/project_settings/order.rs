@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use crate::shell::FolioShell;
 use folio_authoring::workspace::{
-    ProjectOrderFileItem, build_order_item, compare_by_part_and_name,
+    build_order_item, compare_by_part_and_name,
     find_duplicate_numbered_pair, is_orderable_doc_path,
 };
 use folio_settings::config::PdfProjectConfig;
