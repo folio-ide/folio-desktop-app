@@ -263,24 +263,31 @@ impl Render for FolioShell {
                 || path.to_string_lossy().into_owned(),
                 |n| n.to_string_lossy().into_owned(),
             );
+            let zoom = self.image_viewer_zoom.clamp(0.2, 6.0);
+            let pan = self.image_viewer_pan;
+            let zoom_pct = (zoom * 100.0).round() as i32;
+            let img_w = 780.0 * zoom;
+            let img_h = 560.0 * zoom;
             div()
                 .id("agent-image-lightbox-backdrop")
                 .absolute()
                 .inset_0()
-                .bg(cx.theme().background.opacity(0.82))
+                .bg(cx.theme().background.opacity(0.84))
                 .flex()
                 .items_center()
                 .justify_center()
                 .p_6()
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.preview_image_path = None;
+                    this.image_viewer_zoom = 1.0;
+                    this.image_viewer_pan = gpui_kit::gpui::Point::default();
                     cx.notify();
                 }))
                 .child(
                     div()
                         .id("agent-image-lightbox-card")
-                        .max_w(px(860.0))
-                        .max_h(px(680.0))
+                        .w(px(900.0))
+                        .h(px(680.0))
                         .v_flex()
                         .gap_2()
                         .p_3()
@@ -301,6 +308,8 @@ impl Render for FolioShell {
                                 .gap_3()
                                 .child(
                                     div()
+                                        .flex_1()
+                                        .min_w_0()
                                         .text_xs()
                                         .font_weight(FontWeight::SEMIBOLD)
                                         .text_color(cx.theme().foreground)
@@ -308,27 +317,132 @@ impl Render for FolioShell {
                                         .child(name),
                                 )
                                 .child(
-                                    Button::new("agent-image-lightbox-close")
-                                        .ghost()
-                                        .xsmall()
-                                        .icon(IconName::Close)
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.preview_image_path = None;
-                                            cx.notify();
-                                        })),
+                                    div()
+                                        .h_flex()
+                                        .items_center()
+                                        .gap_1()
+                                        .child(
+                                            Button::new("lightbox-zoom-out")
+                                                .ghost()
+                                                .xsmall()
+                                                .icon(gpui_kit::assets::IconName::ZoomOut)
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.image_viewer_zoom =
+                                                        (this.image_viewer_zoom / 1.25)
+                                                            .clamp(0.2, 6.0);
+                                                    cx.notify();
+                                                })),
+                                        )
+                                        .child(
+                                            Button::new("lightbox-zoom-reset")
+                                                .ghost()
+                                                .xsmall()
+                                                .label(format!("{zoom_pct}%"))
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.image_viewer_zoom = 1.0;
+                                                    this.image_viewer_pan =
+                                                        gpui_kit::gpui::Point::default();
+                                                    cx.notify();
+                                                })),
+                                        )
+                                        .child(
+                                            Button::new("lightbox-zoom-in")
+                                                .ghost()
+                                                .xsmall()
+                                                .icon(gpui_kit::assets::IconName::ZoomIn)
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.image_viewer_zoom =
+                                                        (this.image_viewer_zoom * 1.25)
+                                                            .clamp(0.2, 6.0);
+                                                    cx.notify();
+                                                })),
+                                        )
+                                        .child(
+                                            Button::new("agent-image-lightbox-close")
+                                                .ghost()
+                                                .xsmall()
+                                                .icon(IconName::Close)
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.preview_image_path = None;
+                                                    this.image_viewer_zoom = 1.0;
+                                                    this.image_viewer_pan =
+                                                        gpui_kit::gpui::Point::default();
+                                                    cx.notify();
+                                                })),
+                                        ),
                                 ),
                         )
                         .child(
                             div()
-                                .max_w(px(820.0))
-                                .max_h(px(600.0))
+                                .id("lightbox-zoom-viewport")
+                                .flex_1()
+                                .min_h_0()
+                                .w_full()
                                 .rounded(cx.theme().radius)
+                                .bg(cx.theme().muted.opacity(0.25))
                                 .overflow_hidden()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .cursor_grab()
+                                .on_scroll(cx.listener(
+                                    |this, ev: &gpui_kit::gpui::ScrollEvent, _, cx| {
+                                        if ev.modifiers.control {
+                                            let dy = match ev.delta {
+                                                gpui_kit::gpui::ScrollDelta::Pixels(p) => {
+                                                    f32::from(p.y)
+                                                }
+                                                gpui_kit::gpui::ScrollDelta::Lines(l) => l.y * 24.0,
+                                            };
+                                            let factor = if dy > 0.0 { 1.15 } else { 1.0 / 1.15 };
+                                            this.image_viewer_zoom =
+                                                (this.image_viewer_zoom * factor).clamp(0.2, 6.0);
+                                            cx.notify();
+                                            cx.stop_propagation();
+                                        }
+                                    },
+                                ))
+                                .on_mouse_down(
+                                    gpui_kit::gpui::MouseButton::Left,
+                                    cx.listener(|this, ev: &gpui_kit::gpui::MouseDownEvent, _, cx| {
+                                        this.image_viewer_dragging = true;
+                                        this.image_viewer_drag_start = gpui_kit::gpui::Point::new(
+                                            ev.position.x - this.image_viewer_pan.x,
+                                            ev.position.y - this.image_viewer_pan.y,
+                                        );
+                                        cx.notify();
+                                    }),
+                                )
+                                .on_mouse_move(cx.listener(
+                                    |this, ev: &gpui_kit::gpui::MouseMoveEvent, _, cx| {
+                                        if this.image_viewer_dragging {
+                                            this.image_viewer_pan = gpui_kit::gpui::Point::new(
+                                                ev.position.x - this.image_viewer_drag_start.x,
+                                                ev.position.y - this.image_viewer_drag_start.y,
+                                            );
+                                            cx.notify();
+                                        }
+                                    },
+                                ))
+                                .on_mouse_up(
+                                    gpui_kit::gpui::MouseButton::Left,
+                                    cx.listener(|this, _: &gpui_kit::gpui::MouseUpEvent, _, cx| {
+                                        this.image_viewer_dragging = false;
+                                        cx.notify();
+                                    }),
+                                )
                                 .child(
-                                    img(path.clone())
-                                        .max_w(px(820.0))
-                                        .max_h(px(600.0))
-                                        .object_fit(ObjectFit::Contain),
+                                    div()
+                                        .relative()
+                                        .left(pan.x)
+                                        .top(pan.y)
+                                        .flex_none()
+                                        .child(
+                                            img(path.clone())
+                                                .w(px(img_w))
+                                                .h(px(img_h))
+                                                .object_fit(ObjectFit::Contain),
+                                        ),
                                 ),
                         ),
                 )

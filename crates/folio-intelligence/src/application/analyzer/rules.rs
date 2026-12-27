@@ -63,7 +63,8 @@ impl DiagnosticRule for BrokenLinkRule {
                     return None;
                 }
                 let target_path = resolve_relative(document.path(), clean);
-                if resolver.exists(&target_path) {
+                let root_path = normalize_path(Path::new(clean));
+                if resolver.exists(&target_path) || resolver.exists(&root_path) {
                     return None;
                 }
                 Some(Diagnostic::new(
@@ -114,7 +115,8 @@ impl DiagnosticRule for MissingAssetRule {
                     return None;
                 }
                 let target_path = resolve_relative(document.path(), clean);
-                if resolver.exists(&target_path) {
+                let root_path = normalize_path(Path::new(clean));
+                if resolver.exists(&target_path) || resolver.exists(&root_path) {
                     return None;
                 }
                 Some(Diagnostic::new(

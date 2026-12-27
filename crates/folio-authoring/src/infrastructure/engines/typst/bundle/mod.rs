@@ -25,6 +25,7 @@ use folio_kernel::{
 use folio_settings::i18n::LocalizedMessage;
 
 pub use self::diagrams::{TextDiagramKind, render_text_diagram_svg};
+pub use self::figures::isolate_standalone_image_lines;
 pub use self::markdown::markdown_to_typst;
 use self::markdown::markdown_to_typst_with_resolver;
 use self::paths::rebase_typst_paths;
@@ -201,7 +202,8 @@ pub fn pandoc_markdown_to_typst(
         reason: format!("Failed to spawn pandoc at '{}': {err}", pandoc_bin.display()),
     })?;
 
-    let (protected_markdown, math_replacements) = equations::protect_typst_math_for_pandoc(markdown);
+    let isolated = figures::isolate_standalone_image_lines(markdown);
+    let (protected_markdown, math_replacements) = equations::protect_typst_math_for_pandoc(&isolated);
 
     if let Some(mut stdin) = child.stdin.take() {
         stdin
