@@ -282,6 +282,60 @@ impl FolioShell {
             self.push_citation_toast(&diag, window, cx);
         }
 
+        while let Some((ok, agent, err_reason)) = self.pending_acp_install_toasts.pop_front() {
+            if ok {
+                let title = self.t(
+                    &LocalizedMessage::new(keys::AGENTS_INSTALL_DONE_TITLE)
+                        .with_arg("name", agent.name.clone()),
+                );
+                let desc = self.t(
+                    &LocalizedMessage::new(keys::AGENTS_INSTALL_DONE_DESC)
+                        .with_arg("name", agent.name),
+                );
+                window.push_notification(Notification::success(desc).title(title), cx);
+            } else {
+                let title = self.t(
+                    &LocalizedMessage::new(keys::AGENTS_INSTALL_FAILED_TITLE)
+                        .with_arg("name", agent.name.clone()),
+                );
+                let desc = self.t(
+                    &LocalizedMessage::new(keys::AGENTS_INSTALL_FAILED_DESC)
+                        .with_arg("name", agent.name.clone())
+                        .with_arg("reason", err_reason.unwrap_or_default()),
+                );
+                let retry_lbl = self.t(&LocalizedMessage::new(keys::AGENTS_INSTALL_RETRY));
+                let sh = cx.entity();
+                let ag = agent.clone();
+                let notif = Notification::error(desc)
+                    .title(title)
+                    .action(move |_, _, cx| {
+                        let sh = sh.clone();
+                        let ag = ag.clone();
+                        let n_ent = cx.entity();
+                        Button::new("acp-install-retry")
+                            .outline()
+                            .small()
+                            .label(retry_lbl.clone())
+                            .on_click(move |_, win, cx| {
+                                sh.update(cx, |s, cx| {
+                                    s.install_acp_registry_agent(ag.clone(), cx);
+                                });
+                                n_ent.update(cx, |t, cx| t.dismiss(win, cx));
+                            })
+                    });
+                window.push_notification(notif, cx);
+            }
+        }
+
+        while let Some(name) = self.pending_acp_uninstall_toasts.pop_front() {
+            let title = self.t(
+                &LocalizedMessage::new(keys::AGENTS_UNINSTALL_DONE_TITLE)
+                    .with_arg("name", name),
+            );
+            let desc = self.t(&LocalizedMessage::new(keys::AGENTS_UNINSTALL_DONE_DESC));
+            window.push_notification(Notification::info(desc).title(title), cx);
+        }
+
         if let Some(ws_root) = self.workspace.as_ref().map(|w| w.root().to_path_buf()) {
             let bib_exists = ws_root.join("references.bib").exists();
             if bib_exists {

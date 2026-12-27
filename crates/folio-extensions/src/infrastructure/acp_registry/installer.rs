@@ -260,6 +260,52 @@ pub fn resolve_installed_acp_command(agent: &AcpRegistryAgent) -> Option<AcpReso
     None
 }
 
+/// Summary of everything that will be installed for an ACP agent (package/binary + extra runtime).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AcpInstallRequirements {
+    /// Target platform binary or package identifier.
+    pub artifact: String,
+    /// Optional external runtime/tool required on PATH (e.g. `npx` / `Node.js` or `uvx` / `Python`).
+    pub extra_program: Option<String>,
+    /// Whether the extra runtime is already available on the host.
+    pub extra_program_available: bool,
+}
+
+/// Inspects an [`AcpRegistryAgent`] manifest to determine what will be installed and whether
+/// any additional program is required before starting installation.
+#[must_use]
+pub fn inspect_acp_install_requirements(agent: &AcpRegistryAgent) -> AcpInstallRequirements {
+    let target = current_target_key();
+    if agent.distribution.binary.contains_key(target) {
+        return AcpInstallRequirements {
+            artifact: format!("{} ({})", agent.name, agent.version),
+            extra_program: None,
+            extra_program_available: true,
+        };
+    }
+    if let Some(npx) = &agent.distribution.npx {
+        let has_npx = matches!(agent.check_compatibility(), AcpCompatibility::Supported);
+        return AcpInstallRequirements {
+            artifact: npx.package.clone(),
+            extra_program: Some("Node.js (npx)".to_owned()),
+            extra_program_available: has_npx,
+        };
+    }
+    if let Some(uvx) = &agent.distribution.uvx {
+        let has_uvx = matches!(agent.check_compatibility(), AcpCompatibility::Supported);
+        return AcpInstallRequirements {
+            artifact: uvx.package.clone(),
+            extra_program: Some("Python (uvx)".to_owned()),
+            extra_program_available: has_uvx,
+        };
+    }
+    AcpInstallRequirements {
+        artifact: agent.name.clone(),
+        extra_program: None,
+        extra_program_available: matches!(agent.check_compatibility(), AcpCompatibility::Supported),
+    }
+}
+
 /// Installs or updates an agent from the ACP Registry into `~/.local/share/folio/acp-registry/<id>`.
 ///
 /// # Errors

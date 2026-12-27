@@ -3,6 +3,7 @@ use crate::shell::HomeSection;
 use folio_settings::i18n::MessageKey;
 use folio_settings::i18n::locales::keys;
 use gpui_kit::assets::IconName as LucideIcon;
+use gpui_kit::base::Disableable as _;
 use gpui_kit::component::{Icon, WindowExt as _};
 use gpui_kit::component::input::Input;
 use gpui_kit::component::list::ListItem;
@@ -1260,6 +1261,7 @@ impl FolioShell {
     pub(super) fn render_home_agents(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let title = self.t(&LocalizedMessage::new(keys::HOME_NAV_AGENTS));
         let options = self.collect_available_agent_options();
+        let has_installed = !options.is_empty();
         let active_kind = self
             .agent_panel
             .current_thread()
@@ -1275,29 +1277,321 @@ impl FolioShell {
                 this.toggle_settings(&ClickEvent::default(), win, cx);
             }));
 
-        let list = div()
+        let installed_list = has_installed.then(|| {
+            div()
+                .w_full()
+                .rounded(cx.theme().radius_lg)
+                .border_1()
+                .border_color(cx.theme().border)
+                .overflow_hidden()
+                .v_flex()
+                .children(options.into_iter().enumerate().map(|(ix, opt)| {
+                    let active = active_kind.as_ref() == Some(&opt.kind);
+                    let kind = opt.kind;
+                    ListItem::new(("home-agent-row", ix))
+                        .py_2p5()
+                        .px_3()
+                        .border_b_1()
+                        .border_color(cx.theme().border)
+                        .selected(active)
+                        .on_click(cx.listener(move |this, _, win, cx| {
+                            this.start_new_agent_thread_kind(&kind, win, cx);
+                            this.home_section = HomeSection::Compose;
+                            cx.notify();
+                        }))
+                        .child(render_section_row(opt.label, opt.badge.to_owned(), active, cx))
+                }))
+        });
+
+        let recommended_targets = ["antigravity", "claude", "codex", "opencode"];
+        let mut recommended_agents: Vec<_> = recommended_targets
+            .iter()
+            .filter_map(|needle| {
+                self.agent_panel.acp_registry.iter().find(|agent| {
+                    let id_low = agent.id.to_lowercase();
+                    let name_low = agent.name.to_lowercase();
+                    (id_low.contains(needle) || name_low.contains(needle))
+                        && !self.agent_panel.installed_acp_ids.contains(&agent.id)
+                })
+            })
+            .collect();
+        recommended_agents.dedup_by(|a, b| a.id == b.id);
+
+        let recommended_section = (!recommended_agents.is_empty()).then(|| {
+            let rec_title = self.t(&LocalizedMessage::new(keys::AGENTS_RECOMMENDED_TITLE));
+            let rec_subtitle = (!has_installed)
+                .then(|| self.t(&LocalizedMessage::new(keys::AGENTS_RECOMMENDED_SUBTITLE)));
+            let install_label = self.t(&LocalizedMessage::new(keys::AGENTS_INSTALL_BTN));
+
+            let rows = recommended_agents.into_iter().enumerate().map(|(ix, agent)| {
+                let is_installing = self.installing_acp_ids.contains(&agent.id);
+                let req = folio_extensions::infrastructure::acp_registry::inspect_acp_install_requirements(agent);
+                let req_text = match req.extra_program {
+                    Some(program) => self.t(
+                        &LocalizedMessage::new(keys::AGENTS_INSTALL_NEEDS_EXTRA)
+                            .with_arg("program", program),
+                    ),
+                    None => self.t(&LocalizedMessage::new(keys::AGENTS_INSTALL_NO_EXTRA)),
+                };
+                let subtitle = if agent.description.trim().is_empty() {
+                    req_text
+                } else {
+                    format!("{} · {req_text}", agent.description.trim()).into()
+                };
+                let agent_owned = agent.clone();
+
+                div()
+                    .w_full()
+                    .py_3()
+                    .px_3p5()
+                    .when(ix > 0, |d| d.border_t_1().border_color(cx.theme().border))
+                    .h_flex()
+                    .items_center()
+                    .justify_between()
+                    .gap_3()
+                    .child(
+                        div()
+                            .h_flex()
+                            .items_center()
+                            .gap_3()
+                            .flex_1()
+                            .min_w_0()
+                            .child(
+                                Icon::new(LucideIcon::Bot)
+                                    .small()
+                                    .text_color(cx.theme().muted_foreground),
+                            )
+                            .child(
+                                div()
+                                    .v_flex()
+                                    .gap_0p5()
+                                    .min_w_0()
+                                    .child(
+                                        div()
+                                            .text_sm()
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .text_color(cx.theme().foreground)
+                                            .truncate()
+                                            .child(agent.name.clone()),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(cx.theme().muted_foreground)
+                                            .truncate()
+                                            .child(subtitle),
+                                    ),
+                            ),
+                    )
+                    .child(
+                        Button::new(("home-rec-install", ix))
+                            .outline()
+                            .small()
+                            .loading(is_installing)
+                            .disabled(is_installing)
+                            .label(install_label.clone())
+                            .on_click(cx.listener(move |this, _, win, cx| {
+                                this.request_install_acp_agent(agent_owned.clone(), win, cx);
+                            })),
+                    )
+            });
+
+            div()
+                .w_full()
+                .v_flex()
+                .gap_2()
+                .child(
+                    div()
+                        .v_flex()
+                        .gap_0p5()
+                        .child(
+                            div()
+                                .text_sm()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(cx.theme().foreground)
+                                .child(rec_title),
+                        )
+                        .when_some(rec_subtitle, |d, sub| {
+                            d.child(
+                                div()
+                                    .text_xs()
+                                    .text_color(cx.theme().muted_foreground)
+                                    .child(sub),
+                            )
+                        }),
+                )
+                .child(
+                    div()
+                        .w_full()
+                        .rounded(cx.theme().radius_lg)
+                        .border_1()
+                        .border_color(cx.theme().border)
+                        .overflow_hidden()
+                        .v_flex()
+                        .children(rows),
+                )
+        });
+
+        let other_ways = {
+            let other_title = self.t(&LocalizedMessage::new(keys::AGENTS_OTHER_WAYS_TITLE));
+            let api_title = self.t(&LocalizedMessage::new(keys::AGENTS_OTHER_API_TITLE));
+            let api_desc = self.t(&LocalizedMessage::new(keys::AGENTS_OTHER_API_DESC));
+            let local_title = self.t(&LocalizedMessage::new(keys::AGENTS_OTHER_LOCAL_TITLE));
+            let local_desc = self.t(&LocalizedMessage::new(keys::AGENTS_OTHER_LOCAL_DESC));
+
+            div()
+                .w_full()
+                .v_flex()
+                .gap_2()
+                .child(
+                    div()
+                        .text_sm()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(cx.theme().foreground)
+                        .child(other_title),
+                )
+                .child(
+                    div()
+                        .w_full()
+                        .rounded(cx.theme().radius_lg)
+                        .border_1()
+                        .border_color(cx.theme().border)
+                        .overflow_hidden()
+                        .v_flex()
+                        .child(
+                            ListItem::new("home-other-api")
+                                .py_3()
+                                .px_3p5()
+                                .border_b_1()
+                                .border_color(cx.theme().border)
+                                .on_click(cx.listener(|this, _, win, cx| {
+                                    this.settings_category = SettingsCategory::Agent;
+                                    this.agent_settings_tab = crate::agent::AgentSettingsTab::Providers;
+                                    this.toggle_settings(&ClickEvent::default(), win, cx);
+                                }))
+                                .child(
+                                    div()
+                                        .w_full()
+                                        .h_flex()
+                                        .items_center()
+                                        .justify_between()
+                                        .gap_3()
+                                        .child(
+                                            div()
+                                                .h_flex()
+                                                .items_center()
+                                                .gap_3()
+                                                .child(
+                                                    Icon::new(LucideIcon::KeyRound)
+                                                        .small()
+                                                        .text_color(cx.theme().muted_foreground),
+                                                )
+                                                .child(
+                                                    div()
+                                                        .v_flex()
+                                                        .gap_0p5()
+                                                        .child(
+                                                            div()
+                                                                .text_sm()
+                                                                .font_weight(FontWeight::MEDIUM)
+                                                                .text_color(cx.theme().foreground)
+                                                                .child(api_title),
+                                                        )
+                                                        .child(
+                                                            div()
+                                                                .text_xs()
+                                                                .text_color(cx.theme().muted_foreground)
+                                                                .child(api_desc),
+                                                        ),
+                                                ),
+                                        )
+                                        .child(
+                                            Icon::new(LucideIcon::ChevronRight)
+                                                .small()
+                                                .text_color(cx.theme().muted_foreground),
+                                        ),
+                                ),
+                        )
+                        .child(
+                            ListItem::new("home-other-local")
+                                .py_3()
+                                .px_3p5()
+                                .on_click(cx.listener(|this, _, win, cx| {
+                                    this.settings_category = SettingsCategory::Agent;
+                                    this.agent_settings_tab = crate::agent::AgentSettingsTab::Providers;
+                                    this.toggle_settings(&ClickEvent::default(), win, cx);
+                                }))
+                                .child(
+                                    div()
+                                        .w_full()
+                                        .h_flex()
+                                        .items_center()
+                                        .justify_between()
+                                        .gap_3()
+                                        .child(
+                                            div()
+                                                .h_flex()
+                                                .items_center()
+                                                .gap_3()
+                                                .child(
+                                                    Icon::new(LucideIcon::Monitor)
+                                                        .small()
+                                                        .text_color(cx.theme().muted_foreground),
+                                                )
+                                                .child(
+                                                    div()
+                                                        .v_flex()
+                                                        .gap_0p5()
+                                                        .child(
+                                                            div()
+                                                                .text_sm()
+                                                                .font_weight(FontWeight::MEDIUM)
+                                                                .text_color(cx.theme().foreground)
+                                                                .child(local_title),
+                                                        )
+                                                        .child(
+                                                            div()
+                                                                .text_xs()
+                                                                .text_color(cx.theme().muted_foreground)
+                                                                .child(local_desc),
+                                                        ),
+                                                ),
+                                        )
+                                        .child(
+                                            Icon::new(LucideIcon::ChevronRight)
+                                                .small()
+                                                .text_color(cx.theme().muted_foreground),
+                                        ),
+                                ),
+                        ),
+                )
+        };
+
+        let footer_text = self.t(&LocalizedMessage::new(keys::AGENTS_CATALOG_COMPAT_FOOTER));
+        let toggle_label = if self.home_agents_show_all {
+            self.t(&LocalizedMessage::new(keys::AGENTS_CATALOG_HIDE_ALL))
+        } else {
+            self.t(&LocalizedMessage::new(keys::AGENTS_CATALOG_SEE_ALL))
+        };
+
+        let catalog_footer = div()
             .w_full()
-            .rounded(cx.theme().radius_lg)
-            .border_1()
-            .border_color(cx.theme().border)
-            .overflow_hidden()
-            .v_flex()
-            .children(options.into_iter().enumerate().map(|(ix, opt)| {
-                let active = active_kind.as_ref() == Some(&opt.kind);
-                let kind = opt.kind;
-                ListItem::new(("home-agent-row", ix))
-                    .py_2p5()
-                    .px_3()
-                    .border_b_1()
-                    .border_color(cx.theme().border)
-                    .selected(active)
-                    .on_click(cx.listener(move |this, _, win, cx| {
-                        this.start_new_agent_thread_kind(&kind, win, cx);
-                        this.home_section = HomeSection::Compose;
+            .h_flex()
+            .items_center()
+            .gap_2()
+            .text_xs()
+            .text_color(cx.theme().muted_foreground)
+            .child(footer_text)
+            .child(
+                Button::new("home-agents-toggle-all")
+                    .link()
+                    .small()
+                    .label(toggle_label)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.home_agents_show_all = !this.home_agents_show_all;
                         cx.notify();
-                    }))
-                    .child(render_section_row(opt.label, opt.badge.to_owned(), active, cx))
-            }));
+                    })),
+            );
 
         div()
             .w_full()
@@ -1316,8 +1610,13 @@ impl FolioShell {
                     .overflow_y_scrollbar()
                     .v_flex()
                     .gap_6()
-                    .child(list)
-                    .child(self.render_agent_settings_tabbed(cx)),
+                    .when_some(installed_list, |d, list| d.child(list))
+                    .when_some(recommended_section, |d, rec| d.child(rec))
+                    .child(other_ways)
+                    .child(catalog_footer)
+                    .when(self.home_agents_show_all, |d| {
+                        d.child(self.render_acp_registry_settings(cx))
+                    }),
             )
     }
 }

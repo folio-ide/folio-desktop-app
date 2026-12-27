@@ -5,9 +5,9 @@ mod installer;
 mod models;
 
 pub use installer::{
-    acp_agent_icon_file, cache_acp_registry_icons, current_target_key, fetch_acp_registry,
-    folio_acp_root, install_acp_agent, installed_acp_version, remove_acp_agent,
-    resolve_installed_acp_command, zed_acp_root,
+    AcpInstallRequirements, acp_agent_icon_file, cache_acp_registry_icons, current_target_key,
+    fetch_acp_registry, folio_acp_root, inspect_acp_install_requirements, install_acp_agent,
+    installed_acp_version, remove_acp_agent, resolve_installed_acp_command, zed_acp_root,
 };
 pub use models::*;
 

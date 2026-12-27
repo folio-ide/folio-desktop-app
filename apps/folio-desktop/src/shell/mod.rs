@@ -446,6 +446,13 @@ pub struct FolioShell {
     pub(crate) notified_citation_keys: std::collections::HashSet<String>,
     pub(crate) pending_citation_toasts: std::collections::VecDeque<folio_kernel::Diagnostic>,
     pub(crate) bib_backup_prompted: bool,
+    pub(crate) home_agents_show_all: bool,
+    pub(crate) pending_acp_install_toasts: std::collections::VecDeque<(
+        bool,
+        folio_extensions::infrastructure::acp_registry::AcpRegistryAgent,
+        Option<String>,
+    )>,
+    pub(crate) pending_acp_uninstall_toasts: std::collections::VecDeque<String>,
     pub(crate) active_diff: Option<ActiveDiff>,
     pub(crate) diff_state: Entity<DiffState>,
     pub(crate) commit_input: Entity<InputState>,

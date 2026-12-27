@@ -4,6 +4,8 @@ use crate::icons::FolioIcon;
 use crate::shell::FolioShell;
 use folio_agent::infrastructure::threads::ThreadKind;
 use folio_extensions::infrastructure::acp_registry::{AcpCompatibility, AcpRegistryAgent};
+use folio_settings::i18n::LocalizedMessage;
+use folio_settings::i18n::locales::keys;
 use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::base::{Disableable as _, StyledExt as _};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -300,25 +302,33 @@ impl FolioShell {
                             this.start_new_agent_thread_kind(&kind_open, win, cx);
                         })),
                 )
-                .child(
+                .child({
+                    let name_remove = agent.name.clone();
+                    let remove_lbl = self.t(&LocalizedMessage::new(keys::AGENTS_UNINSTALL_BTN));
                     Button::new(ElementId::Name(format!("acp-remove-{idx}").into()))
                         .outline()
                         .xsmall()
-                        .label("Remove")
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.remove_acp_registry_agent(&id_remove, cx);
-                        })),
-                )
+                        .label(remove_lbl)
+                        .on_click(cx.listener(move |this, _, win, cx| {
+                            this.request_uninstall_acp_agent(
+                                id_remove.clone(),
+                                name_remove.clone(),
+                                win,
+                                cx,
+                            );
+                        }))
+                })
                 .into_any_element()
         } else {
             match compat {
                 AcpCompatibility::Supported => {
+                    let install_lbl = self.t(&LocalizedMessage::new(keys::AGENTS_INSTALL_BTN));
                     Button::new(ElementId::Name(format!("acp-install-{idx}").into()))
                         .primary()
                         .xsmall()
-                        .label("Install")
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.install_acp_registry_agent(agent_owned.clone(), cx);
+                        .label(install_lbl)
+                        .on_click(cx.listener(move |this, _, win, cx| {
+                            this.request_install_acp_agent(agent_owned.clone(), win, cx);
                         }))
                         .into_any_element()
                 }
