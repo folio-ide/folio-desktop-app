@@ -183,3 +183,58 @@ pub fn save_diagram_asset(
     std::fs::write(&abs_path, bytes)?;
     Ok(rel_path)
 }
+
+/// Returns a collision-free destination path inside `dir` for `file_name`.
+#[must_use]
+pub fn unique_asset_dest_path(dir: &Path, file_name: &str) -> PathBuf {
+    let path = Path::new(file_name);
+    let stem = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or(file_name);
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+    let mut n = 2usize;
+    loop {
+        let cand_name = if ext.is_empty() {
+            format!("{stem}-{n}")
+        } else {
+            format!("{stem}-{n}.{ext}")
+        };
+        let cand = dir.join(cand_name);
+        if !cand.exists() {
+            return cand;
+        }
+        n += 1;
+    }
+}
+
+/// Copies an external image asset into `dest`, creating parent directories if needed.
+pub fn import_asset_file(src: &Path, dest: &Path) -> std::io::Result<()> {
+    if let Some(parent) = dest.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::copy(src, dest)?;
+    Ok(())
+}
+
+/// Removes an asset file from disk.
+pub fn delete_asset_file(abs_path: &Path) -> std::io::Result<()> {
+    std::fs::remove_file(abs_path)
+}
+
+/// Reads a diagram file's bytes from disk.
+pub fn read_diagram_bytes(path: &Path) -> std::io::Result<Vec<u8>> {
+    std::fs::read(path)
+}
+
+/// Reads a workspace document's text from disk when not buffered in memory.
+#[must_use]
+pub fn read_workspace_doc_text(ws_root: &Path, rel_path: &Path) -> Option<String> {
+    std::fs::read_to_string(ws_root.join(rel_path)).ok()
+}
+
+/// Returns the byte length of a file on disk if accessible.
+#[must_use]
+pub fn file_size_bytes(path: &Path) -> Option<u64> {
+    std::fs::metadata(path).ok().map(|m| m.len())
+}

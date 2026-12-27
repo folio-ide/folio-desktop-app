@@ -12,8 +12,9 @@ mod thumbnails;
 mod watcher;
 
 pub use assets::{
-    AssetCatalogItem, compute_asset_usages, ensure_diagrams_dir, save_diagram_asset,
-    scan_diagrams_dir, scan_workspace_assets,
+    AssetCatalogItem, compute_asset_usages, delete_asset_file, ensure_diagrams_dir,
+    file_size_bytes, import_asset_file, read_diagram_bytes, read_workspace_doc_text,
+    save_diagram_asset, scan_diagrams_dir, scan_workspace_assets, unique_asset_dest_path,
 };
 pub use bibtex::{
     BibSourceRow, append_bib_entry_to_workspace, collect_bib_source_rows, create_empty_bib_file,

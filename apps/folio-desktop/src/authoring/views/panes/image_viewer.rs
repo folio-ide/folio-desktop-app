@@ -24,9 +24,8 @@ impl FolioShell {
 
         let size_label = full_path
             .as_ref()
-            .and_then(|path| std::fs::metadata(path).ok())
-            .map(|meta| {
-                let bytes = meta.len();
+            .and_then(|path| folio_authoring::workspace::file_size_bytes(path))
+            .map(|bytes| {
                 if bytes >= 1024 * 1024 {
                     #[expect(clippy::cast_precision_loss)]
                     let mb = bytes as f64 / (1024.0 * 1024.0);

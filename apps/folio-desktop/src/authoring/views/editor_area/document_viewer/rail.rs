@@ -198,7 +198,12 @@ impl FolioShell {
             let text = ws
                 .buffer(&id)
                 .map(folio_authoring::workspace::DocumentBuffer::text)
-                .or_else(|| std::fs::read_to_string(ws.root().join(&entry.relative_path)).ok());
+                .or_else(|| {
+                    folio_authoring::workspace::read_workspace_doc_text(
+                        ws.root(),
+                        &entry.relative_path,
+                    )
+                });
             let Some(text) = text else {
                 continue;
             };

@@ -2,10 +2,11 @@ use super::svg::{
     compute_fit_zoom_pct, detect_diagram_dimensions, find_drawio_executable,
     sanitize_diagram_stem, svg_to_png,
 };
-use folio_authoring::workspace::open_external_url;
+use folio_authoring::workspace::{
+    ensure_diagrams_dir, open_external_url, read_diagram_bytes, save_diagram_asset,
+};
 use super::{DiagramKind, DiagramOutputFormat, DiagramsRightTab};
 use crate::shell::FolioShell;
-use folio_authoring::workspace::{ensure_diagrams_dir, save_diagram_asset};
 use folio_settings::i18n::LocalizedMessage;
 use folio_settings::i18n::locales::keys;
 use gpui_kit::gpui::Context;
@@ -175,7 +176,7 @@ impl FolioShell {
             self.open_drawio_action(Some(path), cx);
             return;
         }
-        let Ok(bytes) = std::fs::read(&path) else {
+        let Ok(bytes) = read_diagram_bytes(&path) else {
             self.diagrams.error = Some(format!("Failed reading {}", path.display()));
             cx.notify();
             return;

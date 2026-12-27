@@ -1,5 +1,6 @@
 use super::{AssetCatalogItem, scan_workspace_assets};
 use crate::shell::FolioShell;
+use folio_authoring::workspace::{delete_asset_file, import_asset_file, unique_asset_dest_path};
 use folio_settings::i18n::LocalizedMessage;
 use folio_settings::i18n::locales::keys;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -58,7 +59,6 @@ impl FolioShell {
         } else {
             ws_root.join(target_rel_dir)
         };
-        let _ = std::fs::create_dir_all(&dest_dir);
 
         for src_path in paths {
             let ext = src_path
@@ -92,7 +92,7 @@ impl FolioShell {
                     window,
                     cx,
                 );
-            } else if std::fs::copy(src_path, &dest_path).is_ok() {
+            } else if import_asset_file(src_path, &dest_path).is_ok() {
                 self.finish_image_import(
                     &dest_path,
                     target_rel_dir,
@@ -140,7 +140,7 @@ impl FolioShell {
             let d1 = dest_dir.join(&file_name);
             let t1 = target_rel_dir.clone();
             let s2 = src_path.clone();
-            let d2 = unique_dest_path(&dest_dir, &file_name);
+            let d2 = unique_asset_dest_path(&dest_dir, &file_name);
             let t2 = target_rel_dir.clone();
 
             dialog
@@ -168,7 +168,7 @@ impl FolioShell {
                                 .outline()
                                 .label(keep_lbl.clone())
                                 .on_click(move |_, win, cx| {
-                                    if std::fs::copy(&s2, &d2).is_ok() {
+                                    if import_asset_file(&s2, &d2).is_ok() {
                                         sh2.update(cx, |s, cx| {
                                             s.finish_image_import(
                                                 &d2,
@@ -187,7 +187,7 @@ impl FolioShell {
                                 .primary()
                                 .label(replace_lbl.clone())
                                 .on_click(move |_, win, cx| {
-                                    if std::fs::copy(&s1, &d1).is_ok() {
+                                    if import_asset_file(&s1, &d1).is_ok() {
                                         sh1.update(cx, |s, cx| {
                                             s.finish_image_import(
                                                 &d1,
@@ -266,7 +266,7 @@ impl FolioShell {
         cx: &mut Context<Self>,
     ) {
         if usages.is_empty() {
-            if std::fs::remove_file(&item.abs_path).is_ok() {
+            if delete_asset_file(&item.abs_path).is_ok() {
                 if let Some(ws) = &self.workspace {
                     self.assets_catalog_items = scan_workspace_assets(ws.root());
                 }
@@ -315,7 +315,7 @@ impl FolioShell {
                                 .primary()
                                 .label(confirm_lbl.clone())
                                 .on_click(move |_, win, cx| {
-                                    if std::fs::remove_file(&path).is_ok() {
+                                    if delete_asset_file(&path).is_ok() {
                                         sh.update(cx, |s, cx| {
                                             if let Some(ws) = &s.workspace {
                                                 s.assets_catalog_items =
@@ -333,24 +333,3 @@ impl FolioShell {
     }
 }
 
-fn unique_dest_path(dir: &Path, file_name: &str) -> PathBuf {
-    let path = Path::new(file_name);
-    let stem = path
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or(file_name);
-    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-    let mut n = 2usize;
-    loop {
-        let cand_name = if ext.is_empty() {
-            format!("{stem}-{n}")
-        } else {
-            format!("{stem}-{n}.{ext}")
-        };
-        let cand = dir.join(cand_name);
-        if !cand.exists() {
-            return cand;
-        }
-        n += 1;
-    }
-}
