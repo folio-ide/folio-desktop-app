@@ -365,6 +365,12 @@ pub struct PdfStudioLabels {
     pub header_label: SharedString,
     /// Swatches heading in color popover.
     pub swatches_label: SharedString,
+    /// Compilation error heading.
+    pub compilation_error_title: SharedString,
+    /// Generic copy button label.
+    pub copy_label: SharedString,
+    /// Tooltip for copying an error message.
+    pub copy_error_tooltip: SharedString,
 }
 
 /// Click callback used in PDF Studio layout controls.

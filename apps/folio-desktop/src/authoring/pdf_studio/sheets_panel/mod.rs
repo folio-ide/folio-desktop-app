@@ -89,15 +89,15 @@ pub(super) fn render_pdf_sheets_panel(
                                             .xsmall()
                                             .text_color(cx.theme().danger),
                                     )
-                                    .child("Compilation Error"),
+                                    .child(labels.compilation_error_title.clone()),
                             )
                             .child(
                                 Button::new("pdf-copy-error")
                                     .outline()
                                     .xsmall()
                                     .icon(LucideIcon::Copy)
-                                    .label("Copy")
-                                    .tooltip("Copy error message")
+                                    .label(labels.copy_label.clone())
+                                    .tooltip(labels.copy_error_tooltip.clone())
                                     .on_click(move |_, _, app| {
                                         app.write_to_clipboard(ClipboardItem::new_string(
                                             err_for_copy.clone(),

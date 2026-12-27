@@ -681,6 +681,8 @@ _version: 1
 "local.no_tools_other_btn": "Choose another model"
 
 "ide.compilation_error": "Compilation Error"
+"ide.copy": "Copy"
+"ide.pdf_copy_error_tip": "Copy error message"
 "editor.prediction_loading": "Predicting next edit…"
 "editor.prediction_title": "Edit Prediction"
 "editor.prediction_accept": "Tab · Accept"

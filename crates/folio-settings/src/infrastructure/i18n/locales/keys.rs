@@ -1743,6 +1743,10 @@ pub const LOCAL_NO_TOOLS_OTHER_BTN: MessageKey =
 
 /// Generic compilation error heading.
 pub const IDE_COMPILATION_ERROR: MessageKey = MessageKey::from_static("ide.compilation_error");
+/// Generic copy button label.
+pub const IDE_COPY_LABEL: MessageKey = MessageKey::from_static("ide.copy");
+/// Tooltip for copying a PDF compilation error message.
+pub const IDE_PDF_COPY_ERROR_TIP: MessageKey = MessageKey::from_static("ide.pdf_copy_error_tip");
 /// Edit prediction loading indicator.
 pub const EDITOR_PREDICTION_LOADING: MessageKey =
     MessageKey::from_static("editor.prediction_loading");

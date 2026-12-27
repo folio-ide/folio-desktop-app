@@ -65,6 +65,9 @@ impl FolioShell {
                 callout_style_label: self.t(&LocalizedMessage::new(keys::PDF_OPTION_CALLOUT_STYLE)),
                 header_label: self.t(&LocalizedMessage::new(keys::PDF_OPTION_HEADER)),
                 swatches_label: self.t(&LocalizedMessage::new(keys::PDF_COLOR_SWATCHES)),
+                compilation_error_title: self.t(&LocalizedMessage::new(keys::IDE_COMPILATION_ERROR)),
+                copy_label: self.t(&LocalizedMessage::new(keys::IDE_COPY_LABEL)),
+                copy_error_tooltip: self.t(&LocalizedMessage::new(keys::IDE_PDF_COPY_ERROR_TIP)),
             };
             let entity = cx.entity();
             let entity_for_tab = entity.clone();
