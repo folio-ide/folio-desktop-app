@@ -15,7 +15,7 @@ use gpui_kit::gpui::{
     AppContext as _, Context, FontWeight, IntoElement, ParentElement as _, Styled as _, Window, div,
     px,
 };
-use sources::BibSourceRow;
+use folio_authoring::workspace::BibSourceRow;
 
 use crate::shell::FolioShell;
 

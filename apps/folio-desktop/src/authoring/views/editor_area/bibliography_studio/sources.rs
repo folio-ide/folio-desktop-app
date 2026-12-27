@@ -1,10 +1,9 @@
-use std::collections::HashMap;
 use std::path::Path;
 
 use crate::shell::FolioShell;
-use folio_kernel::{
-    BibEntry, BibEntryMetadata, extract_bib_metadata, extract_citation_hits, parse_bibtex_entries,
-    remove_bibtex_entry,
+use folio_authoring::workspace::{
+    BibSourceRow, collect_bib_source_rows, delete_bib_entry_from_workspace, has_bib_backup,
+    restore_bib_backup, sync_bib_backup,
 };
 use folio_settings::i18n::LocalizedMessage;
 use folio_settings::i18n::locales::keys;
@@ -17,13 +16,6 @@ use gpui_kit::gpui::{
     Anchor, ClipboardItem, Context, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, Styled as _, Window, div, px,
 };
-
-#[derive(Debug, Clone)]
-pub(super) struct BibSourceRow {
-    pub entry: BibEntry,
-    pub meta: BibEntryMetadata,
-    pub cite_count: usize,
-}
 
 impl FolioShell {
     pub(super) fn render_bib_source_row(
@@ -194,28 +186,18 @@ impl FolioShell {
     }
 
     pub(crate) fn sync_bib_backup(ws_root: &Path) {
-        let bib_path = ws_root.join("references.bib");
-        if let Ok(content) = std::fs::read_to_string(&bib_path)
-            && !content.trim().is_empty()
-        {
-            let folio_dir = ws_root.join(".folio");
-            let _ = std::fs::create_dir_all(&folio_dir);
-            let _ = std::fs::write(folio_dir.join("references.bib.bak"), content);
-        }
+        sync_bib_backup(ws_root);
     }
 
     pub(crate) fn has_bib_backup(ws_root: &Path) -> bool {
-        ws_root.join(".folio/references.bib.bak").is_file()
+        has_bib_backup(ws_root)
     }
 
     pub(crate) fn restore_bib_from_backup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(ws_root) = self.workspace.as_ref().map(|w| w.root().to_path_buf()) else {
             return;
         };
-        let bak_path = ws_root.join(".folio/references.bib.bak");
-        if let Ok(content) = std::fs::read_to_string(&bak_path)
-            && std::fs::write(ws_root.join("references.bib"), content).is_ok()
-        {
+        if restore_bib_backup(&ws_root) {
             let msg = self.t(&LocalizedMessage::new(keys::BIB_BACKUP_RESTORED));
             window.push_notification(
                 gpui_kit::component::notification::Notification::success(msg),
@@ -234,40 +216,10 @@ impl FolioShell {
     }
 
     pub(super) fn collect_bib_source_rows(&self) -> Vec<BibSourceRow> {
-        let Some(ws) = self.workspace.as_ref() else {
-            return Vec::new();
-        };
-        Self::sync_bib_backup(ws.root());
-        let bib_raw = std::fs::read_to_string(ws.root().join("references.bib")).unwrap_or_default();
-        let entries = parse_bibtex_entries(&bib_raw);
-        let mut counts: HashMap<String, usize> = HashMap::new();
-
-        for doc in ws.entries() {
-            let is_md = doc.format() == &folio_kernel::DocumentFormat::MARKDOWN;
-            let text = ws
-                .buffer(doc.id())
-                .map(|b| b.text().to_owned())
-                .or_else(|| std::fs::read_to_string(ws.root().join(doc.relative_path())).ok())
-                .unwrap_or_default();
-            for hit in extract_citation_hits(&text, is_md) {
-                *counts.entry(hit.key).or_insert(0) += 1;
-            }
-        }
-
-        let mut rows: Vec<BibSourceRow> = entries
-            .into_iter()
-            .map(|entry| {
-                let meta = extract_bib_metadata(&entry);
-                let cite_count = counts.get(&entry.key).copied().unwrap_or(0);
-                BibSourceRow {
-                    entry,
-                    meta,
-                    cite_count,
-                }
-            })
-            .collect();
-        rows.sort_by(|a, b| b.cite_count.cmp(&a.cite_count));
-        rows
+        self.workspace
+            .as_ref()
+            .map(collect_bib_source_rows)
+            .unwrap_or_default()
     }
 
     fn insert_citation_into_active_editor(
@@ -293,12 +245,7 @@ impl FolioShell {
         let Some(ws_root) = self.workspace.as_ref().map(|w| w.root().to_path_buf()) else {
             return;
         };
-        let bib_path = ws_root.join("references.bib");
-        if let Ok(raw) = std::fs::read_to_string(&bib_path) {
-            Self::sync_bib_backup(&ws_root);
-            let updated = remove_bibtex_entry(&raw, key);
-            let _ = std::fs::write(&bib_path, updated);
-            Self::sync_bib_backup(&ws_root);
+        if delete_bib_entry_from_workspace(&ws_root, key) {
             cx.notify();
         }
     }
