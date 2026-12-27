@@ -216,3 +216,74 @@ pub(super) fn render_acp_trust_prompt_card(
                         )
                         .into_any_element()
 }
+
+pub(super) fn render_provider_balance_error_card(
+    provider_name: &str,
+    reason: &str,
+    texts: Option<&crate::agent::panel::ProviderBalanceTexts>,
+    retry_cb: Rc<AgentClickCb>,
+    change_model_cb: Rc<AgentClickCb>,
+    app: &App,
+) -> AnyElement {
+    let title: SharedString = texts
+        .map(|t| t.title.clone())
+        .unwrap_or_else(|| provider_name.to_owned().into());
+    let desc: SharedString = texts
+        .map(|t| t.desc.clone())
+        .unwrap_or_else(|| reason.to_owned().into());
+    let retry_lbl: SharedString = texts
+        .map(|t| t.retry_btn.clone())
+        .unwrap_or_else(|| "Retry".into());
+    let change_lbl: SharedString = texts
+        .map(|t| t.change_model_btn.clone())
+        .unwrap_or_else(|| "Change model".into());
+
+    div()
+        .w_full()
+        .v_flex()
+        .gap_2()
+        .p_3()
+        .rounded(app.theme().radius_lg)
+        .border_1()
+        .border_color(app.theme().danger.opacity(0.45))
+        .bg(app.theme().danger.opacity(0.08))
+        .child(
+            div()
+                .h_flex()
+                .items_center()
+                .gap_1p5()
+                .text_xs()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(app.theme().danger)
+                .child(Icon::new(LucideIcon::CircleX).xsmall())
+                .child(title),
+        )
+        .child(
+            div()
+                .text_xs()
+                .text_color(app.theme().foreground)
+                .child(desc),
+        )
+        .child(
+            div()
+                .w_full()
+                .h_flex()
+                .flex_wrap()
+                .gap_2()
+                .child(
+                    Button::new("provider-balance-retry")
+                        .outline()
+                        .xsmall()
+                        .label(retry_lbl)
+                        .on_click(move |ev, win, app| retry_cb(ev, win, app)),
+                )
+                .child(
+                    Button::new("provider-balance-change-model")
+                        .ghost()
+                        .xsmall()
+                        .label(change_lbl)
+                        .on_click(move |ev, win, app| change_model_cb(ev, win, app)),
+                ),
+        )
+        .into_any_element()
+}

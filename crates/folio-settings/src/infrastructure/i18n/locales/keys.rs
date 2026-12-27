@@ -1634,3 +1634,75 @@ pub const AGENTS_START_CHATTING_BTN: MessageKey =
     MessageKey::from_static("agents.start_chatting_btn");
 /// Agent retry auth notification button.
 pub const AGENTS_RETRY_BTN: MessageKey = MessageKey::from_static("agents.retry_btn");
+/// Home agents tab: Agents.
+pub const PROVIDERS_TAB_AGENTS: MessageKey = MessageKey::from_static("providers.tab_agents");
+/// Home agents tab: Models & Keys.
+pub const PROVIDERS_TAB_MODELS_KEYS: MessageKey =
+    MessageKey::from_static("providers.tab_models_keys");
+/// Provider status: local (no key needed).
+pub const PROVIDERS_STATUS_LOCAL: MessageKey = MessageKey::from_static("providers.status_local");
+/// Provider status: key saved.
+pub const PROVIDERS_STATUS_SAVED: MessageKey = MessageKey::from_static("providers.status_saved");
+/// Provider status: using env var.
+pub const PROVIDERS_STATUS_ENV: MessageKey = MessageKey::from_static("providers.status_env");
+/// Provider status: missing API key.
+pub const PROVIDERS_STATUS_MISSING: MessageKey =
+    MessageKey::from_static("providers.status_missing");
+/// Provider verify connection button.
+pub const PROVIDERS_VERIFY_BTN: MessageKey = MessageKey::from_static("providers.verify_btn");
+/// Provider verifying label.
+pub const PROVIDERS_VERIFYING: MessageKey = MessageKey::from_static("providers.verifying");
+/// Provider default model row label.
+pub const PROVIDERS_DEFAULT_MODEL: MessageKey =
+    MessageKey::from_static("providers.default_model");
+/// Provider API key row label.
+pub const PROVIDERS_API_KEY_LABEL: MessageKey =
+    MessageKey::from_static("providers.api_key_label");
+/// Provider connection success notification title.
+pub const PROVIDERS_VALID_TITLE: MessageKey = MessageKey::from_static("providers.valid_title");
+/// Provider connection success notification detail.
+pub const PROVIDERS_VALID_DESC: MessageKey = MessageKey::from_static("providers.valid_desc");
+/// Provider invalid key banner / notification title.
+pub const PROVIDERS_INVALID_KEY_TITLE: MessageKey =
+    MessageKey::from_static("providers.invalid_key_title");
+/// Provider invalid key inline detail.
+pub const PROVIDERS_INVALID_KEY_DESC: MessageKey =
+    MessageKey::from_static("providers.invalid_key_desc");
+/// Provider no-balance header badge.
+pub const PROVIDERS_NO_BALANCE_BADGE: MessageKey =
+    MessageKey::from_static("providers.no_balance_badge");
+/// Provider no-balance card title.
+pub const PROVIDERS_NO_BALANCE_TITLE: MessageKey =
+    MessageKey::from_static("providers.no_balance_title");
+/// Provider no-balance card detail.
+pub const PROVIDERS_NO_BALANCE_DESC: MessageKey =
+    MessageKey::from_static("providers.no_balance_desc");
+/// Provider change model button.
+pub const PROVIDERS_CHANGE_MODEL_BTN: MessageKey =
+    MessageKey::from_static("providers.change_model_btn");
+/// Provider delete key button.
+pub const PROVIDERS_DELETE_KEY_BTN: MessageKey =
+    MessageKey::from_static("providers.delete_key_btn");
+/// Provider delete key confirm dialog title.
+pub const PROVIDERS_DELETE_KEY_TITLE: MessageKey =
+    MessageKey::from_static("providers.delete_key_title");
+/// Provider delete key confirm dialog detail.
+pub const PROVIDERS_DELETE_KEY_DESC: MessageKey =
+    MessageKey::from_static("providers.delete_key_desc");
+/// Provider delete key done notification title.
+pub const PROVIDERS_DELETE_KEY_DONE_TITLE: MessageKey =
+    MessageKey::from_static("providers.delete_key_done_title");
+/// Provider delete key done notification detail.
+pub const PROVIDERS_DELETE_KEY_DONE_DESC: MessageKey =
+    MessageKey::from_static("providers.delete_key_done_desc");
+/// External OpenCode config untouched title.
+pub const PROVIDERS_OPENCODE_ISOLATED_TITLE: MessageKey =
+    MessageKey::from_static("providers.opencode_isolated_title");
+/// External OpenCode config untouched detail.
+pub const PROVIDERS_OPENCODE_ISOLATED_DESC: MessageKey =
+    MessageKey::from_static("providers.opencode_isolated_desc");
+/// Local server hint.
+pub const PROVIDERS_OLLAMA_HINT: MessageKey = MessageKey::from_static("providers.ollama_hint");
+/// Local server base URL label.
+pub const PROVIDERS_LOCAL_URL_LABEL: MessageKey =
+    MessageKey::from_static("providers.local_url_label");

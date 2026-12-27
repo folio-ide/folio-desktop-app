@@ -6,15 +6,20 @@ use crate::agent::AgentSettingsTab;
 use crate::shell::settings::views::render_action_row;
 use crate::shell::FolioShell;
 use folio_agent::infrastructure::provider::AgentProviderKind;
+use folio_settings::i18n::LocalizedMessage;
+use folio_settings::i18n::locales::keys;
+use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::button::Button;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::tab::{Tab, TabBar};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _};
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::gpui::{
-    Context, FontWeight, IntoElement,
+    Anchor, Context, FontWeight, IntoElement,
     ParentElement as _, Styled as _, div, px,
 };
+use gpui_kit::prelude::FluentBuilder as _;
 
 impl FolioShell {
     pub(crate) fn render_agent_settings_tabbed(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -80,8 +85,18 @@ impl FolioShell {
                     prov.id().clone_into(&mut this.config.agent.provider);
                     prov.default_model()
                         .clone_into(&mut this.config.agent.model);
+                    this.agent_panel.discovered_models.clear();
                     this.agent_connection_status = None;
                     this.persist_config();
+                    let has_key = *prov == AgentProviderKind::Ollama
+                        || !this.resolve_agent_provider_config().api_key.as_deref().unwrap_or("").trim().is_empty()
+                        || prov
+                            .env_var_name()
+                            .and_then(|v| std::env::var(v).ok())
+                            .is_some_and(|s| !s.trim().is_empty());
+                    if has_key {
+                        this.refresh_agent_discovered_models(cx);
+                    }
                     cx.notify();
                 }
             }));
@@ -122,54 +137,141 @@ impl FolioShell {
             .is_some_and(|s| !s.trim().is_empty());
 
         let (status_badge, status_color) = if active_provider == AgentProviderKind::Ollama {
-            ("Local (no key needed)", cx.theme().success)
+            (
+                self.t(&LocalizedMessage::new(keys::PROVIDERS_STATUS_LOCAL)),
+                cx.theme().success,
+            )
         } else if key_configured {
-            ("Key saved", cx.theme().success)
+            (
+                self.t(&LocalizedMessage::new(keys::PROVIDERS_STATUS_SAVED)),
+                cx.theme().success,
+            )
         } else if env_configured {
-            ("Using env var", cx.theme().primary)
+            (
+                self.t(&LocalizedMessage::new(keys::PROVIDERS_STATUS_ENV)),
+                cx.theme().primary,
+            )
         } else {
-            ("Missing API key", cx.theme().warning)
+            (
+                self.t(&LocalizedMessage::new(keys::PROVIDERS_STATUS_MISSING)),
+                cx.theme().warning,
+            )
         };
 
-        let key_row = match active_provider {
-            AgentProviderKind::Gemini => Some(render_action_row(
-                "Gemini API Key".into(),
-                div().w(px(280.0)).child(
-                    Input::new(&self.agent_gemini_key_input)
-                        .small()
-                        .mask_toggle(),
-                ),
-                cx,
-            )),
-            AgentProviderKind::OpenAi => Some(render_action_row(
-                "OpenAI API Key".into(),
-                div().w(px(280.0)).child(
-                    Input::new(&self.agent_openai_key_input)
-                        .small()
-                        .mask_toggle(),
-                ),
-                cx,
-            )),
-            AgentProviderKind::Anthropic => Some(render_action_row(
-                "Anthropic API Key".into(),
-                div().w(px(280.0)).child(
-                    Input::new(&self.agent_anthropic_key_input)
-                        .small()
-                        .mask_toggle(),
-                ),
-                cx,
-            )),
-            AgentProviderKind::OpenRouter => Some(render_action_row(
-                "OpenRouter API Key".into(),
-                div().w(px(280.0)).child(
-                    Input::new(&self.agent_openrouter_key_input)
-                        .small()
-                        .mask_toggle(),
-                ),
-                cx,
-            )),
+        let key_error = self.provider_key_errors.get(active_provider.id()).cloned();
+        let key_input_entity = match active_provider {
+            AgentProviderKind::Gemini => Some(&self.agent_gemini_key_input),
+            AgentProviderKind::OpenAi => Some(&self.agent_openai_key_input),
+            AgentProviderKind::Anthropic => Some(&self.agent_anthropic_key_input),
+            AgentProviderKind::OpenRouter => Some(&self.agent_openrouter_key_input),
             AgentProviderKind::Ollama => None,
         };
+        let key_label = self.t(
+            &LocalizedMessage::new(keys::PROVIDERS_API_KEY_LABEL)
+                .with_arg("provider", active_provider.display_name().to_owned()),
+        );
+        let delete_key_lbl = self.t(&LocalizedMessage::new(keys::PROVIDERS_DELETE_KEY_BTN));
+        let key_row = key_input_entity.map(|input_ent| {
+            let input_box = div()
+                .w(px(280.0))
+                .when(key_error.is_some(), |d| {
+                    d.rounded(cx.theme().radius)
+                        .border_1()
+                        .border_color(cx.theme().danger)
+                })
+                .child(Input::new(input_ent).small().mask_toggle());
+
+            let right_controls = div()
+                .h_flex()
+                .items_center()
+                .gap_2()
+                .child(input_box)
+                .when(key_configured, |d| {
+                    d.child(
+                        Button::new("provider-delete-key")
+                            .danger()
+                            .outline()
+                            .small()
+                            .label(delete_key_lbl.clone())
+                            .on_click(cx.listener(move |this, _, win, cx| {
+                                this.request_delete_provider_key(active_provider, win, cx);
+                            })),
+                    )
+                });
+
+            div()
+                .w_full()
+                .v_flex()
+                .gap_1p5()
+                .child(render_action_row(key_label, right_controls, cx))
+                .when_some(key_error.clone(), |d, err| {
+                    d.child(
+                        div()
+                            .h_flex()
+                            .items_center()
+                            .gap_1p5()
+                            .text_xs()
+                            .text_color(cx.theme().danger)
+                            .child(Icon::new(LucideIcon::CircleX).xsmall())
+                            .child(err),
+                    )
+                })
+        });
+
+        let external_agent_name = self
+            .agent_panel
+            .external_agents
+            .first()
+            .map(|c| c.name.clone())
+            .or_else(|| {
+                self.agent_panel.installed_acp_ids.iter().next().map(|id| {
+                    self.agent_panel
+                        .acp_registry
+                        .iter()
+                        .find(|a| &a.id == id)
+                        .map_or_else(|| id.clone(), |a| a.name.clone())
+                })
+            });
+        let opencode_banner = external_agent_name.map(|agent_name| {
+            let oc_title = self.t(
+                &LocalizedMessage::new(keys::PROVIDERS_OPENCODE_ISOLATED_TITLE)
+                    .with_arg("agent", agent_name),
+            );
+            let oc_desc = self.t(&LocalizedMessage::new(keys::PROVIDERS_OPENCODE_ISOLATED_DESC));
+            div()
+                .w_full()
+                .p_3()
+                .rounded(cx.theme().radius_lg)
+                .border_1()
+                .border_color(cx.theme().border)
+                .bg(cx.theme().background)
+                .h_flex()
+                .items_start()
+                .gap_2p5()
+                .child(
+                    Icon::new(LucideIcon::Info)
+                        .small()
+                        .text_color(cx.theme().muted_foreground),
+                )
+                .child(
+                    div()
+                        .v_flex()
+                        .gap_0p5()
+                        .child(
+                            div()
+                                .text_xs()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(cx.theme().foreground)
+                                .child(oc_title),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(cx.theme().muted_foreground)
+                                .child(oc_desc),
+                        ),
+                )
+        });
 
         let card = div()
             .w_full()
@@ -228,9 +330,13 @@ impl FolioShell {
                                 Button::new("settings-agent-test-conn")
                                     .outline()
                                     .small()
-                                    .label("Test & Discover")
+                                    .loading(self.provider_validating)
+                                    .label(if self.provider_validating {
+                                        self.t(&LocalizedMessage::new(keys::PROVIDERS_VERIFYING))
+                                    } else {
+                                        self.t(&LocalizedMessage::new(keys::PROVIDERS_VERIFY_BTN))
+                                    })
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        this.agent_connection_status = Some("Checking…".to_owned());
                                         this.refresh_agent_discovered_models(cx);
                                         cx.notify();
                                     })),
@@ -238,31 +344,63 @@ impl FolioShell {
                     ),
             )
             .child(render_action_row(
-                "Default Model".into(),
-                Button::new("settings-agent-model")
-                    .outline()
-                    .small()
-                    .label(active_model)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        let kind = AgentProviderKind::from_id(&this.config.agent.provider);
-                        let presets = kind.preset_models();
-                        let cur = this.config.agent.model.as_str();
-                        let next_idx = presets
+                self.t(&LocalizedMessage::new(keys::PROVIDERS_DEFAULT_MODEL)),
+                {
+                    let models_list: Vec<String> = if !self.agent_panel.discovered_models.is_empty()
+                    {
+                        self.agent_panel.discovered_models.clone()
+                    } else {
+                        active_provider
+                            .preset_models()
                             .iter()
-                            .position(|m| *m == cur)
-                            .map_or(0, |i| (i + 1) % presets.len());
-                        presets[next_idx].clone_into(&mut this.config.agent.model);
-                        this.persist_config();
-                        cx.notify();
-                    })),
+                            .map(|s| (*s).to_owned())
+                            .collect()
+                    };
+                    let shell_ent = cx.entity();
+                    Button::new("settings-agent-model")
+                        .outline()
+                        .small()
+                        .icon(LucideIcon::ChevronDown)
+                        .label(active_model)
+                        .dropdown_menu_with_anchor(Anchor::TopRight, move |mut menu, _, _| {
+                            for m in &models_list {
+                                let m_sel = m.clone();
+                                let sh = shell_ent.clone();
+                                menu = menu.item(PopupMenuItem::new(m.clone()).on_click(
+                                    move |_, _, cx| {
+                                        sh.update(cx, |this, cx| {
+                                            this.config.agent.model = m_sel.clone();
+                                            this.persist_config();
+                                            cx.notify();
+                                        });
+                                    },
+                                ));
+                            }
+                            menu
+                        })
+                },
                 cx,
             ))
             .children(key_row)
             .children((active_provider == AgentProviderKind::Ollama).then(|| {
+                let url_label = self.t(&LocalizedMessage::new(keys::PROVIDERS_LOCAL_URL_LABEL));
                 div()
-                    .text_xs()
-                    .text_color(cx.theme().muted_foreground)
-                    .child("Expects local Ollama server at http://localhost:11434. Click Test & Discover to load installed models.")
+                    .w_full()
+                    .v_flex()
+                    .gap_2()
+                    .child(render_action_row(
+                        url_label,
+                        div()
+                            .w(px(280.0))
+                            .child(Input::new(&self.agent_local_base_url_input).small()),
+                        cx,
+                    ))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(self.t(&LocalizedMessage::new(keys::PROVIDERS_OLLAMA_HINT))),
+                    )
             }));
 
         div()
@@ -271,6 +409,7 @@ impl FolioShell {
             .gap_3()
             .child(provider_pills)
             .child(card)
+            .when_some(opencode_banner, |d, banner| d.child(banner))
     }
 
 }

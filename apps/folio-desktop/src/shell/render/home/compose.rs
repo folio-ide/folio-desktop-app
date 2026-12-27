@@ -122,16 +122,20 @@ impl FolioShell {
         };
         let callbacks = Self::build_agent_panel_callbacks(cx);
         let auth_texts = self.acp_auth_texts();
+        let balance_texts = self.provider_balance_texts();
         let feed = render_agent_feed_scroller(
             &self.agent_panel,
             &self.agent_scroller,
             &active_model,
             cx.theme().background,
             auth_texts.as_ref(),
+            balance_texts.as_ref(),
             &Rc::new(callbacks.authenticate_acp),
             &Rc::new(callbacks.login_acp_terminal),
             &Rc::new(callbacks.cancel_acp_connect),
             &Rc::new(callbacks.trust_acp_workspace_terminal),
+            &Rc::new(callbacks.send_or_stop),
+            &Rc::new(callbacks.toggle_model_picker),
             &Rc::new(callbacks.toggle_skill),
             &Rc::new(callbacks.toggle_work_group),
             &Rc::new(callbacks.open_tool_diff),
@@ -170,6 +174,7 @@ impl FolioShell {
             auth_texts: None,
             logout_menu_label: None,
             no_session_badge: None,
+            balance_texts: None,
         };
 
         let callbacks = Self::build_agent_panel_callbacks(cx);

@@ -263,12 +263,29 @@ pub fn discover_provider_models(cfg: &ProviderRequestConfig) -> Result<Vec<Strin
 
     match cfg.kind {
         AgentProviderKind::Ollama => {
-            let base = cfg.openai_base_url().trim_end_matches("/v1");
-            let url = format!("{base}/api/tags");
+            let openai_base = cfg.openai_base_url();
+            let base = openai_base.trim_end_matches("/v1");
+            let tags_url = format!("{base}/api/tags");
+            if let Ok(resp) = client.get(&tags_url).send()
+                && resp.status().is_success()
+                && let Ok(payload) = resp.json::<Value>()
+            {
+                let models = payload
+                    .get("models")
+                    .and_then(Value::as_array)
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(|m| m.get("name").and_then(Value::as_str).map(str::to_owned))
+                            .collect::<Vec<_>>()
+                    })
+                    .unwrap_or_default();
+                return Ok(models);
+            }
+            let models_url = format!("{openai_base}/models");
             let resp = client
-                .get(&url)
+                .get(&models_url)
                 .send()
-                .map_err(|err| AgentError::Provider(format!("Ollama unreachable: {err}")))?;
+                .map_err(|err| AgentError::Provider(format!("Local server unreachable: {err}")))?;
             let status = resp.status();
             let payload: Value = resp
                 .json()
@@ -277,11 +294,11 @@ pub fn discover_provider_models(cfg: &ProviderRequestConfig) -> Result<Vec<Strin
                 return Err(AgentError::Provider(format!("HTTP {status}: {payload}")));
             }
             let models = payload
-                .get("models")
+                .get("data")
                 .and_then(Value::as_array)
                 .map(|arr| {
                     arr.iter()
-                        .filter_map(|m| m.get("name").and_then(Value::as_str).map(str::to_owned))
+                        .filter_map(|m| m.get("id").and_then(Value::as_str).map(str::to_owned))
                         .collect::<Vec<_>>()
                 })
                 .unwrap_or_default();
@@ -437,4 +454,177 @@ pub fn request_provider_step(
     history: &[AgentTurnMessage],
 ) -> Result<ProviderStepResponse, AgentError> {
     request_provider_step_streaming(cfg, AgentMode::Write, system_prompt, history, &mut |_| {})
+}
+
+/// Classification for provider authentication, balance, or transport errors.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProviderErrorKind {
+    /// Key is missing, malformed, revoked, or rejected (`401`/`403`).
+    InvalidKey,
+    /// Account has run out of credits or quota (`402`/`429` credit/quota errors).
+    InsufficientBalance,
+    /// Network, timeout, or other non-auth provider failure.
+    NetworkOrOther,
+}
+
+/// Result of validating a provider API key and discovering its models.
+#[derive(Debug, Clone)]
+pub struct ProviderValidationResult {
+    /// Whether the connection and key succeeded.
+    pub ok: bool,
+    /// Models returned by the provider.
+    pub models: Vec<String>,
+    /// Classified error category when `ok` is false.
+    pub error_kind: Option<ProviderErrorKind>,
+    /// Clean human-readable error detail from the provider.
+    pub detail: Option<String>,
+}
+
+/// Extracts the most concise provider error message from an HTTP/JSON error string.
+#[must_use]
+pub fn extract_provider_error_message(raw: &str) -> String {
+    if let Some(json_start) = raw.find('{')
+        && let Ok(val) = serde_json::from_str::<Value>(&raw[json_start..])
+        && let Some(msg) = val
+            .pointer("/error/message")
+            .or_else(|| val.get("message"))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+    {
+        return msg.to_owned();
+    }
+    raw.trim().to_owned()
+}
+
+/// Classifies a provider HTTP status and/or response message into [`ProviderErrorKind`].
+#[must_use]
+pub fn classify_provider_error(status: Option<u16>, msg: &str) -> ProviderErrorKind {
+    let low = msg.to_ascii_lowercase();
+    let parsed_status = status.or_else(|| {
+        if low.contains("http 402") || low.contains("402 payment") {
+            Some(402)
+        } else if low.contains("http 401") || low.contains("401 unauthorized") {
+            Some(401)
+        } else if low.contains("http 403") || low.contains("403 forbidden") {
+            Some(403)
+        } else if low.contains("http 429") || low.contains("429 too many") {
+            Some(429)
+        } else {
+            None
+        }
+    });
+
+    if parsed_status == Some(402)
+        || low.contains("credit balance")
+        || low.contains("too low")
+        || low.contains("insufficient_quota")
+        || low.contains("credit_balance_exhausted")
+        || low.contains("insufficient credits")
+        || low.contains("out of credits")
+        || low.contains("exceeded your current quota")
+        || low.contains("billing")
+    {
+        return ProviderErrorKind::InsufficientBalance;
+    }
+
+    if matches!(parsed_status, Some(401 | 403))
+        || low.contains("invalid x-api-key")
+        || low.contains("invalid_api_key")
+        || low.contains("incorrect api key")
+        || low.contains("api key not valid")
+        || low.contains("api_key_invalid")
+        || low.contains("authentication_error")
+        || low.contains("invalid authentication")
+        || low.contains("unauthorized")
+    {
+        return ProviderErrorKind::InvalidKey;
+    }
+
+    ProviderErrorKind::NetworkOrOther
+}
+
+/// Validates a provider API key without consuming generation tokens and returns discovered models.
+#[must_use]
+pub fn validate_provider_api_key(cfg: &ProviderRequestConfig) -> ProviderValidationResult {
+    if cfg.kind == AgentProviderKind::OpenRouter {
+        let Ok(api_key) = cfg.resolve_api_key() else {
+            return ProviderValidationResult {
+                ok: false,
+                models: Vec::new(),
+                error_kind: Some(ProviderErrorKind::InvalidKey),
+                detail: Some("Missing API key".to_owned()),
+            };
+        };
+        if let Ok(client) = reqwest::blocking::Client::builder()
+            .timeout(std::time::Duration::from_secs(15))
+            .build()
+            && let Ok(resp) = client
+                .get("https://openrouter.ai/api/v1/auth/key")
+                .bearer_auth(&api_key)
+                .send()
+        {
+            let status = resp.status();
+            if !status.is_success() {
+                let body = resp.text().unwrap_or_default();
+                let detail = extract_provider_error_message(&body);
+                let kind = classify_provider_error(Some(status.as_u16()), &detail);
+                return ProviderValidationResult {
+                    ok: false,
+                    models: Vec::new(),
+                    error_kind: Some(kind),
+                    detail: Some(if detail.is_empty() {
+                        format!("HTTP {status}")
+                    } else {
+                        detail
+                    }),
+                };
+            }
+        }
+    }
+
+    match discover_provider_models(cfg) {
+        Ok(models) => ProviderValidationResult {
+            ok: true,
+            models,
+            error_kind: None,
+            detail: None,
+        },
+        Err(err) => {
+            let raw = err.to_string();
+            let detail = extract_provider_error_message(&raw);
+            let kind = classify_provider_error(None, &raw);
+            ProviderValidationResult {
+                ok: false,
+                models: Vec::new(),
+                error_kind: Some(kind),
+                detail: Some(detail),
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ProviderErrorKind, classify_provider_error, extract_provider_error_message};
+
+    #[test]
+    fn classifies_invalid_key_and_insufficient_balance_errors() {
+        assert_eq!(
+            classify_provider_error(Some(401), "invalid x-api-key"),
+            ProviderErrorKind::InvalidKey
+        );
+        assert_eq!(
+            classify_provider_error(None, "HTTP 400 Bad Request: {\"error\":{\"message\":\"Your credit balance is too low\"}}"),
+            ProviderErrorKind::InsufficientBalance
+        );
+        assert_eq!(
+            classify_provider_error(Some(429), "credit_balance_exhausted"),
+            ProviderErrorKind::InsufficientBalance
+        );
+        assert_eq!(
+            extract_provider_error_message("HTTP 401: {\"error\":{\"message\":\"invalid x-api-key\"}}"),
+            "invalid x-api-key"
+        );
+    }
 }

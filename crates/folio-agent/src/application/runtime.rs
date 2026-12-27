@@ -86,6 +86,15 @@ pub enum AgentEvent {
         /// Display name of the ACP agent.
         agent_name: String,
     },
+    /// Provider request failed due to invalid API key or insufficient balance/quota.
+    ProviderAuthOrBalanceError {
+        /// Display name of the provider (e.g. `Anthropic`, `OpenAI`, `Gemini`, `OpenRouter`).
+        provider_name: String,
+        /// Classified error category.
+        kind: crate::infrastructure::provider::ProviderErrorKind,
+        /// Clean provider error message.
+        reason: String,
+    },
     /// External ACP server requires trusting the workspace directory (e.g. Cursor ACP).
     AcpWorkspaceTrustRequired {
         /// Display name of the ACP agent.
@@ -207,7 +216,21 @@ pub fn run_agent_turn(
         ) {
             Ok(resp) => resp,
             Err(err) => {
-                let _ = event_tx.send(AgentEvent::Error(err.to_string()));
+                let raw = err.to_string();
+                let kind = crate::infrastructure::provider::classify_provider_error(None, &raw);
+                if matches!(
+                    kind,
+                    crate::infrastructure::provider::ProviderErrorKind::InvalidKey
+                        | crate::infrastructure::provider::ProviderErrorKind::InsufficientBalance
+                ) {
+                    let _ = event_tx.send(AgentEvent::ProviderAuthOrBalanceError {
+                        provider_name: req.provider.kind.display_name().to_owned(),
+                        kind,
+                        reason: crate::infrastructure::provider::extract_provider_error_message(&raw),
+                    });
+                } else {
+                    let _ = event_tx.send(AgentEvent::Error(raw));
+                }
                 return;
             }
         };

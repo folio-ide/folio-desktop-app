@@ -2,7 +2,7 @@
 
 use crate::shell::FolioShell;
 use folio_agent::infrastructure::provider::{
-    AgentProviderKind, ProviderRequestConfig, discover_provider_models,
+    AgentProviderKind, ProviderErrorKind, ProviderRequestConfig, validate_provider_api_key,
 };
 use folio_extensions::infrastructure::acp_registry::{
     AcpCompatibility, AcpInstallProgress, AcpRegistryAgent, acp_agent_installed_size_bytes,
@@ -79,9 +79,16 @@ impl FolioShell {
 
     pub(crate) fn refresh_agent_discovered_models(&mut self, cx: &mut Context<Self>) {
         let cfg = self.resolve_agent_provider_config();
+        let provider_id = cfg.kind.id().to_owned();
+        let provider_name = cfg.kind.display_name().to_owned();
+        self.provider_validating = true;
+        self.agent_connection_status = Some(
+            self.t(&LocalizedMessage::new(keys::PROVIDERS_VERIFYING))
+                .to_string(),
+        );
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
-            let _ = tx.send(discover_provider_models(&cfg));
+            let _ = tx.send(validate_provider_api_key(&cfg));
         });
         cx.spawn(async move |this, cx| {
             let result = cx
@@ -90,22 +97,155 @@ impl FolioShell {
                 .await;
             if let Ok(res) = result {
                 let _ = this.update(cx, |shell, cx| {
-                    match res {
-                        Ok(models) => {
-                            let count = models.len();
-                            shell.agent_panel.discovered_models = models;
-                            shell.agent_connection_status =
-                                Some(format!("Connected ({count} models)"));
+                    shell.provider_validating = false;
+                    if res.ok {
+                        let count = res.models.len();
+                        if !res.models.is_empty()
+                            && (shell.config.agent.model.trim().is_empty()
+                                || !res.models.contains(&shell.config.agent.model))
+                        {
+                            shell.config.agent.model = res.models[0].clone();
+                            shell.persist_config();
                         }
-                        Err(err) => {
-                            shell.agent_connection_status = Some(format!("Error: {err}"));
-                        }
+                        shell.agent_panel.discovered_models = res.models;
+                        shell.provider_key_errors.remove(&provider_id);
+                        let title = shell
+                            .t(
+                                &LocalizedMessage::new(keys::PROVIDERS_VALID_TITLE)
+                                    .with_arg("provider", provider_name.clone()),
+                            )
+                            .to_string();
+                        let desc = shell
+                            .t(
+                                &LocalizedMessage::new(keys::PROVIDERS_VALID_DESC)
+                                    .with_arg("count", count.to_string()),
+                            )
+                            .to_string();
+                        shell.agent_connection_status = Some(desc.clone());
+                        shell.pending_provider_toasts.push_back((true, title, desc));
+                    } else {
+                        let raw_detail = res.detail.unwrap_or_default();
+                        let title = shell
+                            .t(
+                                &LocalizedMessage::new(keys::PROVIDERS_INVALID_KEY_TITLE)
+                                    .with_arg("provider", provider_name.clone()),
+                            )
+                            .to_string();
+                        let desc = if res.error_kind == Some(ProviderErrorKind::InvalidKey) {
+                            shell
+                                .t(
+                                    &LocalizedMessage::new(keys::PROVIDERS_INVALID_KEY_DESC)
+                                        .with_arg("provider", provider_name)
+                                        .with_arg("reason", raw_detail),
+                                )
+                                .to_string()
+                        } else {
+                            raw_detail
+                        };
+                        shell.provider_key_errors.insert(provider_id, desc.clone());
+                        shell.agent_connection_status = Some(format!("Error: {desc}"));
+                        shell.pending_provider_toasts.push_back((false, title, desc));
                     }
                     cx.notify();
                 });
             }
         })
         .detach();
+    }
+
+    pub(crate) fn request_delete_provider_key(
+        &self,
+        provider: AgentProviderKind,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let pname = provider.display_name().to_owned();
+        let title = self.t(
+            &LocalizedMessage::new(keys::PROVIDERS_DELETE_KEY_TITLE)
+                .with_arg("provider", pname.clone()),
+        );
+        let desc = self.t(&LocalizedMessage::new(keys::PROVIDERS_DELETE_KEY_DESC));
+        let confirm_lbl = self.t(&LocalizedMessage::new(keys::PROVIDERS_DELETE_KEY_BTN));
+        let cancel_lbl = self.t(&LocalizedMessage::new(keys::AGENTS_AUTH_CANCEL_BTN));
+        let shell_ent = cx.entity();
+
+        window.open_dialog(cx, move |dialog, _, cx| {
+            let sh = shell_ent.clone();
+            let pname = pname.clone();
+            dialog
+                .w(px(420.))
+                .title(title.clone())
+                .child(div().text_sm().text_color(cx.theme().muted_foreground).child(desc.clone()))
+                .footer(
+                    h_flex()
+                        .w_full()
+                        .justify_end()
+                        .gap_2()
+                        .child(
+                            Button::new("provider-del-cancel")
+                                .ghost()
+                                .label(cancel_lbl.clone())
+                                .on_click(|_, win, cx| win.close_dialog(cx)),
+                        )
+                        .child(
+                            Button::new("provider-del-confirm")
+                                .danger()
+                                .label(confirm_lbl.clone())
+                                .on_click(move |_, win, cx| {
+                                    let pn = pname.clone();
+                                    sh.update(cx, |s, cx| {
+                                        match provider {
+                                            AgentProviderKind::Gemini => {
+                                                s.config.agent.gemini_api_key = None;
+                                                s.agent_gemini_key_input.update(cx, |i, cx| {
+                                                    i.set_value("", win, cx);
+                                                });
+                                            }
+                                            AgentProviderKind::OpenAi => {
+                                                s.config.agent.openai_api_key = None;
+                                                s.agent_openai_key_input.update(cx, |i, cx| {
+                                                    i.set_value("", win, cx);
+                                                });
+                                            }
+                                            AgentProviderKind::Anthropic => {
+                                                s.config.agent.anthropic_api_key = None;
+                                                s.agent_anthropic_key_input.update(cx, |i, cx| {
+                                                    i.set_value("", win, cx);
+                                                });
+                                            }
+                                            AgentProviderKind::OpenRouter => {
+                                                s.config.agent.openrouter_api_key = None;
+                                                s.agent_openrouter_key_input.update(cx, |i, cx| {
+                                                    i.set_value("", win, cx);
+                                                });
+                                            }
+                                            AgentProviderKind::Ollama => {}
+                                        }
+                                        s.provider_key_errors.remove(provider.id());
+                                        s.agent_connection_status = None;
+                                        s.persist_config();
+                                        let done_title = s
+                                            .t(
+                                                &LocalizedMessage::new(
+                                                    keys::PROVIDERS_DELETE_KEY_DONE_TITLE,
+                                                )
+                                                .with_arg("provider", pn),
+                                            )
+                                            .to_string();
+                                        let done_desc = s
+                                            .t(&LocalizedMessage::new(
+                                                keys::PROVIDERS_DELETE_KEY_DONE_DESC,
+                                            ))
+                                            .to_string();
+                                        s.pending_provider_toasts
+                                            .push_back((true, done_title, done_desc));
+                                        cx.notify();
+                                    });
+                                    win.close_dialog(cx);
+                                }),
+                        ),
+                )
+        });
     }
 
     pub(crate) fn refresh_acp_usage(&mut self, agent_id: &str, cx: &mut Context<Self>) {

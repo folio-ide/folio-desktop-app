@@ -45,6 +45,8 @@ pub(super) struct AgentUiInputs {
     pub anthropic_key_sub: Subscription,
     pub openrouter_key_input: Entity<InputState>,
     pub openrouter_key_sub: Subscription,
+    pub local_base_url_input: Entity<InputState>,
+    pub local_base_url_sub: Subscription,
     pub acp_registry_filter_input: Entity<InputState>,
     pub acp_filter_sub: Subscription,
     pub home_projects_filter_input: Entity<InputState>,
@@ -256,6 +258,13 @@ pub(super) fn init_agent_ui_inputs(
         cx,
         |this, val| this.config.agent.openrouter_api_key = val,
     );
+    let (local_base_url_input, local_base_url_sub) = bind_secret_key_input(
+        "http://localhost:11434/v1",
+        config.agent.base_url.as_deref(),
+        window,
+        cx,
+        |this, val| this.config.agent.base_url = val,
+    );
 
     let (acp_registry_filter_input, acp_filter_sub) =
         bind_filter_input("Search ACP agents…", window, cx, |this, val| {
@@ -285,6 +294,8 @@ pub(super) fn init_agent_ui_inputs(
         anthropic_key_sub,
         openrouter_key_input,
         openrouter_key_sub,
+        local_base_url_input,
+        local_base_url_sub,
         acp_registry_filter_input,
         acp_filter_sub,
         home_projects_filter_input,

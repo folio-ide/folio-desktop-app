@@ -30,7 +30,10 @@ use feed::{AgentFeedRow, build_agent_feed_rows};
 
 
 mod acp_cards;
-use acp_cards::{render_acp_auth_prompt_card, render_acp_connecting_card, render_acp_trust_prompt_card};
+use acp_cards::{
+    render_acp_auth_prompt_card, render_acp_connecting_card, render_acp_trust_prompt_card,
+    render_provider_balance_error_card,
+};
 
 /// Renders the right-docked Agent Panel.
 #[expect(
@@ -56,6 +59,8 @@ pub fn render_agent_panel<V: 'static>(
     let _select_persisted_rc = Rc::new(callbacks.select_persisted_thread);
     let start_kind_rc = Rc::new(callbacks.start_thread_kind);
     let open_settings_rc = Rc::new(callbacks.open_settings);
+    let send_or_stop_rc = Rc::new(callbacks.send_or_stop);
+    let toggle_model_picker_rc = Rc::new(callbacks.toggle_model_picker);
     let respond_perm_rc = Rc::new(callbacks.respond_permission);
     let toggle_skill_rc = Rc::new(callbacks.toggle_skill);
     let attach_file_rc = Rc::new(callbacks.attach_file);
@@ -149,6 +154,18 @@ pub fn render_agent_panel<V: 'static>(
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(cx.theme().warning)
                         .child(badge)
+                }))
+                .children(labels.balance_texts.as_ref().map(|b| {
+                    div()
+                        .flex_shrink_0()
+                        .px_1p5()
+                        .py_0p5()
+                        .rounded(cx.theme().radius)
+                        .bg(cx.theme().danger.opacity(0.16))
+                        .text_size(px(10.0))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(cx.theme().danger)
+                        .child(b.badge.clone())
                 })),
         )
         .child(
@@ -226,10 +243,13 @@ pub fn render_agent_panel<V: 'static>(
         active_model,
         cx.theme().sidebar,
         labels.auth_texts.as_ref(),
+        labels.balance_texts.as_ref(),
         &auth_acp_rc,
         &login_term_rc,
         &cancel_acp_rc,
         &trust_acp_rc,
+        &send_or_stop_rc,
+        &toggle_model_picker_rc,
         &toggle_skill_rc,
         &toggle_work_group_rc,
         &open_diff_rc,
@@ -299,14 +319,20 @@ pub fn render_agent_panel<V: 'static>(
         &toggle_voice_rc,
         callbacks.compact_thread,
         callbacks.toggle_mode_picker,
-        callbacks.toggle_model_picker,
+        {
+            let r = Rc::clone(&toggle_model_picker_rc);
+            Box::new(move |ev, win, app| r(ev, win, app))
+        },
         callbacks.cycle_voice_device,
         callbacks.discard_voice_recording,
         callbacks.toggle_attach_menu,
         callbacks.toggle_mode,
         callbacks.toggle_skills_popover,
         callbacks.composer_key_down,
-        callbacks.send_or_stop,
+        {
+            let r = Rc::clone(&send_or_stop_rc);
+            Box::new(move |ev, win, app| r(ev, win, app))
+        },
         cx,
     );
     let mut main_col = div()
@@ -352,10 +378,13 @@ pub fn render_agent_feed_scroller<V: 'static>(
     active_model: &str,
     bottom_fade: Hsla,
     auth_texts: Option<&super::types::AcpAuthTexts>,
+    balance_texts: Option<&super::types::ProviderBalanceTexts>,
     auth_acp_rc: &Rc<super::types::AgentArgCb<String>>,
     login_term_rc: &Rc<super::types::AgentClickCb>,
     cancel_acp_rc: &Rc<super::types::AgentClickCb>,
     trust_acp_rc: &Rc<super::types::AgentClickCb>,
+    retry_provider_rc: &Rc<super::types::AgentClickCb>,
+    change_model_rc: &Rc<super::types::AgentClickCb>,
     toggle_skill_rc: &Rc<super::types::AgentArgCb<String>>,
     toggle_work_group_rc: &Rc<super::types::AgentArgCb<usize>>,
     open_diff_rc: &Rc<super::types::AgentDiffCb>,
@@ -405,6 +434,8 @@ pub fn render_agent_feed_scroller<V: 'static>(
     let login_term = Rc::clone(login_term_rc);
     let cancel_acp = Rc::clone(cancel_acp_rc);
     let trust_acp = Rc::clone(trust_acp_rc);
+    let retry_provider = Rc::clone(retry_provider_rc);
+    let change_model = Rc::clone(change_model_rc);
     let toggle_skill = Rc::clone(toggle_skill_rc);
     let toggle_work_group = Rc::clone(toggle_work_group_rc);
     let open_diff = Rc::clone(open_diff_rc);
@@ -414,6 +445,7 @@ pub fn render_agent_feed_scroller<V: 'static>(
     let pulse_tick = state.pulse_tick;
 
     let auth_texts_owned = auth_texts.cloned();
+    let balance_texts_owned = balance_texts.cloned();
     MessageScroller::new("agent-feed-scroller", scroller.clone(), move |row_idx, win, app| {
         let Some(row) = rows_rc.get(row_idx) else {
             return div().into_any_element();
@@ -443,6 +475,17 @@ pub fn render_agent_feed_scroller<V: 'static>(
                 workspace_path,
                 Rc::clone(&trust_acp),
                 &cancel_acp,
+                app,
+            ),
+            AgentFeedRow::ProviderBalanceError {
+                provider_name,
+                reason,
+            } => render_provider_balance_error_card(
+                provider_name,
+                reason,
+                balance_texts_owned.as_ref(),
+                Rc::clone(&retry_provider),
+                Rc::clone(&change_model),
                 app,
             ),
             AgentFeedRow::EmptyAcpConnected(title) => div()

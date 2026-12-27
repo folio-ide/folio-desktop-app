@@ -20,6 +20,10 @@ pub(super) enum AgentFeedRow {
         agent_name: String,
         workspace_path: String,
     },
+    ProviderBalanceError {
+        provider_name: String,
+        reason: String,
+    },
     EmptyAcpConnected(String),
     EmptySkills(Vec<AgentSkill>),
     WorkGroup {
@@ -58,6 +62,12 @@ pub(super) fn build_agent_feed_rows(state: &AgentPanelState) -> Vec<AgentFeedRow
             rows.push(AgentFeedRow::AcpTrustPrompt {
                 agent_name: agent_name.clone(),
                 workspace_path: workspace_path.clone(),
+            });
+        }
+        if let Some((provider_name, reason)) = &thread.provider_balance_error {
+            rows.push(AgentFeedRow::ProviderBalanceError {
+                provider_name: provider_name.clone(),
+                reason: reason.clone(),
             });
         }
         if thread.entries.is_empty()
@@ -184,6 +194,7 @@ pub fn agent_feed_sync_signature(state: &AgentPanelState) -> (String, usize, usi
         AgentFeedRow::AcpConnecting(t) | AgentFeedRow::EmptyAcpConnected(t) => t.len(),
         AgentFeedRow::AcpAuthPrompt { methods, .. } => methods.len(),
         AgentFeedRow::AcpTrustPrompt { workspace_path, .. } => workspace_path.len(),
+        AgentFeedRow::ProviderBalanceError { reason, .. } => reason.len(),
         AgentFeedRow::EmptySkills(skills) => skills.len(),
         AgentFeedRow::PendingPermission { command } => command.len(),
     });
