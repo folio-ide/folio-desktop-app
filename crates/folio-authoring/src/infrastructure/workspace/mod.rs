@@ -3,6 +3,7 @@
 mod assets;
 mod buffer;
 mod error;
+mod manifest;
 mod scaffold;
 mod store;
 mod thumbnails;
@@ -12,6 +13,11 @@ pub use assets::{AssetCatalogItem, scan_diagrams_dir, scan_workspace_assets};
 pub use buffer::DocumentBuffer;
 pub use error::WorkspaceError;
 pub use folio_kernel;
+pub use manifest::{
+    ProjectOrderFileItem, build_order_item, compare_by_part_and_name,
+    describe_uncommitted_order_change, find_duplicate_numbered_pair, is_orderable_doc_path,
+    sync_manifest_on_create, sync_manifest_on_delete, sync_manifest_on_rename,
+};
 pub use scaffold::{
     DocumentLanguage, DualTemplate, DynamicTemplateFile, HybridTemplate, MarkdownTemplate,
     ProjectArchitecture, ProjectLayout, ProjectTemplate, ScaffoldError, ScaffoldResult,

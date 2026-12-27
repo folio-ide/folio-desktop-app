@@ -1,6 +1,5 @@
 //! Presentation/application state for the Authoring bounded context.
 
-mod manifest_sync;
 mod notifications;
 mod operations;
 
@@ -10,7 +9,7 @@ use folio_authoring::workspace::WorkspaceError;
 use folio_settings::i18n::LocalizedMessage;
 use folio_settings::i18n::locales::keys;
 use gpui_kit::gpui::{ClickEvent, Context, Focusable as _, Window};
-use manifest_sync::{sync_manifest_on_create, sync_manifest_on_rename};
+use folio_authoring::workspace::{sync_manifest_on_create, sync_manifest_on_rename};
 use std::path::Path;
 
 impl FolioShell {

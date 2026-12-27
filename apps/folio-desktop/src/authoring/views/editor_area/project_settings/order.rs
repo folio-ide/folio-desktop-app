@@ -1,7 +1,10 @@
 use std::collections::HashSet;
-use std::path::Path;
 
 use crate::shell::FolioShell;
+use folio_authoring::workspace::{
+    ProjectOrderFileItem, build_order_item, compare_by_part_and_name,
+    find_duplicate_numbered_pair, is_orderable_doc_path,
+};
 use folio_settings::config::PdfProjectConfig;
 use folio_settings::i18n::LocalizedMessage;
 use folio_settings::i18n::locales::keys;
@@ -9,15 +12,6 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::notification::{Notification, NotificationType};
 use gpui_kit::component::{Sizable as _, WindowExt as _};
 use gpui_kit::gpui::{Anchor, Context, IntoElement as _, PathPromptOptions, Window};
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct ProjectOrderFileItem {
-    pub rel_path: String,
-    pub file_name: String,
-    pub folder: String,
-    pub display_title: String,
-    pub included: bool,
-}
 
 impl FolioShell {
     /// Opens Project Settings (`Archivos y orden`).
@@ -367,168 +361,3 @@ impl FolioShell {
     }
 }
 
-pub(crate) fn is_orderable_doc_path(rel: &str) -> bool {
-    let lower = rel.to_ascii_lowercase();
-    if lower.starts_with(".folio/")
-        || lower.starts_with("templates/")
-        || lower.starts_with("typst/templates/")
-        || lower.starts_with("assets/")
-        || lower.starts_with("dist/")
-        || lower.starts_with("outputs/")
-        || lower.starts_with(".agents/")
-    {
-        return false;
-    }
-    Path::new(&lower)
-        .extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|ext| matches!(ext, "md" | "markdown" | "typ"))
-}
-
-fn build_order_item(root: &Path, rel: &str, included: bool) -> ProjectOrderFileItem {
-    let p = Path::new(rel);
-    let file_name = p
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or(rel)
-        .to_owned();
-    let folder = p
-        .parent()
-        .and_then(|d| d.to_str())
-        .filter(|s| !s.is_empty())
-        .unwrap_or("root")
-        .to_owned();
-    let display_title = extract_doc_title(&root.join(rel), &file_name);
-    ProjectOrderFileItem {
-        rel_path: rel.to_owned(),
-        file_name,
-        folder,
-        display_title,
-        included,
-    }
-}
-
-fn extract_doc_title(abs_path: &Path, fallback_name: &str) -> String {
-    if let Ok(raw) = std::fs::read_to_string(abs_path) {
-        for line in raw.lines().take(40) {
-            let trimmed = line.trim();
-            if let Some(h) = trimmed.strip_prefix("# ") {
-                let clean = h.trim();
-                if !clean.is_empty() {
-                    return clean.to_owned();
-                }
-            }
-            if let Some(h) = trimmed.strip_prefix("= ") {
-                let clean = h.trim();
-                if !clean.is_empty() {
-                    return clean.to_owned();
-                }
-            }
-            if let Some(rest) = trimmed.strip_prefix("title:") {
-                let clean = rest.trim().trim_end_matches(',').trim_matches('"');
-                if !clean.is_empty() {
-                    return clean.to_owned();
-                }
-            }
-        }
-    }
-    Path::new(fallback_name)
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or(fallback_name)
-        .trim_start_matches(|c: char| c.is_ascii_digit() || c == '-' || c == '_')
-        .replace(['-', '_'], " ")
-}
-
-fn find_duplicate_numbered_pair(sorted_rel_paths: &[String]) -> Option<(String, String, String)> {
-    let mut prev: Option<(&str, String, &str)> = None;
-    for rel in sorted_rel_paths {
-        let p = Path::new(rel);
-        let folder = p.parent().and_then(|d| d.to_str()).unwrap_or("");
-        let name = p.file_name().and_then(|n| n.to_str()).unwrap_or(rel);
-        let digits: String = name.chars().take_while(char::is_ascii_digit).collect();
-        if digits.is_empty() {
-            continue;
-        }
-        if let Some((pf, ref pd, pn)) = prev
-            && pf == folder
-            && pd == &digits
-        {
-            return Some((digits, pn.to_owned(), name.to_owned()));
-        }
-        prev = Some((folder, digits, name));
-    }
-    None
-}
-
-fn part_priority(rel: &str) -> u8 {
-    let norm = rel.replace('\\', "/");
-    if norm.starts_with("front-matter/") {
-        0
-    } else if norm.starts_with("chapters/")
-        || norm.starts_with("content/")
-        || norm.starts_with("markdown/")
-        || norm.starts_with("typst/")
-        || !norm.contains('/')
-    {
-        1
-    } else if norm.starts_with("back-matter/") {
-        2
-    } else if norm.starts_with("annexes/") {
-        3
-    } else {
-        4
-    }
-}
-
-/// Compares two workspace-relative document paths by style part order first, then alphabetically.
-pub(crate) fn compare_by_part_and_name(a: &str, b: &str) -> std::cmp::Ordering {
-    part_priority(a)
-        .cmp(&part_priority(b))
-        .then_with(|| a.cmp(b))
-}
-
-/// Returns a human-readable summary of files whose order changed in `.folio/pdf.toml` relative to `HEAD`.
-pub(crate) fn describe_uncommitted_order_change(ws_root: &Path) -> Option<String> {
-    let head_out = std::process::Command::new("git")
-        .args(["show", "HEAD:.folio/pdf.toml"])
-        .current_dir(ws_root)
-        .output()
-        .ok()?;
-    if !head_out.status.success() {
-        return None;
-    }
-    let head_raw = String::from_utf8(head_out.stdout).ok()?;
-    let head_cfg: PdfProjectConfig = toml::from_str(&head_raw).ok()?;
-    let cur_cfg = PdfProjectConfig::load_for_workspace(ws_root).ok()?;
-    if head_cfg.files == cur_cfg.files {
-        return None;
-    }
-
-    let moved: Vec<String> = cur_cfg
-        .files
-        .iter()
-        .enumerate()
-        .filter_map(|(cur_idx, path)| {
-            let old_idx = head_cfg.files.iter().position(|p| p == path);
-            if old_idx == Some(cur_idx) {
-                None
-            } else {
-                Some(
-                    Path::new(path)
-                        .file_name()
-                        .and_then(|n| n.to_str())
-                        .unwrap_or(path)
-                        .to_owned(),
-                )
-            }
-        })
-        .take(4)
-        .collect();
-
-    if moved.is_empty() {
-        Some(String::new())
-    } else {
-        Some(moved.join(", "))
-    }
-}

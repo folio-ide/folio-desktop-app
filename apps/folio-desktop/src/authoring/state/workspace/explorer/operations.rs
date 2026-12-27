@@ -1,5 +1,5 @@
 use super::is_already_exists_error;
-use super::manifest_sync::{sync_manifest_on_delete, sync_manifest_on_rename};
+use folio_authoring::workspace::{sync_manifest_on_delete, sync_manifest_on_rename};
 use crate::authoring::file_tree::FileTree;
 use crate::shell::FolioShell;
 use folio_settings::config::PdfProjectConfig;
