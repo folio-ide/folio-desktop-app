@@ -67,7 +67,7 @@ impl FolioShell {
     ) -> impl IntoElement + use<> {
         let cols_safe = cols.max(1);
         let row_count = total_pages.div_ceil(cols_safe);
-        let zoom_pct = self.doc_viewer_zoom_pct.clamp(40, 200);
+        let zoom_pct = self.doc_viewer.zoom_pct.clamp(40, 200);
 
         div()
             .flex_1()
@@ -127,7 +127,7 @@ impl FolioShell {
                         out
                     }),
                 )
-                .track_scroll(&self.doc_viewer_scroll)
+                .track_scroll(&self.doc_viewer.scroll)
                 .size_full(),
             )
     }

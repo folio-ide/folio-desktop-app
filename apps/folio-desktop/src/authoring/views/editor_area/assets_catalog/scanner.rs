@@ -25,26 +25,26 @@ fn decode_downscaled_thumbnail(path: &Path) -> Option<Arc<RenderImage>> {
 
 impl FolioShell {
     fn cache_asset_thumb(&mut self, path: PathBuf, image: Arc<RenderImage>) {
-        self.assets_thumb_lru.retain(|p| p != &path);
-        self.assets_thumb_lru.push_back(path.clone());
-        self.assets_thumb_cache.insert(path, image);
-        while self.assets_thumb_lru.len() > MAX_ASSET_THUMBS {
-            if let Some(oldest) = self.assets_thumb_lru.pop_front() {
-                self.assets_thumb_cache.remove(&oldest);
+        self.assets_catalog.thumb_lru.retain(|p| p != &path);
+        self.assets_catalog.thumb_lru.push_back(path.clone());
+        self.assets_catalog.thumb_cache.insert(path, image);
+        while self.assets_catalog.thumb_lru.len() > MAX_ASSET_THUMBS {
+            if let Some(oldest) = self.assets_catalog.thumb_lru.pop_front() {
+                self.assets_catalog.thumb_cache.remove(&oldest);
             }
         }
     }
 
     pub(super) fn request_asset_thumbs(&mut self, paths: &[PathBuf], cx: &mut Context<Self>) {
-        if !self.assets_thumb_loading.is_empty() {
+        if !self.assets_catalog.thumb_loading.is_empty() {
             return;
         }
         let batch: Vec<PathBuf> = paths
             .iter()
             .filter(|p| {
-                !self.assets_thumb_cache.contains_key(*p)
-                    && !self.assets_thumb_loading.contains(*p)
-                    && !self.assets_thumb_failed.contains(*p)
+                !self.assets_catalog.thumb_cache.contains_key(*p)
+                    && !self.assets_catalog.thumb_loading.contains(*p)
+                    && !self.assets_catalog.thumb_failed.contains(*p)
             })
             .take(MAX_BATCH_THUMB_DECODES)
             .cloned()
@@ -53,7 +53,7 @@ impl FolioShell {
             return;
         }
         for path in &batch {
-            self.assets_thumb_loading.insert(path.clone());
+            self.assets_catalog.thumb_loading.insert(path.clone());
         }
 
         cx.spawn(async move |this, cx| {
@@ -81,17 +81,17 @@ impl FolioShell {
 
             let _ = this.update(cx, |shell, cx| {
                 for (path_key, render_opt) in decoded_batch {
-                    shell.assets_thumb_loading.remove(&path_key);
-                    if !shell.assets_catalog_open {
+                    shell.assets_catalog.thumb_loading.remove(&path_key);
+                    if !shell.assets_catalog.open {
                         continue;
                     }
                     if let Some(image) = render_opt {
                         shell.cache_asset_thumb(path_key, image);
                     } else {
-                        shell.assets_thumb_failed.insert(path_key);
+                        shell.assets_catalog.thumb_failed.insert(path_key);
                     }
                 }
-                if shell.assets_catalog_open {
+                if shell.assets_catalog.open {
                     cx.notify();
                 }
             });

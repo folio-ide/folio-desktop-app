@@ -337,9 +337,9 @@ impl FolioShell {
         self.config.general.record_recent_workspace(workspace.root());
         let _ = self.config.save_global();
         self.agent_panel.attached_files.clear();
-        self.assets_catalog_items.clear();
-        self.assets_catalog_open = false;
-        self.doc_viewer_open = false;
+        self.assets_catalog.items.clear();
+        self.assets_catalog.open = false;
+        self.doc_viewer.open = false;
         self.diagrams.open = false;
         self.project_settings_open = false;
         self.project_files.reset();

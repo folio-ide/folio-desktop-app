@@ -271,7 +271,7 @@ impl FolioShell {
                 )
         });
 
-        let doc_stats_left = self.doc_viewer_open.then(|| {
+        let doc_stats_left = self.doc_viewer.open.then(|| {
             let pages = self.pdf_studio.page_count;
             let chapters = self.pdf_studio.entries.iter().filter(|e| e.included).count();
             let words: usize = self.workspace.as_ref().map_or(0, |ws| {
@@ -319,7 +319,7 @@ impl FolioShell {
             .items_center()
             .gap_3()
             .when_some(doc_stats_left, gpui_kit::ParentElement::child)
-            .when(!self.doc_viewer_open, |el| {
+            .when(!self.doc_viewer.open, |el| {
                 el.children(format_label)
                     .children(cursor_label)
                     .child(state_label)
@@ -332,7 +332,7 @@ impl FolioShell {
                     .label(lbl)
                     .on_click(cx.listener(Self::toggle_diagnostics))
             }))
-            .children((!self.doc_viewer_open).then(blame_badge).flatten());
+            .children((!self.doc_viewer.open).then(blame_badge).flatten());
 
         let status_right_meta = div()
             .h_flex()

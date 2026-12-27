@@ -22,18 +22,41 @@ pub(super) const RAIL_WIDTH: f32 = 164.0;
 const BASE_SHEET_WIDTH: f32 = 560.0;
 const SHEET_GAP: f32 = 24.0;
 
+/// State for the full-project Document Viewer.
+pub(crate) struct DocViewerState {
+    pub(crate) open: bool,
+    pub(crate) rail_outline: bool,
+    pub(crate) rail_width: std::rc::Rc<std::cell::Cell<f32>>,
+    pub(crate) active_page: usize,
+    pub(crate) zoom_pct: u16,
+    pub(crate) scroll: gpui_kit::gpui::UniformListScrollHandle,
+}
+
+impl Default for DocViewerState {
+    fn default() -> Self {
+        Self {
+            open: false,
+            rail_outline: false,
+            rail_width: std::rc::Rc::new(std::cell::Cell::new(RAIL_WIDTH)),
+            active_page: 0,
+            zoom_pct: 72,
+            scroll: gpui_kit::gpui::UniformListScrollHandle::new(),
+        }
+    }
+}
+
 impl FolioShell {
     /// Opens the full-project Document Viewer and compiles the project bundle.
     pub(crate) fn open_document_viewer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.prepare_pdf_bundle_state() {
             return;
         }
-        self.doc_viewer_open = true;
+        self.doc_viewer.open = true;
         self.project_settings_open = false;
-        self.assets_catalog_open = false;
+        self.assets_catalog.open = false;
         self.bibliography_studio_open = false;
         self.diagrams.open = false;
-        self.doc_viewer_active_page = 0;
+        self.doc_viewer.active_page = 0;
         self.pdf_studio.open = false;
         self.settings_open = false;
         self.app_menu_open = false;
@@ -53,7 +76,7 @@ impl FolioShell {
         let current_page = if total_pages == 0 {
             0
         } else {
-            self.doc_viewer_active_page.min(total_pages - 1) + 1
+            self.doc_viewer.active_page.min(total_pages - 1) + 1
         };
         let (cols, sheet_w, sheet_h) = self.compute_doc_viewer_grid(window);
 
@@ -102,14 +125,14 @@ impl FolioShell {
     }
 
     fn compute_doc_viewer_grid(&self, window: &Window) -> (usize, f32, f32) {
-        let zoom_factor = f32::from(self.doc_viewer_zoom_pct.clamp(40, 200)) / 100.0;
+        let zoom_factor = f32::from(self.doc_viewer.zoom_pct.clamp(40, 200)) / 100.0;
         let sheet_w = (BASE_SHEET_WIDTH * zoom_factor).round();
         let sheet_h = (sheet_w * self.page_aspect_ratio()).round();
 
         let viewport_w = f32::from(window.viewport_size().width);
         let sidebar_w = if self.sidebar_open { 236.0 } else { 0.0 };
         let agent_w = if self.agent_panel.open { 360.0 } else { 0.0 };
-        let rail_w = self.doc_viewer_rail_width.get().max(120.0);
+        let rail_w = self.doc_viewer.rail_width.get().max(120.0);
         let avail_w = (viewport_w - sidebar_w - agent_w - rail_w - 48.0).max(sheet_w);
 
         #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
@@ -146,7 +169,7 @@ impl FolioShell {
                     .with_arg("total", total_pages.to_string()),
             )
         });
-        let zoom_pct = self.doc_viewer_zoom_pct.clamp(40, 200);
+        let zoom_pct = self.doc_viewer.zoom_pct.clamp(40, 200);
 
         let scope_toggle = TabBar::new("doc-viewer-scope-tabs")
             .pill()
@@ -154,7 +177,7 @@ impl FolioShell {
             .selected_index(1)
             .on_click(cx.listener(|this, idx: &usize, _, cx| {
                 if *idx == 0 {
-                    this.doc_viewer_open = false;
+                    this.doc_viewer.open = false;
                     cx.notify();
                 }
             }))
@@ -183,8 +206,8 @@ impl FolioShell {
                             .disabled(zoom_pct <= 40)
                             .icon(LucideIcon::Minus)
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.doc_viewer_zoom_pct =
-                                    this.doc_viewer_zoom_pct.saturating_sub(12).max(40);
+                                this.doc_viewer.zoom_pct =
+                                    this.doc_viewer.zoom_pct.saturating_sub(12).max(40);
                                 cx.notify();
                             })),
                     )
@@ -203,8 +226,8 @@ impl FolioShell {
                             .disabled(zoom_pct >= 200)
                             .icon(LucideIcon::Plus)
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.doc_viewer_zoom_pct =
-                                    (this.doc_viewer_zoom_pct + 12).min(200);
+                                this.doc_viewer.zoom_pct =
+                                    (this.doc_viewer.zoom_pct + 12).min(200);
                                 cx.notify();
                             })),
                     ),

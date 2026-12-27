@@ -246,11 +246,11 @@ impl FolioShell {
         self.pdf_studio.last_visible_span = end.saturating_sub(start);
         if range.start < total {
             self.pdf_studio.active_page_0 = range.start;
-            self.doc_viewer_active_page = range.start;
+            self.doc_viewer.active_page = range.start;
         }
 
         for idx in start..end {
-            if !self.doc_viewer_open
+            if !self.doc_viewer.open
                 && !self.pdf_studio.text_layers.contains_key(&idx)
                 && !self.pdf_studio.text_in_flight.contains(&idx)
             {

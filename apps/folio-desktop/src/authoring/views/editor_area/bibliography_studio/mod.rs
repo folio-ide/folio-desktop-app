@@ -34,9 +34,9 @@ impl FolioShell {
     ) {
         self.settings_open = false;
         self.project_settings_open = false;
-        self.assets_catalog_open = false;
+        self.assets_catalog.open = false;
         self.diagrams.open = false;
-        self.doc_viewer_open = false;
+        self.doc_viewer.open = false;
         self.bibliography_studio_open = true;
         if self.bib_search_input.is_none() {
             let ph = self.t(&LocalizedMessage::new(keys::BIB_STUDIO_SEARCH_PLACEHOLDER));

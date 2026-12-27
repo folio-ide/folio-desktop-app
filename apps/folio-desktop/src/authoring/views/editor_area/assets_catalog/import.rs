@@ -214,7 +214,7 @@ impl FolioShell {
         cx: &mut Context<Self>,
     ) {
         if let Some(ws) = &self.workspace {
-            self.assets_catalog_items = scan_workspace_assets(ws.root());
+            self.assets_catalog.items = scan_workspace_assets(ws.root());
         }
         self.refresh_assets_usages_async(cx);
         let fname = dest_path
@@ -268,7 +268,7 @@ impl FolioShell {
         if usages.is_empty() {
             if delete_asset_file(&item.abs_path).is_ok() {
                 if let Some(ws) = &self.workspace {
-                    self.assets_catalog_items = scan_workspace_assets(ws.root());
+                    self.assets_catalog.items = scan_workspace_assets(ws.root());
                 }
                 self.refresh_assets_usages_async(cx);
                 cx.notify();
@@ -318,7 +318,7 @@ impl FolioShell {
                                     if delete_asset_file(&path).is_ok() {
                                         sh.update(cx, |s, cx| {
                                             if let Some(ws) = &s.workspace {
-                                                s.assets_catalog_items =
+                                                s.assets_catalog.items =
                                                     scan_workspace_assets(ws.root());
                                             }
                                             s.refresh_assets_usages_async(cx);

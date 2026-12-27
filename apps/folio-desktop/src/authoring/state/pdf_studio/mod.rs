@@ -93,8 +93,8 @@ impl FolioShell {
         if !self.prepare_pdf_bundle_state() {
             return;
         }
-        self.doc_viewer_open = false;
-        self.assets_catalog_open = false;
+        self.doc_viewer.open = false;
+        self.assets_catalog.open = false;
         self.diagrams.open = false;
         self.project_settings_open = false;
         self.pdf_studio.open = true;

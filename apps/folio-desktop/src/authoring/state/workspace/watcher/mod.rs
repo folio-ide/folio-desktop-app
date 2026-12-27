@@ -110,7 +110,7 @@ impl FolioShell {
                     if rel.file_name().is_some_and(|n| n == "references.bib") {
                         Self::sync_bib_backup(ws.root());
                     }
-                    if self.pdf_studio.open || self.doc_viewer_open {
+                    if self.pdf_studio.open || self.doc_viewer.open {
                         pdf_needs_recompile = true;
                         if self.pdf_studio.style_template.as_deref() == Some(rel.as_path()) {
                             let style_src = ws
@@ -345,7 +345,7 @@ impl FolioShell {
                     self.refresh_preview_for_doc(doc_id, cx);
                 }
             }
-            if self.pdf_studio.open || self.doc_viewer_open {
+            if self.pdf_studio.open || self.doc_viewer.open {
                 self.recompile_pdf_studio(cx);
             }
             self.refresh_git_data(cx);

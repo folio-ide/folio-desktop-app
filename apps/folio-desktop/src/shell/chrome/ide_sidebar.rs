@@ -149,29 +149,29 @@ impl FolioShell {
             .unwrap_or_default();
         let in_bib = !self.settings_open
             && !self.project_settings_open
-            && !self.assets_catalog_open
+            && !self.assets_catalog.open
             && !self.diagrams.open
             && self.bibliography_studio_open;
         let in_style = !self.settings_open
-            && !self.assets_catalog_open
+            && !self.assets_catalog.open
             && !self.diagrams.open
             && !self.bibliography_studio_open
             && !self.project_settings_open
             && (self.pdf_studio.open || active_rel.ends_with("style.typ"));
         let in_proj_cfg = !self.settings_open
-            && !self.assets_catalog_open
+            && !self.assets_catalog.open
             && !self.diagrams.open
             && !self.bibliography_studio_open
             && (self.project_settings_open
                 || active_rel == ".folio/config.toml"
                 || active_rel == "doc.toml");
         let in_doc = !self.settings_open
-            && !self.assets_catalog_open
+            && !self.assets_catalog.open
             && !self.diagrams.open
             && !self.bibliography_studio_open
             && !self.project_settings_open
-            && self.doc_viewer_open;
-        let in_assets = !self.settings_open && !self.project_settings_open && self.assets_catalog_open;
+            && self.doc_viewer.open;
+        let in_assets = !self.settings_open && !self.project_settings_open && self.assets_catalog.open;
         let in_diagrams = !self.settings_open && !self.project_settings_open && self.diagrams.open;
 
         div()
@@ -187,7 +187,7 @@ impl FolioShell {
                 cx.listener(|this, _, win, cx| {
                     this.settings_open = false;
                     this.sidebar_mode = super::SidebarMode::Explorer;
-                    if this.doc_viewer_open {
+                    if this.doc_viewer.open {
                         cx.notify();
                     } else {
                         this.open_document_viewer(win, cx);
@@ -236,7 +236,7 @@ impl FolioShell {
                 in_style,
                 cx.listener(|this, ev, win, cx| {
                     this.settings_open = false;
-                    this.doc_viewer_open = false;
+                    this.doc_viewer.open = false;
                     if this.pdf_studio.open {
                         cx.notify();
                     } else {
@@ -311,10 +311,10 @@ impl FolioShell {
             .is_some_and(|ws| ws.root().join(rel).exists());
         if exists {
             self.settings_open = false;
-            self.assets_catalog_open = false;
+            self.assets_catalog.open = false;
             self.diagrams.open = false;
             self.bibliography_studio_open = false;
-            self.doc_viewer_open = false;
+            self.doc_viewer.open = false;
             self.pdf_studio.open = false;
             self.open_document_path(rel, window, cx);
         }

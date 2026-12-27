@@ -30,16 +30,16 @@ impl FolioShell {
             TabBar::new("doc-viewer-rail-tabs")
                 .pill()
                 .xsmall()
-                .selected_index(usize::from(self.doc_viewer_rail_outline))
+                .selected_index(usize::from(self.doc_viewer.rail_outline))
                 .on_click(cx.listener(|this, idx: &usize, _, cx| {
-                    this.doc_viewer_rail_outline = *idx == 1;
+                    this.doc_viewer.rail_outline = *idx == 1;
                     cx.notify();
                 }))
                 .child(Tab::new().label(pages_lbl))
                 .child(Tab::new().label(outline_lbl)),
         );
 
-        let rail_body = if self.doc_viewer_rail_outline {
+        let rail_body = if self.doc_viewer.rail_outline {
             motion::section_fade_in(
                 "doc-rail-outline",
                 self.render_doc_viewer_outline_list(cols, cx),
@@ -48,7 +48,7 @@ impl FolioShell {
             self.render_doc_viewer_thumbs_list(total_pages, cols, cx)
         };
 
-        let rail_width_cell = std::rc::Rc::clone(&self.doc_viewer_rail_width);
+        let rail_width_cell = std::rc::Rc::clone(&self.doc_viewer.rail_width);
         div()
             .relative()
             .size_full()
@@ -93,7 +93,7 @@ impl FolioShell {
             return skel.into_any_element();
         }
 
-        let rail_w = self.doc_viewer_rail_width.get().max(120.0);
+        let rail_w = self.doc_viewer.rail_width.get().max(120.0);
         let thumb_w = (rail_w - 36.0).clamp(64.0, 260.0);
         let thumb_h = (thumb_w * self.page_aspect_ratio()).round();
         let cols_safe = cols.max(1);
@@ -102,7 +102,7 @@ impl FolioShell {
             "doc-viewer-thumb-rail",
             total_pages,
             cx.processor(move |this, range: std::ops::Range<usize>, _win, cx| {
-                let active = this.doc_viewer_active_page;
+                let active = this.doc_viewer.active_page;
                 if range
                     .clone()
                     .any(|idx| !this.pdf_studio.thumb_cache.contains_key(&idx))
@@ -127,8 +127,8 @@ impl FolioShell {
                             .gap_1()
                             .cursor_pointer()
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                this.doc_viewer_active_page = idx;
-                                this.doc_viewer_scroll
+                                this.doc_viewer.active_page = idx;
+                                this.doc_viewer.scroll
                                     .scroll_to_item(idx / cols_safe, ScrollStrategy::Top);
                                 cx.notify();
                             }))
@@ -255,7 +255,7 @@ impl FolioShell {
         }
 
         let cols_safe = cols.max(1);
-        let active_page_1 = self.doc_viewer_active_page.saturating_add(1);
+        let active_page_1 = self.doc_viewer.active_page.saturating_add(1);
         let active_idx = items.iter().rposition(|item| item.page_1 <= active_page_1);
 
         let mut list = div()
@@ -279,8 +279,8 @@ impl FolioShell {
                     .py_1()
                     .selected(is_active)
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.doc_viewer_active_page = target_page_0;
-                        this.doc_viewer_scroll
+                        this.doc_viewer.active_page = target_page_0;
+                        this.doc_viewer.scroll
                             .scroll_to_item(target_page_0 / cols_safe, ScrollStrategy::Top);
                         cx.notify();
                     }))

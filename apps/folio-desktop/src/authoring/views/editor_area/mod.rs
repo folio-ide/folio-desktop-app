@@ -9,10 +9,11 @@ mod pdf_studio_host;
 mod project_settings;
 
 pub(crate) use self::assets_catalog::{
-    AssetCatalogItem, AssetsFormatFilter, AssetsUsageFilter, scan_workspace_assets,
+    AssetsCatalogState, scan_workspace_assets,
 };
 pub(crate) use self::bibliography_studio::BibFilter;
 pub(crate) use self::diagrams_studio::DiagramsStudioState;
+pub(crate) use self::document_viewer::DocViewerState;
 pub(crate) use self::project_settings::{
     ProjectFilesState, compare_by_part_and_name, describe_uncommitted_order_change,
 };
@@ -45,7 +46,7 @@ impl FolioShell {
                 self.render_settings_view(cx),
             );
         }
-        if self.assets_catalog_open {
+        if self.assets_catalog.open {
             return self.render_assets_catalog(window, cx);
         }
         if self.bibliography_studio_open {
@@ -60,7 +61,7 @@ impl FolioShell {
         if self.diagrams.open {
             return self.render_diagrams_studio(window, cx);
         }
-        if self.doc_viewer_open {
+        if self.doc_viewer.open {
             return self.render_document_viewer(window, cx);
         }
         if self.pdf_studio.open {

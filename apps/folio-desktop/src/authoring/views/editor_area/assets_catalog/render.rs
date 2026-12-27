@@ -41,12 +41,12 @@ impl FolioShell {
                 .with_arg("count", unused_count as i64),
         );
         let bring_lbl = self.t(&LocalizedMessage::new(keys::ASSETS_IMPORT_BUTTON));
-        let active_fmt_label = match self.assets_format_filter {
+        let active_fmt_label = match self.assets_catalog.format_filter {
             AssetsFormatFilter::All => all_lbl.clone(),
             AssetsFormatFilter::Raster => raster_lbl.clone(),
             AssetsFormatFilter::Vector => vector_lbl.clone(),
         };
-        let active_fmt = self.assets_format_filter;
+        let active_fmt = self.assets_catalog.format_filter;
         let shell_ent = cx.entity();
 
         div()
@@ -92,14 +92,14 @@ impl FolioShell {
                                 Button::new("assets-usage-all")
                                     .xsmall()
                                     .label(usage_all_lbl)
-                                    .selected(self.assets_usage_filter == AssetsUsageFilter::All),
+                                    .selected(self.assets_catalog.usage_filter == AssetsUsageFilter::All),
                             )
                             .child(
                                 Button::new("assets-usage-in-use")
                                     .xsmall()
                                     .label(usage_used_lbl)
                                     .selected(
-                                        self.assets_usage_filter == AssetsUsageFilter::InUse,
+                                        self.assets_catalog.usage_filter == AssetsUsageFilter::InUse,
                                     ),
                             )
                             .child(
@@ -107,12 +107,12 @@ impl FolioShell {
                                     .xsmall()
                                     .label(usage_unused_lbl)
                                     .selected(
-                                        self.assets_usage_filter == AssetsUsageFilter::Unused,
+                                        self.assets_catalog.usage_filter == AssetsUsageFilter::Unused,
                                     ),
                             )
                             .on_click(cx.listener(|this, selected: &Vec<usize>, _, cx| {
                                 if let Some(&idx) = selected.first() {
-                                    this.assets_usage_filter = match idx {
+                                    this.assets_catalog.usage_filter = match idx {
                                         1 => AssetsUsageFilter::InUse,
                                         2 => AssetsUsageFilter::Unused,
                                         _ => AssetsUsageFilter::All,
@@ -136,7 +136,7 @@ impl FolioShell {
                                         .checked(active_fmt == AssetsFormatFilter::All)
                                         .on_click(move |_, _, cx| {
                                             sh1.update(cx, |s, cx| {
-                                                s.assets_format_filter = AssetsFormatFilter::All;
+                                                s.assets_catalog.format_filter = AssetsFormatFilter::All;
                                                 cx.notify();
                                             });
                                         }),
@@ -146,7 +146,7 @@ impl FolioShell {
                                         .checked(active_fmt == AssetsFormatFilter::Raster)
                                         .on_click(move |_, _, cx| {
                                             sh2.update(cx, |s, cx| {
-                                                s.assets_format_filter = AssetsFormatFilter::Raster;
+                                                s.assets_catalog.format_filter = AssetsFormatFilter::Raster;
                                                 cx.notify();
                                             });
                                         }),
@@ -156,7 +156,7 @@ impl FolioShell {
                                         .checked(active_fmt == AssetsFormatFilter::Vector)
                                         .on_click(move |_, _, cx| {
                                             sh3.update(cx, |s, cx| {
-                                                s.assets_format_filter = AssetsFormatFilter::Vector;
+                                                s.assets_catalog.format_filter = AssetsFormatFilter::Vector;
                                                 cx.notify();
                                             });
                                         }),
@@ -165,7 +165,7 @@ impl FolioShell {
                     )
                     .child(
                         div().w(px(190.0)).child(
-                            Input::new(&self.assets_filter_input)
+                            Input::new(&self.assets_catalog.filter_input)
                                 .small()
                                 .prefix(Icon::new(LucideIcon::Search).xsmall()),
                         ),

@@ -38,23 +38,66 @@ pub(crate) enum AssetsUsageFilter {
     Unused,
 }
 
+/// State for the recursive workspace `assets/` catalog view.
+pub(crate) struct AssetsCatalogState {
+    pub(crate) open: bool,
+    pub(crate) format_filter: AssetsFormatFilter,
+    pub(crate) usage_filter: AssetsUsageFilter,
+    pub(crate) filter_input: gpui_kit::gpui::Entity<gpui_kit::component::input::InputState>,
+    pub(crate) filter: String,
+    pub(crate) _filter_sub: gpui_kit::gpui::Subscription,
+    pub(crate) items: Vec<AssetCatalogItem>,
+    pub(crate) usages_cache: std::collections::HashMap<String, Vec<String>>,
+    pub(crate) thumb_cache: std::collections::HashMap<PathBuf, Arc<gpui_kit::gpui::RenderImage>>,
+    pub(crate) thumb_lru: std::collections::VecDeque<PathBuf>,
+    pub(crate) thumb_loading: std::collections::BTreeSet<PathBuf>,
+    pub(crate) thumb_failed: std::collections::BTreeSet<PathBuf>,
+    pub(crate) image_cache: gpui_kit::gpui::Entity<gpui_kit::gpui::RetainAllImageCache>,
+    pub(crate) scroll: gpui_kit::gpui::UniformListScrollHandle,
+}
+
+impl AssetsCatalogState {
+    pub(crate) fn new(
+        filter_input: gpui_kit::gpui::Entity<gpui_kit::component::input::InputState>,
+        filter_sub: gpui_kit::gpui::Subscription,
+        cx: &mut gpui_kit::gpui::App,
+    ) -> Self {
+        Self {
+            open: false,
+            format_filter: AssetsFormatFilter::All,
+            usage_filter: AssetsUsageFilter::All,
+            filter_input,
+            filter: String::new(),
+            _filter_sub: filter_sub,
+            items: Vec::new(),
+            usages_cache: std::collections::HashMap::new(),
+            thumb_cache: std::collections::HashMap::new(),
+            thumb_lru: std::collections::VecDeque::new(),
+            thumb_loading: std::collections::BTreeSet::new(),
+            thumb_failed: std::collections::BTreeSet::new(),
+            image_cache: gpui_kit::gpui::RetainAllImageCache::new(cx),
+            scroll: gpui_kit::gpui::UniformListScrollHandle::new(),
+        }
+    }
+}
+
 impl FolioShell {
     /// Opens the recursive `assets/` image catalog view.
     pub(crate) fn open_assets_catalog(&mut self, cx: &mut Context<Self>) {
         if let Some(ws) = self.workspace.as_ref() {
-            self.assets_catalog_items = scan_workspace_assets(ws.root());
+            self.assets_catalog.items = scan_workspace_assets(ws.root());
         } else {
-            self.assets_catalog_items.clear();
+            self.assets_catalog.items.clear();
         }
-        self.assets_thumb_cache.clear();
-        self.assets_thumb_lru.clear();
-        self.assets_thumb_loading.clear();
-        self.assets_thumb_failed.clear();
-        self.assets_catalog_open = true;
+        self.assets_catalog.thumb_cache.clear();
+        self.assets_catalog.thumb_lru.clear();
+        self.assets_catalog.thumb_loading.clear();
+        self.assets_catalog.thumb_failed.clear();
+        self.assets_catalog.open = true;
         self.bibliography_studio_open = false;
         self.project_settings_open = false;
         self.diagrams.open = false;
-        self.doc_viewer_open = false;
+        self.doc_viewer.open = false;
         self.pdf_studio.open = false;
         self.settings_open = false;
         self.app_menu_open = false;
@@ -65,14 +108,14 @@ impl FolioShell {
     }
 
     pub(crate) fn refresh_assets_catalog_if_open(&mut self) {
-        if self.assets_catalog_open
+        if self.assets_catalog.open
             && let Some(ws) = self.workspace.as_ref()
         {
-            self.assets_catalog_items = scan_workspace_assets(ws.root());
-            self.assets_thumb_cache.clear();
-            self.assets_thumb_lru.clear();
-            self.assets_thumb_loading.clear();
-            self.assets_thumb_failed.clear();
+            self.assets_catalog.items = scan_workspace_assets(ws.root());
+            self.assets_catalog.thumb_cache.clear();
+            self.assets_catalog.thumb_lru.clear();
+            self.assets_catalog.thumb_loading.clear();
+            self.assets_catalog.thumb_failed.clear();
         }
     }
 
@@ -95,11 +138,11 @@ impl FolioShell {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let usages = &self.assets_usages_cache;
+        let usages = &self.assets_catalog.usages_cache;
         let format_matched: Vec<AssetCatalogItem> = self
-            .assets_catalog_items
+            .assets_catalog.items
             .iter()
-            .filter(|item| match self.assets_format_filter {
+            .filter(|item| match self.assets_catalog.format_filter {
                 AssetsFormatFilter::All => true,
                 AssetsFormatFilter::Raster => !item.is_vector,
                 AssetsFormatFilter::Vector => item.is_vector,
@@ -114,12 +157,12 @@ impl FolioShell {
             .count();
         let unused_count = all_usage_count.saturating_sub(in_use_count);
 
-        let query = self.assets_filter.trim().to_lowercase();
+        let query = self.assets_catalog.filter.trim().to_lowercase();
         let filtered: Vec<AssetCatalogItem> = format_matched
             .into_iter()
             .filter(|item| {
                 let is_used = usages.get(&item.rel_path).is_some_and(|u| !u.is_empty());
-                match self.assets_usage_filter {
+                match self.assets_catalog.usage_filter {
                     AssetsUsageFilter::All => true,
                     AssetsUsageFilter::InUse => is_used,
                     AssetsUsageFilter::Unused => !is_used,
@@ -143,7 +186,7 @@ impl FolioShell {
         let empty_lbl = self.t(&LocalizedMessage::new(keys::IDE_ASSETS_EMPTY));
         let copy_lbl = self.t(&LocalizedMessage::new(keys::IDE_ASSETS_COPY_PATH));
         let delete_lbl = self.t(&LocalizedMessage::new(keys::ASSETS_DELETE_ACTION));
-        let usages_arc = Arc::new(self.assets_usages_cache.clone());
+        let usages_arc = Arc::new(self.assets_catalog.usages_cache.clone());
 
         let body: AnyElement = if filtered.is_empty() {
             div()
@@ -164,7 +207,7 @@ impl FolioShell {
                 .flex_1()
                 .min_h_0()
                 .w_full()
-                .image_cache(self.assets_image_cache.clone())
+                .image_cache(self.assets_catalog.image_cache.clone())
                 .child(
                     uniform_list(
                         "assets-catalog-grid",
@@ -200,8 +243,8 @@ impl FolioShell {
                                     .gap_4();
                                 for ix in start_ix..end_ix {
                                     let item = &items_arc[ix];
-                                    let cached = this.assets_thumb_cache.get(&item.abs_path).cloned();
-                                    let failed = this.assets_thumb_failed.contains(&item.abs_path);
+                                    let cached = this.assets_catalog.thumb_cache.get(&item.abs_path).cloned();
+                                    let failed = this.assets_catalog.thumb_failed.contains(&item.abs_path);
                                     let item_usages = usages_arc
                                         .get(&item.rel_path)
                                         .cloned()
@@ -222,7 +265,7 @@ impl FolioShell {
                             rows
                         }),
                     )
-                    .track_scroll(&self.assets_scroll)
+                    .track_scroll(&self.assets_catalog.scroll)
                     .size_full(),
                 )
                 .into_any_element()
@@ -244,12 +287,12 @@ impl FolioShell {
 
     pub(crate) fn refresh_assets_usages_async(&mut self, cx: &mut Context<Self>) {
         let Some(ws) = self.workspace.as_ref() else {
-            self.assets_usages_cache.clear();
+            self.assets_catalog.usages_cache.clear();
             return;
         };
         let ws_root = ws.root().to_path_buf();
         let items: Vec<(String, String)> = self
-            .assets_catalog_items
+            .assets_catalog.items
             .iter()
             .map(|a| (a.rel_path.clone(), a.file_name.clone()))
             .collect();
@@ -272,7 +315,7 @@ impl FolioShell {
                 .await;
 
             let _ = this.update(cx, |shell, cx| {
-                shell.assets_usages_cache = computed;
+                shell.assets_catalog.usages_cache = computed;
                 cx.notify();
             });
         })
