@@ -12,7 +12,7 @@ pub(crate) use self::assets_catalog::{
     AssetCatalogItem, AssetsFormatFilter, AssetsUsageFilter, scan_workspace_assets,
 };
 pub(crate) use self::bibliography_studio::BibFilter;
-pub(crate) use self::diagrams_studio::{DiagramKind, DiagramOutputFormat, DiagramsRightTab};
+pub(crate) use self::diagrams_studio::DiagramsStudioState;
 pub(crate) use self::project_settings::{
     ProjectFilesState, compare_by_part_and_name, describe_uncommitted_order_change,
 };
@@ -57,7 +57,7 @@ impl FolioShell {
         if self.project_settings_open {
             return self.render_project_settings(window, cx);
         }
-        if self.diagrams_studio_open {
+        if self.diagrams.open {
             return self.render_diagrams_studio(window, cx);
         }
         if self.doc_viewer_open {

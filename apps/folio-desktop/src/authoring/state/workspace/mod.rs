@@ -340,17 +340,17 @@ impl FolioShell {
         self.assets_catalog_items.clear();
         self.assets_catalog_open = false;
         self.doc_viewer_open = false;
-        self.diagrams_studio_open = false;
+        self.diagrams.open = false;
         self.project_settings_open = false;
         self.project_files.reset();
         self.pdf_studio.open = false;
-        self.diagrams_preview_path = None;
-        self.diagrams_preview_dims = None;
-        self.diagrams_preview_bytes = None;
-        self.diagrams_saved_preview_path = None;
-        self.diagrams_saved_preview_dims = None;
-        self.diagrams_error = None;
-        self.diagrams_status_note = None;
+        self.diagrams.preview_path = None;
+        self.diagrams.preview_dims = None;
+        self.diagrams.preview_bytes = None;
+        self.diagrams.saved_preview_path = None;
+        self.diagrams.saved_preview_dims = None;
+        self.diagrams.error = None;
+        self.diagrams.status_note = None;
         self.workspace = Some(workspace);
         self.sync_active_engine_paths();
         if let Some(ws) = &self.workspace {

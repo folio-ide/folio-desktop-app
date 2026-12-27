@@ -150,29 +150,29 @@ impl FolioShell {
         let in_bib = !self.settings_open
             && !self.project_settings_open
             && !self.assets_catalog_open
-            && !self.diagrams_studio_open
+            && !self.diagrams.open
             && self.bibliography_studio_open;
         let in_style = !self.settings_open
             && !self.assets_catalog_open
-            && !self.diagrams_studio_open
+            && !self.diagrams.open
             && !self.bibliography_studio_open
             && !self.project_settings_open
             && (self.pdf_studio.open || active_rel.ends_with("style.typ"));
         let in_proj_cfg = !self.settings_open
             && !self.assets_catalog_open
-            && !self.diagrams_studio_open
+            && !self.diagrams.open
             && !self.bibliography_studio_open
             && (self.project_settings_open
                 || active_rel == ".folio/config.toml"
                 || active_rel == "doc.toml");
         let in_doc = !self.settings_open
             && !self.assets_catalog_open
-            && !self.diagrams_studio_open
+            && !self.diagrams.open
             && !self.bibliography_studio_open
             && !self.project_settings_open
             && self.doc_viewer_open;
         let in_assets = !self.settings_open && !self.project_settings_open && self.assets_catalog_open;
-        let in_diagrams = !self.settings_open && !self.project_settings_open && self.diagrams_studio_open;
+        let in_diagrams = !self.settings_open && !self.project_settings_open && self.diagrams.open;
 
         div()
             .w_full()
@@ -312,7 +312,7 @@ impl FolioShell {
         if exists {
             self.settings_open = false;
             self.assets_catalog_open = false;
-            self.diagrams_studio_open = false;
+            self.diagrams.open = false;
             self.bibliography_studio_open = false;
             self.doc_viewer_open = false;
             self.pdf_studio.open = false;

@@ -63,6 +63,53 @@ impl DiagramOutputFormat {
     }
 }
 
+
+/// Cohesive state for the native Diagrams Studio view.
+pub(crate) struct DiagramsStudioState {
+    pub open: bool,
+    pub engine: DiagramKind,
+    pub output_format: DiagramOutputFormat,
+    pub source_input: gpui_kit::gpui::Entity<gpui_kit::component::input::EditorState>,
+    pub filename_input: gpui_kit::gpui::Entity<gpui_kit::component::input::InputState>,
+    pub preview_path: Option<std::path::PathBuf>,
+    pub preview_dims: Option<(f32, f32)>,
+    pub preview_bytes: Option<Vec<u8>>,
+    pub zoom_pct: u16,
+    pub right_tab: DiagramsRightTab,
+    pub saved_preview_path: Option<std::path::PathBuf>,
+    pub saved_preview_dims: Option<(f32, f32)>,
+    pub saved_zoom_pct: u16,
+    pub rendering: bool,
+    pub error: Option<String>,
+    pub status_note: Option<String>,
+}
+
+impl DiagramsStudioState {
+    pub(crate) fn new(
+        source_input: gpui_kit::gpui::Entity<gpui_kit::component::input::EditorState>,
+        filename_input: gpui_kit::gpui::Entity<gpui_kit::component::input::InputState>,
+    ) -> Self {
+        Self {
+            open: false,
+            engine: DiagramKind::Mermaid,
+            output_format: DiagramOutputFormat::Svg,
+            source_input,
+            filename_input,
+            preview_path: None,
+            preview_dims: None,
+            preview_bytes: None,
+            zoom_pct: 100,
+            right_tab: DiagramsRightTab::Preview,
+            saved_preview_path: None,
+            saved_preview_dims: None,
+            saved_zoom_pct: 100,
+            rendering: false,
+            error: None,
+            status_note: None,
+        }
+    }
+}
+
 impl FolioShell {
     pub(in crate::authoring::views) fn render_diagrams_studio(
         &self,

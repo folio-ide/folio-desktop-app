@@ -25,11 +25,11 @@ impl FolioShell {
         let save_lbl = self.t(&LocalizedMessage::new(keys::IDE_DIAGRAMS_SAVE_ASSET));
         let copy_lbl = self.t(&LocalizedMessage::new(keys::IDE_DIAGRAMS_COPY_SNIPPET));
         let copy_code_lbl = self.t(&LocalizedMessage::new(keys::IDE_DIAGRAMS_COPY_CODE));
-        let source_code = self.diagrams_source_input.read(cx).value().to_string();
+        let source_code = self.diagrams.source_input.read(cx).value().to_string();
 
         let engine_idx = DiagramKind::ALL
             .iter()
-            .position(|&k| k == self.diagrams_engine)
+            .position(|&k| k == self.diagrams.engine)
             .unwrap_or(0);
         let mut engine_tabs = TabBar::new("diagrams-engine-tabs")
             .pill()
@@ -37,11 +37,11 @@ impl FolioShell {
             .selected_index(engine_idx)
             .on_click(cx.listener(|this, idx: &usize, win, cx| {
                 if let Some(&kind) = DiagramKind::ALL.get(*idx) {
-                    this.diagrams_engine = kind;
-                    this.diagrams_source_input.update(cx, |input, cx| {
+                    this.diagrams.engine = kind;
+                    this.diagrams.source_input.update(cx, |input, cx| {
                         input.set_value(kind.sample_source(), win, cx);
                     });
-                    this.diagrams_error = None;
+                    this.diagrams.error = None;
                     cx.notify();
                 }
             }));
@@ -49,13 +49,13 @@ impl FolioShell {
             engine_tabs = engine_tabs.child(Tab::new().label(kind.label()));
         }
 
-        let fmt_idx = usize::from(self.diagrams_output_format == DiagramOutputFormat::Png);
+        let fmt_idx = usize::from(self.diagrams.output_format == DiagramOutputFormat::Png);
         let fmt_tabs = TabBar::new("diagrams-format-tabs")
             .pill()
             .xsmall()
             .selected_index(fmt_idx)
             .on_click(cx.listener(|this, idx: &usize, _, cx| {
-                this.diagrams_output_format = if *idx == 1 {
+                this.diagrams.output_format = if *idx == 1 {
                     DiagramOutputFormat::Png
                 } else {
                     DiagramOutputFormat::Svg
@@ -65,10 +65,10 @@ impl FolioShell {
             .child(Tab::new().label(DiagramOutputFormat::Svg.label()))
             .child(Tab::new().label(DiagramOutputFormat::Png.label()));
 
-        let has_preview = self.diagrams_preview_bytes.is_some();
+        let has_preview = self.diagrams.preview_bytes.is_some();
         let has_ws = self.workspace.is_some();
-        let stem = sanitize_diagram_stem(self.diagrams_filename_input.read(cx).value().trim());
-        let ext = self.diagrams_output_format.slug();
+        let stem = sanitize_diagram_stem(self.diagrams.filename_input.read(cx).value().trim());
+        let ext = self.diagrams.output_format.slug();
         let snippet = format!("![{stem}](assets/diagrams/{stem}.{ext})");
 
         div()
@@ -112,7 +112,7 @@ impl FolioShell {
                             .gap_2()
                             .child(
                                 div().w(px(140.0)).child(
-                                    Input::new(&self.diagrams_filename_input).xsmall(),
+                                    Input::new(&self.diagrams.filename_input).xsmall(),
                                 ),
                             )
                             .child(fmt_tabs)
@@ -120,7 +120,7 @@ impl FolioShell {
                                 Button::new("diagrams-render-btn")
                                     .primary()
                                     .xsmall()
-                                    .disabled(self.diagrams_rendering)
+                                    .disabled(self.diagrams.rendering)
                                     .icon(LucideIcon::Play)
                                     .label(render_lbl)
                                     .on_click(cx.listener(|this, _, _, cx| {
@@ -185,7 +185,7 @@ impl FolioShell {
         &self,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        let mut editor = Editor::new(&self.diagrams_source_input)
+        let mut editor = Editor::new(&self.diagrams.source_input)
             .bordered(false)
             .h(relative(1.0))
             .text_size(px(f32::from(self.config.editor.font_size_px)));
@@ -211,20 +211,20 @@ impl FolioShell {
             .map_or((false, Vec::new()), |ws| scan_diagrams_dir(ws.root()));
         let saved_count = saved_files.len();
 
-        let (active_zoom_pct, has_zoom_target) = match self.diagrams_right_tab {
+        let (active_zoom_pct, has_zoom_target) = match self.diagrams.right_tab {
             DiagramsRightTab::Preview => (
-                self.diagrams_zoom_pct.clamp(25, 300),
-                self.diagrams_preview_path.is_some(),
+                self.diagrams.zoom_pct.clamp(25, 300),
+                self.diagrams.preview_path.is_some(),
             ),
             DiagramsRightTab::Saved => (
-                self.diagrams_saved_zoom_pct.clamp(25, 300),
-                self.diagrams_saved_preview_path.is_some(),
+                self.diagrams.saved_zoom_pct.clamp(25, 300),
+                self.diagrams.saved_preview_path.is_some(),
             ),
         };
 
-        let body: AnyElement = match self.diagrams_right_tab {
+        let body: AnyElement = match self.diagrams.right_tab {
             DiagramsRightTab::Preview => {
-                if self.diagrams_rendering {
+                if self.diagrams.rendering {
                     div()
                         .size_full()
                         .flex()
@@ -239,7 +239,7 @@ impl FolioShell {
                                 .child(self.t(&LocalizedMessage::new(keys::IDE_DIAGRAMS_RENDERING))),
                         )
                         .into_any_element()
-                } else if let Some(ref err) = self.diagrams_error {
+                } else if let Some(ref err) = self.diagrams.error {
                     div()
                         .size_full()
                         .flex()
@@ -259,11 +259,11 @@ impl FolioShell {
                                 .child(SharedString::from(err.clone())),
                         )
                         .into_any_element()
-                } else if let Some(ref path) = self.diagrams_preview_path {
+                } else if let Some(ref path) = self.diagrams.preview_path {
                     Self::render_zoomable_diagram_canvas(
                         "diagrams-preview-scroll",
                         path,
-                        self.diagrams_preview_dims,
+                        self.diagrams.preview_dims,
                         active_zoom_pct,
                         cx,
                     )
@@ -272,7 +272,7 @@ impl FolioShell {
                 }
             }
             DiagramsRightTab::Saved => {
-                if let Some(ref saved_path) = self.diagrams_saved_preview_path {
+                if let Some(ref saved_path) = self.diagrams.saved_preview_path {
                     let saved_name = saved_path
                         .file_name()
                         .and_then(|n| n.to_str())
@@ -301,8 +301,8 @@ impl FolioShell {
                                         .icon(LucideIcon::ArrowLeft)
                                         .label(saved_name)
                                         .on_click(cx.listener(|this, _, _, cx| {
-                                            this.diagrams_saved_preview_path = None;
-                                            this.diagrams_saved_preview_dims = None;
+                                            this.diagrams.saved_preview_path = None;
+                                            this.diagrams.saved_preview_dims = None;
                                             cx.notify();
                                         })),
                                 )
@@ -313,7 +313,7 @@ impl FolioShell {
                                         .icon(LucideIcon::ExternalLink)
                                         .label("draw.io")
                                         .on_click(cx.listener(|this, _, _, cx| {
-                                            let path = this.diagrams_saved_preview_path.clone();
+                                            let path = this.diagrams.saved_preview_path.clone();
                                             this.open_drawio_action(path, cx);
                                         })),
                                 ),
@@ -323,7 +323,7 @@ impl FolioShell {
                                 Self::render_zoomable_diagram_canvas(
                                     "diagrams-saved-scroll",
                                     saved_path,
-                                    self.diagrams_saved_preview_dims,
+                                    self.diagrams.saved_preview_dims,
                                     active_zoom_pct,
                                     cx,
                                 ),
@@ -343,13 +343,13 @@ impl FolioShell {
             "{} ({saved_count})",
             self.t(&LocalizedMessage::new(keys::IDE_DIAGRAMS_TAB_SAVED))
         );
-        let right_tab_idx = usize::from(self.diagrams_right_tab == DiagramsRightTab::Saved);
+        let right_tab_idx = usize::from(self.diagrams.right_tab == DiagramsRightTab::Saved);
         let right_tabs = TabBar::new("diagrams-right-tabs")
             .pill()
             .xsmall()
             .selected_index(right_tab_idx)
             .on_click(cx.listener(|this, idx: &usize, _, cx| {
-                this.diagrams_right_tab = if *idx == 1 {
+                this.diagrams.right_tab = if *idx == 1 {
                     DiagramsRightTab::Saved
                 } else {
                     DiagramsRightTab::Preview
@@ -383,7 +383,7 @@ impl FolioShell {
                             .gap_2()
                             .min_w_0()
                             .child(right_tabs)
-                            .children(self.diagrams_status_note.as_ref().map(|note| {
+                            .children(self.diagrams.status_note.as_ref().map(|note| {
                                 div()
                                     .h_flex()
                                     .items_center()
@@ -416,14 +416,15 @@ impl FolioShell {
                                     .disabled(!has_zoom_target || active_zoom_pct <= 25)
                                     .icon(LucideIcon::Minus)
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        match this.diagrams_right_tab {
+                                        match this.diagrams.right_tab {
                                             DiagramsRightTab::Preview => {
-                                                this.diagrams_zoom_pct =
-                                                    this.diagrams_zoom_pct.saturating_sub(15).max(25);
+                                                this.diagrams.zoom_pct =
+                                                    this.diagrams.zoom_pct.saturating_sub(15).max(25);
                                             }
                                             DiagramsRightTab::Saved => {
-                                                this.diagrams_saved_zoom_pct = this
-                                                    .diagrams_saved_zoom_pct
+                                                this.diagrams.saved_zoom_pct = this
+                                                    .diagrams
+                                                    .saved_zoom_pct
                                                     .saturating_sub(15)
                                                     .max(25);
                                             }
@@ -438,12 +439,12 @@ impl FolioShell {
                                     .disabled(!has_zoom_target)
                                     .label(format!("{active_zoom_pct}%"))
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        match this.diagrams_right_tab {
+                                        match this.diagrams.right_tab {
                                             DiagramsRightTab::Preview => {
-                                                this.diagrams_zoom_pct = 100;
+                                                this.diagrams.zoom_pct = 100;
                                             }
                                             DiagramsRightTab::Saved => {
-                                                this.diagrams_saved_zoom_pct = 100;
+                                                this.diagrams.saved_zoom_pct = 100;
                                             }
                                         }
                                         cx.notify();
@@ -456,14 +457,14 @@ impl FolioShell {
                                     .disabled(!has_zoom_target || active_zoom_pct >= 300)
                                     .icon(LucideIcon::Plus)
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        match this.diagrams_right_tab {
+                                        match this.diagrams.right_tab {
                                             DiagramsRightTab::Preview => {
-                                                this.diagrams_zoom_pct =
-                                                    (this.diagrams_zoom_pct + 15).min(300);
+                                                this.diagrams.zoom_pct =
+                                                    (this.diagrams.zoom_pct + 15).min(300);
                                             }
                                             DiagramsRightTab::Saved => {
-                                                this.diagrams_saved_zoom_pct =
-                                                    (this.diagrams_saved_zoom_pct + 15).min(300);
+                                                this.diagrams.saved_zoom_pct =
+                                                    (this.diagrams.saved_zoom_pct + 15).min(300);
                                             }
                                         }
                                         cx.notify();
@@ -476,17 +477,17 @@ impl FolioShell {
                                     .disabled(!has_zoom_target)
                                     .icon(LucideIcon::Maximize2)
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        match this.diagrams_right_tab {
+                                        match this.diagrams.right_tab {
                                             DiagramsRightTab::Preview => {
-                                                this.diagrams_zoom_pct = compute_fit_zoom_pct(
-                                                    this.diagrams_preview_dims,
+                                                this.diagrams.zoom_pct = compute_fit_zoom_pct(
+                                                    this.diagrams.preview_dims,
                                                     720.0,
                                                     560.0,
                                                 );
                                             }
                                             DiagramsRightTab::Saved => {
-                                                this.diagrams_saved_zoom_pct = compute_fit_zoom_pct(
-                                                    this.diagrams_saved_preview_dims,
+                                                this.diagrams.saved_zoom_pct = compute_fit_zoom_pct(
+                                                    this.diagrams.saved_preview_dims,
                                                     720.0,
                                                     560.0,
                                                 );
