@@ -207,18 +207,25 @@ impl FolioShell {
                 })
         });
 
-        let has_opencode = self
+        let external_agent_name = self
             .agent_panel
-            .installed_acp_ids
-            .iter()
-            .any(|id| id.to_lowercase().contains("opencode"))
-            || self
-                .agent_panel
-                .external_agents
-                .iter()
-                .any(|c| c.name.to_lowercase().contains("opencode"));
-        let opencode_banner = has_opencode.then(|| {
-            let oc_title = self.t(&LocalizedMessage::new(keys::PROVIDERS_OPENCODE_ISOLATED_TITLE));
+            .external_agents
+            .first()
+            .map(|c| c.name.clone())
+            .or_else(|| {
+                self.agent_panel.installed_acp_ids.iter().next().map(|id| {
+                    self.agent_panel
+                        .acp_registry
+                        .iter()
+                        .find(|a| &a.id == id)
+                        .map_or_else(|| id.clone(), |a| a.name.clone())
+                })
+            });
+        let opencode_banner = external_agent_name.map(|agent_name| {
+            let oc_title = self.t(
+                &LocalizedMessage::new(keys::PROVIDERS_OPENCODE_ISOLATED_TITLE)
+                    .with_arg("agent", agent_name),
+            );
             let oc_desc = self.t(&LocalizedMessage::new(keys::PROVIDERS_OPENCODE_ISOLATED_DESC));
             div()
                 .w_full()
@@ -347,10 +354,24 @@ impl FolioShell {
             ))
             .children(key_row)
             .children((active_provider == AgentProviderKind::Ollama).then(|| {
+                let url_label = self.t(&LocalizedMessage::new(keys::PROVIDERS_LOCAL_URL_LABEL));
                 div()
-                    .text_xs()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(self.t(&LocalizedMessage::new(keys::PROVIDERS_OLLAMA_HINT)))
+                    .w_full()
+                    .v_flex()
+                    .gap_2()
+                    .child(render_action_row(
+                        url_label,
+                        div()
+                            .w(px(280.0))
+                            .child(Input::new(&self.agent_local_base_url_input).small()),
+                        cx,
+                    ))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(self.t(&LocalizedMessage::new(keys::PROVIDERS_OLLAMA_HINT))),
+                    )
             }));
 
         div()

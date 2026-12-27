@@ -1906,8 +1906,13 @@ impl FolioShell {
                                 .border_color(cx.theme().border)
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.home_agents_tab = 1;
-                                    if this.config.agent.provider == "ollama" {
-                                        "anthropic".clone_into(&mut this.config.agent.provider);
+                                    let local_id = folio_agent::infrastructure::provider::AgentProviderKind::Ollama.id();
+                                    if this.config.agent.provider == local_id
+                                        && let Some(first_cloud) = folio_agent::infrastructure::provider::AgentProviderKind::ALL
+                                            .iter()
+                                            .find(|p| p.id() != local_id)
+                                    {
+                                        first_cloud.id().clone_into(&mut this.config.agent.provider);
                                     }
                                     cx.notify();
                                 }))
@@ -1960,7 +1965,9 @@ impl FolioShell {
                                 .px_3p5()
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.home_agents_tab = 1;
-                                    "ollama".clone_into(&mut this.config.agent.provider);
+                                    folio_agent::infrastructure::provider::AgentProviderKind::Ollama
+                                        .id()
+                                        .clone_into(&mut this.config.agent.provider);
                                     cx.notify();
                                 }))
                                 .child(

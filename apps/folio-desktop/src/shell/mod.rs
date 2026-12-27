@@ -200,6 +200,8 @@ pub struct FolioShell {
     pub(crate) _agent_anthropic_key_sub: Subscription,
     pub(crate) agent_openrouter_key_input: Entity<InputState>,
     pub(crate) _agent_openrouter_key_sub: Subscription,
+    pub(crate) agent_local_base_url_input: Entity<InputState>,
+    pub(crate) _agent_local_base_url_sub: Subscription,
     pub(crate) agent_connection_status: Option<String>,
     pub(crate) app_mcp: Option<folio_agent::infrastructure::app_mcp::AppMcpServerHandle>,
     pub(crate) acp_registry_filter_input: Entity<InputState>,

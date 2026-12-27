@@ -217,6 +217,8 @@ impl FolioShell {
             _agent_anthropic_key_sub: agent.anthropic_key_sub,
             agent_openrouter_key_input: agent.openrouter_key_input,
             _agent_openrouter_key_sub: agent.openrouter_key_sub,
+            agent_local_base_url_input: agent.local_base_url_input,
+            _agent_local_base_url_sub: agent.local_base_url_sub,
             agent_connection_status: None,
             acp_registry_filter_input: agent.acp_registry_filter_input,
             _acp_filter_sub: agent.acp_filter_sub,
