@@ -263,12 +263,29 @@ pub fn discover_provider_models(cfg: &ProviderRequestConfig) -> Result<Vec<Strin
 
     match cfg.kind {
         AgentProviderKind::Ollama => {
-            let base = cfg.openai_base_url().trim_end_matches("/v1");
-            let url = format!("{base}/api/tags");
+            let openai_base = cfg.openai_base_url();
+            let base = openai_base.trim_end_matches("/v1");
+            let tags_url = format!("{base}/api/tags");
+            if let Ok(resp) = client.get(&tags_url).send()
+                && resp.status().is_success()
+                && let Ok(payload) = resp.json::<Value>()
+            {
+                let models = payload
+                    .get("models")
+                    .and_then(Value::as_array)
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(|m| m.get("name").and_then(Value::as_str).map(str::to_owned))
+                            .collect::<Vec<_>>()
+                    })
+                    .unwrap_or_default();
+                return Ok(models);
+            }
+            let models_url = format!("{openai_base}/models");
             let resp = client
-                .get(&url)
+                .get(&models_url)
                 .send()
-                .map_err(|err| AgentError::Provider(format!("Ollama unreachable: {err}")))?;
+                .map_err(|err| AgentError::Provider(format!("Local server unreachable: {err}")))?;
             let status = resp.status();
             let payload: Value = resp
                 .json()
@@ -277,11 +294,11 @@ pub fn discover_provider_models(cfg: &ProviderRequestConfig) -> Result<Vec<Strin
                 return Err(AgentError::Provider(format!("HTTP {status}: {payload}")));
             }
             let models = payload
-                .get("models")
+                .get("data")
                 .and_then(Value::as_array)
                 .map(|arr| {
                     arr.iter()
-                        .filter_map(|m| m.get("name").and_then(Value::as_str).map(str::to_owned))
+                        .filter_map(|m| m.get("id").and_then(Value::as_str).map(str::to_owned))
                         .collect::<Vec<_>>()
                 })
                 .unwrap_or_default();

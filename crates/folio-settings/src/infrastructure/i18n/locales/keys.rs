@@ -1701,5 +1701,8 @@ pub const PROVIDERS_OPENCODE_ISOLATED_TITLE: MessageKey =
 /// External OpenCode config untouched detail.
 pub const PROVIDERS_OPENCODE_ISOLATED_DESC: MessageKey =
     MessageKey::from_static("providers.opencode_isolated_desc");
-/// Local Ollama hint.
+/// Local server hint.
 pub const PROVIDERS_OLLAMA_HINT: MessageKey = MessageKey::from_static("providers.ollama_hint");
+/// Local server base URL label.
+pub const PROVIDERS_LOCAL_URL_LABEL: MessageKey =
+    MessageKey::from_static("providers.local_url_label");
