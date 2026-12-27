@@ -13,7 +13,9 @@ folio-kernel.workspace = true
 folio-settings.workspace = true
 fontdb = "0.23"
 hayro = "0.10"
+merman = { version = "0.13.1", features = ["parity-svg", "layout-mermaid-legacy"] }
 notify.workspace = true
+plantuml-core = "0.6.1"
 png = "0.18"
 ropey.workspace = true
 roxmltree = "0.21"

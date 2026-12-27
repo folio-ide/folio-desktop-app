@@ -1,9 +1,13 @@
 //! Multi-file Typst & Markdown bundle composition for paginated PDF preview and export.
 
+mod charts;
+mod diagrams;
 mod equations;
 mod figures;
+mod glossary;
 mod markdown;
 mod paths;
+mod units;
 
 mod types;
 use std::fmt::Write as _;
@@ -20,6 +24,7 @@ use folio_kernel::{
 };
 use folio_settings::i18n::LocalizedMessage;
 
+pub use self::diagrams::{TextDiagramKind, render_text_diagram_svg};
 pub use self::markdown::markdown_to_typst;
 use self::markdown::markdown_to_typst_with_resolver;
 use self::paths::rebase_typst_paths;
@@ -302,6 +307,9 @@ fn emit_bundle_preamble(out: &mut String, config: &PdfBundleConfig) {
         out,
         "#set par(leading: {leading_em:.2}em, justify: {})",
         config.justify
+    );
+    out.push_str(
+        "#show raw.where(block: true): it => block(width: 100%, fill: luma(248), stroke: 0.5pt + luma(220), inset: 8pt, radius: 4pt, breakable: true)[\n  #set text(size: 0.88em)\n  #grid(\n    columns: (auto, 1fr),\n    column-gutter: 10pt,\n    row-gutter: 3pt,\n    ..it.lines.map(line => (align(right)[#text(fill: luma(150))[#line.number]], line.body)).flatten()\n  )\n]\n",
     );
     match config.heading_style {
         HeadingStyle::Clean => {

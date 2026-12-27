@@ -118,25 +118,31 @@ impl FolioShell {
                 .spawn(async move {
                     let bytes = match (kind, fmt) {
                         (DiagramKind::Mermaid, DiagramOutputFormat::Svg) => {
-                            let out = merman::Renderer::new()
-                                .render_svg(&source)
-                                .map_err(|e| format!("Mermaid render error: {e}"))?;
-                            out.svg().as_bytes().to_vec()
+                            folio_authoring::typst::render_text_diagram_svg(
+                                folio_authoring::typst::TextDiagramKind::Mermaid,
+                                &source,
+                            )?
+                            .into_bytes()
                         }
                         (DiagramKind::Mermaid, DiagramOutputFormat::Png) => {
-                            let out = merman::Renderer::new()
-                                .render_svg(&source)
-                                .map_err(|e| format!("Mermaid PNG render error: {e}"))?;
-                            svg_to_png(out.svg())?
+                            let svg = folio_authoring::typst::render_text_diagram_svg(
+                                folio_authoring::typst::TextDiagramKind::Mermaid,
+                                &source,
+                            )?;
+                            svg_to_png(&svg)?
                         }
                         (DiagramKind::PlantUml, DiagramOutputFormat::Svg) => {
-                            let svg = plantuml_core::render(&source)
-                                .map_err(|e| format!("PlantUML render error: {e}"))?;
-                            svg.into_bytes()
+                            folio_authoring::typst::render_text_diagram_svg(
+                                folio_authoring::typst::TextDiagramKind::PlantUml,
+                                &source,
+                            )?
+                            .into_bytes()
                         }
                         (DiagramKind::PlantUml, DiagramOutputFormat::Png) => {
-                            let svg = plantuml_core::render(&source)
-                                .map_err(|e| format!("PlantUML render error: {e}"))?;
+                            let svg = folio_authoring::typst::render_text_diagram_svg(
+                                folio_authoring::typst::TextDiagramKind::PlantUml,
+                                &source,
+                            )?;
                             svg_to_png(&svg)?
                         }
                     };
