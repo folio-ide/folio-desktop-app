@@ -4,6 +4,7 @@ mod buffer;
 mod error;
 mod scaffold;
 mod store;
+mod thumbnails;
 mod watcher;
 
 pub use buffer::DocumentBuffer;
@@ -18,4 +19,5 @@ pub use scaffold::{
     scaffold_project_with_architecture, validate_project_name,
 };
 pub use store::{DocumentEntry, Workspace, is_image_asset_path};
+pub use thumbnails::render_project_thumbnail_png;
 pub use watcher::{WorkspaceEvent, WorkspaceWatcher};
