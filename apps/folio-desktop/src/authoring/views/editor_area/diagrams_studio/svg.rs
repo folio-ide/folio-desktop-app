@@ -86,33 +86,6 @@ pub(super) fn svg_to_png(svg: &str) -> Result<Vec<u8>, String> {
         .map_err(|e| format!("PNG encode error: {e}"))
 }
 
-pub(super) fn scan_diagrams_dir(ws_root: &std::path::Path) -> (bool, Vec<PathBuf>) {
-    let dir = ws_root.join("assets").join("diagrams");
-    if !dir.is_dir() {
-        return (false, Vec::new());
-    }
-    let Ok(entries) = std::fs::read_dir(&dir) else {
-        return (true, Vec::new());
-    };
-    let mut files: Vec<PathBuf> = entries
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| {
-            p.is_file()
-                && p.extension()
-                    .and_then(|e| e.to_str())
-                    .is_some_and(|ext| {
-                        matches!(
-                            ext.to_ascii_lowercase().as_str(),
-                            "svg" | "png" | "drawio" | "jpg" | "jpeg" | "webp"
-                        )
-                    })
-        })
-        .collect();
-    files.sort();
-    (true, files)
-}
-
 pub(super) fn find_drawio_executable() -> Option<PathBuf> {
     let mut candidates: Vec<PathBuf> = Vec::new();
     #[cfg(target_os = "windows")]

@@ -4,7 +4,7 @@ mod import;
 mod render;
 mod scanner;
 
-pub(crate) use scanner::scan_workspace_assets;
+pub(crate) use folio_authoring::workspace::{AssetCatalogItem, scan_workspace_assets};
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -36,17 +36,6 @@ pub(crate) enum AssetsUsageFilter {
     All,
     InUse,
     Unused,
-}
-
-#[derive(Debug, Clone)]
-pub(crate) struct AssetCatalogItem {
-    pub abs_path: PathBuf,
-    pub rel_path: String,
-    pub file_name: String,
-    pub format_badge: String,
-    pub is_vector: bool,
-    pub dimensions: Option<(usize, usize)>,
-    pub size_bytes: u64,
 }
 
 impl FolioShell {

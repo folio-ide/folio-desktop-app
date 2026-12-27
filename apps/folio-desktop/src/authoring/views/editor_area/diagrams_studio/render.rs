@@ -1,4 +1,5 @@
-use super::svg::{compute_fit_zoom_pct, sanitize_diagram_stem, scan_diagrams_dir};
+use super::svg::{compute_fit_zoom_pct, sanitize_diagram_stem};
+use folio_authoring::workspace::scan_diagrams_dir;
 use super::{DiagramKind, DiagramOutputFormat, DiagramsRightTab};
 use crate::shell::FolioShell;
 use folio_settings::i18n::LocalizedMessage;

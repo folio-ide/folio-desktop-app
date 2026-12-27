@@ -2376,6 +2376,7 @@ dependencies = [
  "folio-settings",
  "fontdb 0.23.0",
  "hayro",
+ "imagesize",
  "merman",
  "notify 8.2.1",
  "plantuml-core",

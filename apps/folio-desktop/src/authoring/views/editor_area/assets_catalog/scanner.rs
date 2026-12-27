@@ -1,4 +1,3 @@
-use super::AssetCatalogItem;
 use crate::shell::FolioShell;
 use gpui_kit::gpui::{Context, RenderImage};
 use std::path::{Path, PathBuf};
@@ -8,78 +7,6 @@ const MAX_ASSET_THUMBS: usize = 512;
 const MAX_BATCH_THUMB_DECODES: usize = 12;
 const THUMB_MAX_W: u32 = 200;
 const THUMB_MAX_H: u32 = 140;
-
-/// Recursively scans `<root>/assets` (including all nested subdirectories) for images.
-pub(crate) fn scan_workspace_assets(root: &Path) -> Vec<AssetCatalogItem> {
-    let assets_dir = root.join("assets");
-    if !assets_dir.is_dir() {
-        return Vec::new();
-    }
-    let mut out = Vec::new();
-    collect_assets_recursive(root, &assets_dir, &mut out);
-    out.sort_by(|a, b| a.rel_path.cmp(&b.rel_path));
-    out
-}
-
-fn collect_assets_recursive(root: &Path, dir: &Path, out: &mut Vec<AssetCatalogItem>) {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            collect_assets_recursive(root, &path, out);
-            continue;
-        }
-        if !path.is_file() {
-            continue;
-        }
-        let Some(ext) = path.extension().and_then(|s| s.to_str()) else {
-            continue;
-        };
-        let ext_lc = ext.to_ascii_lowercase();
-        let is_supported = matches!(
-            ext_lc.as_str(),
-            "png"
-                | "jpg"
-                | "jpeg"
-                | "webp"
-                | "gif"
-                | "svg"
-                | "avif"
-                | "tiff"
-                | "tif"
-                | "bmp"
-                | "ico"
-        );
-        if !is_supported {
-            continue;
-        }
-        let rel_path = path
-            .strip_prefix(root)
-            .unwrap_or(&path)
-            .to_string_lossy()
-            .replace('\\', "/");
-        let file_name = path.file_name().map_or_else(
-            || rel_path.clone(),
-            |n| n.to_string_lossy().into_owned(),
-        );
-        let size_bytes = std::fs::metadata(&path).map_or(0, |m| m.len());
-        let dimensions = imagesize::size(&path).ok().map(|d| (d.width, d.height));
-        let format_badge = ext_lc.to_ascii_uppercase();
-        let is_vector = ext_lc == "svg";
-
-        out.push(AssetCatalogItem {
-            abs_path: path,
-            rel_path,
-            file_name,
-            format_badge,
-            is_vector,
-            dimensions,
-            size_bytes,
-        });
-    }
-}
 
 fn decode_downscaled_thumbnail(path: &Path) -> Option<Arc<RenderImage>> {
     let reader = image::ImageReader::open(path).ok()?.with_guessed_format().ok()?;

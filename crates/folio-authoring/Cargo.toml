@@ -13,6 +13,7 @@ folio-kernel.workspace = true
 folio-settings.workspace = true
 fontdb = "0.23"
 hayro = "0.10"
+imagesize = "0.15"
 merman = { version = "0.13.1", features = ["parity-svg", "layout-mermaid-legacy"] }
 notify.workspace = true
 plantuml-core = "0.6.1"

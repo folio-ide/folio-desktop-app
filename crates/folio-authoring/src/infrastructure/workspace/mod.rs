@@ -1,5 +1,6 @@
 //! Workspace discovery, in-memory rope buffers, and filesystem watching for Folio.
 
+mod assets;
 mod buffer;
 mod error;
 mod scaffold;
@@ -7,6 +8,7 @@ mod store;
 mod thumbnails;
 mod watcher;
 
+pub use assets::{AssetCatalogItem, scan_diagrams_dir, scan_workspace_assets};
 pub use buffer::DocumentBuffer;
 pub use error::WorkspaceError;
 pub use folio_kernel;
