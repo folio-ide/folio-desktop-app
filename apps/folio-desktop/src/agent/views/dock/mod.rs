@@ -120,6 +120,11 @@ impl FolioShell {
             ),
             _ => None,
         });
+        let no_session_badge = self
+            .agent_panel
+            .current_thread()
+            .is_some_and(|t| t.acp_auth_prompt.is_some())
+            .then(|| self.t(&LocalizedMessage::new(keys::AGENTS_NO_SESSION_BADGE)));
         let labels = AgentPanelLabels {
             title: self.t(&LocalizedMessage::new(keys::AGENT_PANEL_TITLE)),
             send: self.t(&LocalizedMessage::new(keys::AGENT_SEND)),
@@ -127,6 +132,7 @@ impl FolioShell {
             model_badge,
             auth_texts: self.acp_auth_texts(),
             logout_menu_label,
+            no_session_badge,
         };
         let workspace_files: Vec<PathBuf> = self
             .workspace

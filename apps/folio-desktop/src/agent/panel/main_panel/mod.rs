@@ -137,7 +137,19 @@ pub fn render_agent_panel<V: 'static>(
                         .text_color(cx.theme().foreground)
                         .truncate()
                         .child(header_title),
-                ),
+                )
+                .children(labels.no_session_badge.clone().map(|badge| {
+                    div()
+                        .flex_shrink_0()
+                        .px_1p5()
+                        .py_0p5()
+                        .rounded(cx.theme().radius)
+                        .bg(cx.theme().warning.opacity(0.16))
+                        .text_size(px(10.0))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(cx.theme().warning)
+                        .child(badge)
+                })),
         )
         .child(
             div()

@@ -443,18 +443,68 @@ impl FolioShell {
                         &LocalizedMessage::new(keys::AGENTS_AUTH_SIGNED_IN_DESC)
                             .with_arg("name", name),
                     );
-                    window.push_notification(Notification::success(desc).title(title), cx);
+                    let chat_lbl = self.t(&LocalizedMessage::new(keys::AGENTS_START_CHATTING_BTN));
+                    let sh = cx.entity();
+                    let notif = Notification::success(desc)
+                        .title(title)
+                        .action(move |_, _, cx| {
+                            let sh = sh.clone();
+                            let n_ent = cx.entity();
+                            Button::new("acp-auth-start-chat")
+                                .outline()
+                                .small()
+                                .label(chat_lbl.clone())
+                                .on_click(move |_, win, cx| {
+                                    sh.update(cx, |s, cx| {
+                                        s.agent_panel.open = true;
+                                        s.home_section = crate::shell::HomeSection::Compose;
+                                        cx.notify();
+                                    });
+                                    n_ent.update(cx, |t, cx| t.dismiss(win, cx));
+                                })
+                        });
+                    window.push_notification(notif, cx);
                 }
                 crate::agent::panel::AcpAuthToast::FailedOrCancelled { agent_name, reason } => {
                     let title = self.t(
                         &LocalizedMessage::new(keys::AGENTS_AUTH_FAILED_TITLE)
-                            .with_arg("name", agent_name),
+                            .with_arg("name", agent_name.clone()),
                     );
                     let desc = self.t(
                         &LocalizedMessage::new(keys::AGENTS_AUTH_FAILED_DESC)
                             .with_arg("reason", reason),
                     );
-                    window.push_notification(Notification::warning(desc).title(title), cx);
+                    let retry_lbl = self.t(&LocalizedMessage::new(keys::AGENTS_RETRY_BTN));
+                    let sh = cx.entity();
+                    let reg_agent = self
+                        .agent_panel
+                        .acp_registry
+                        .iter()
+                        .find(|a| a.name == agent_name || a.id == agent_name)
+                        .cloned();
+                    let notif = Notification::warning(desc)
+                        .title(title)
+                        .action(move |_, _, cx| {
+                            let sh = sh.clone();
+                            let ag = reg_agent.clone();
+                            let n_ent = cx.entity();
+                            Button::new("acp-auth-retry")
+                                .outline()
+                                .small()
+                                .label(retry_lbl.clone())
+                                .on_click(move |_, win, cx| {
+                                    sh.update(cx, |s, cx| {
+                                        if let Some(agent) = ag.clone() {
+                                            s.open_acp_login_dialog(agent, win, cx);
+                                        } else {
+                                            s.agent_panel.open = true;
+                                            cx.notify();
+                                        }
+                                    });
+                                    n_ent.update(cx, |t, cx| t.dismiss(win, cx));
+                                })
+                        });
+                    window.push_notification(notif, cx);
                 }
                 crate::agent::panel::AcpAuthToast::LoggedOut(name) => {
                     let title = self.t(
@@ -462,7 +512,7 @@ impl FolioShell {
                             .with_arg("name", name),
                     );
                     let desc = self.t(&LocalizedMessage::new(keys::AGENTS_LOGOUT_DONE_DESC));
-                    window.push_notification(Notification::info(desc).title(title), cx);
+                    window.push_notification(Notification::success(desc).title(title), cx);
                 }
             }
         }

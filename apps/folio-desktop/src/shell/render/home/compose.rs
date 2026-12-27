@@ -169,6 +169,7 @@ impl FolioShell {
             model_badge: active_model.clone().into(),
             auth_texts: None,
             logout_menu_label: None,
+            no_session_badge: None,
         };
 
         let callbacks = Self::build_agent_panel_callbacks(cx);

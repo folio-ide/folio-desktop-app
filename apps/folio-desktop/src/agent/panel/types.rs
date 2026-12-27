@@ -348,6 +348,8 @@ pub struct AgentPanelLabels {
     pub auth_texts: Option<AcpAuthTexts>,
     /// Localized logout menu label (`Cerrar sesión (Name)`), when supported.
     pub logout_menu_label: Option<SharedString>,
+    /// Localized amber badge shown when the active agent session is signed out / expired.
+    pub no_session_badge: Option<SharedString>,
 }
 
 /// Typed click callback for Agent Panel actions.
