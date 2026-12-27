@@ -5,6 +5,7 @@ use super::svg::{
 use folio_authoring::workspace::open_external_url;
 use super::{DiagramKind, DiagramOutputFormat, DiagramsRightTab};
 use crate::shell::FolioShell;
+use folio_authoring::workspace::{ensure_diagrams_dir, save_diagram_asset};
 use folio_settings::i18n::LocalizedMessage;
 use folio_settings::i18n::locales::keys;
 use gpui_kit::gpui::Context;
@@ -128,13 +129,8 @@ impl FolioShell {
         let raw_name = self.diagrams_filename_input.read(cx).value().trim().to_owned();
         let stem = sanitize_diagram_stem(&raw_name);
         let ext = self.diagrams_output_format.slug();
-        let rel_path = format!("assets/diagrams/{stem}.{ext}");
-        let abs_path = ws.root().join(&rel_path);
-        if let Some(parent) = abs_path.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        match std::fs::write(&abs_path, bytes) {
-            Ok(()) => {
+        match save_diagram_asset(ws.root(), &stem, ext, bytes) {
+            Ok(rel_path) => {
                 self.diagrams_status_note = Some(
                     self.t(
                         &LocalizedMessage::new(keys::IDE_DIAGRAMS_SAVED_NOTE)
@@ -157,9 +153,8 @@ impl FolioShell {
         let Some(ws) = self.workspace.as_ref() else {
             return;
         };
-        let dir = ws.root().join("assets").join("diagrams");
-        match std::fs::create_dir_all(&dir) {
-            Ok(()) => {
+        match ensure_diagrams_dir(ws.root()) {
+            Ok(_) => {
                 self.diagrams_error = None;
                 self.sync_explorer_tree(cx);
                 cx.notify();

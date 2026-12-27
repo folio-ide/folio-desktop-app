@@ -97,3 +97,18 @@ pub fn delete_bib_entry_from_workspace(ws_root: &Path, key: &str) -> bool {
     }
     false
 }
+
+/// Creates an empty `references.bib` file in the workspace root.
+pub fn create_empty_bib_file(ws_root: &Path) -> std::io::Result<()> {
+    std::fs::write(ws_root.join("references.bib"), "")
+}
+
+/// Appends a BibTeX entry to `references.bib` and updates `.folio/references.bib.bak`.
+pub fn append_bib_entry_to_workspace(ws_root: &Path, entry: BibEntry) -> std::io::Result<()> {
+    let bib_path = ws_root.join("references.bib");
+    let existing = std::fs::read_to_string(&bib_path).unwrap_or_default();
+    let updated = folio_kernel::append_bibtex_entries(&existing, &[entry]);
+    std::fs::write(&bib_path, updated)?;
+    sync_bib_backup(ws_root);
+    Ok(())
+}

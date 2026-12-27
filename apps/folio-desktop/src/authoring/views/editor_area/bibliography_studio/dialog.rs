@@ -1,4 +1,5 @@
 use crate::shell::FolioShell;
+use folio_authoring::workspace::append_bib_entry_to_workspace;
 use folio_kernel::BibEntry;
 use folio_settings::i18n::LocalizedMessage;
 use folio_settings::i18n::locales::keys;
@@ -89,16 +90,10 @@ impl FolioShell {
                                             if let Some(ws_root) =
                                                 s.workspace.as_ref().map(|w| w.root().to_path_buf())
                                             {
-                                                let bib_path = ws_root.join("references.bib");
-                                                let existing = std::fs::read_to_string(&bib_path)
-                                                    .unwrap_or_default();
-                                                let updated = folio_kernel::append_bibtex_entries(
-                                                    &existing,
-                                                    &[entry],
+                                                let _ = append_bib_entry_to_workspace(
+                                                    &ws_root,
+                                                    entry,
                                                 );
-                                                if std::fs::write(&bib_path, updated).is_ok() {
-                                                    Self::sync_bib_backup(&ws_root);
-                                                }
                                                 cx.notify();
                                             }
                                         });

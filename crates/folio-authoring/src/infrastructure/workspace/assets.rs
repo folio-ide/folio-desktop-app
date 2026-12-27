@@ -122,3 +122,64 @@ pub fn scan_diagrams_dir(ws_root: &Path) -> (bool, Vec<PathBuf>) {
     files.sort();
     (true, files)
 }
+
+/// Computes line-level usage locations (`"doc:line"`) for each asset across workspace documents.
+#[must_use]
+pub fn compute_asset_usages(
+    items: &[(String, String)],
+    docs: &[(String, PathBuf, Option<String>)],
+) -> std::collections::HashMap<String, Vec<String>> {
+    let mut map: std::collections::HashMap<String, Vec<String>> = items
+        .iter()
+        .map(|(rel, _)| (rel.clone(), Vec::new()))
+        .collect();
+    let mut by_name: std::collections::HashMap<&str, Vec<&str>> = std::collections::HashMap::new();
+    for (rel, fname) in items {
+        by_name.entry(fname.as_str()).or_default().push(rel.as_str());
+    }
+
+    for (doc_rel, abs_path, buffered) in docs {
+        let text = buffered
+            .as_deref()
+            .map(str::to_owned)
+            .or_else(|| std::fs::read_to_string(abs_path).ok())
+            .unwrap_or_default();
+        for (line_idx, line) in text.lines().enumerate() {
+            for (fname, rels) in &by_name {
+                if line.contains(fname) {
+                    for rel in rels {
+                        if line.contains(rel) || *fname == *rel || line.contains(fname) {
+                            map.entry((*rel).to_owned())
+                                .or_default()
+                                .push(format!("{doc_rel}:{}", line_idx + 1));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    map
+}
+
+/// Ensures `<ws_root>/assets/diagrams/` exists on disk.
+pub fn ensure_diagrams_dir(ws_root: &Path) -> std::io::Result<PathBuf> {
+    let dir = ws_root.join("assets").join("diagrams");
+    std::fs::create_dir_all(&dir)?;
+    Ok(dir)
+}
+
+/// Writes rendered diagram bytes to `<ws_root>/assets/diagrams/<stem>.<ext>`, returning the relative path.
+pub fn save_diagram_asset(
+    ws_root: &Path,
+    stem: &str,
+    ext: &str,
+    bytes: &[u8],
+) -> std::io::Result<String> {
+    let rel_path = format!("assets/diagrams/{stem}.{ext}");
+    let abs_path = ws_root.join(&rel_path);
+    if let Some(parent) = abs_path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(&abs_path, bytes)?;
+    Ok(rel_path)
+}

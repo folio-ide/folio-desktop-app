@@ -2,8 +2,8 @@ use std::path::Path;
 
 use crate::shell::FolioShell;
 use folio_authoring::workspace::{
-    BibSourceRow, collect_bib_source_rows, delete_bib_entry_from_workspace, has_bib_backup,
-    restore_bib_backup, sync_bib_backup,
+    BibSourceRow, collect_bib_source_rows, create_empty_bib_file, delete_bib_entry_from_workspace,
+    has_bib_backup, restore_bib_backup, sync_bib_backup,
 };
 use folio_settings::i18n::LocalizedMessage;
 use folio_settings::i18n::locales::keys;
@@ -211,7 +211,7 @@ impl FolioShell {
         let Some(ws_root) = self.workspace.as_ref().map(|w| w.root().to_path_buf()) else {
             return;
         };
-        let _ = std::fs::write(ws_root.join("references.bib"), "");
+        let _ = create_empty_bib_file(&ws_root);
         cx.notify();
     }
 

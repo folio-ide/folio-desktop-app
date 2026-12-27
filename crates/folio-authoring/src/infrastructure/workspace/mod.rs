@@ -11,10 +11,13 @@ mod store;
 mod thumbnails;
 mod watcher;
 
-pub use assets::{AssetCatalogItem, scan_diagrams_dir, scan_workspace_assets};
+pub use assets::{
+    AssetCatalogItem, compute_asset_usages, ensure_diagrams_dir, save_diagram_asset,
+    scan_diagrams_dir, scan_workspace_assets,
+};
 pub use bibtex::{
-    BibSourceRow, collect_bib_source_rows, delete_bib_entry_from_workspace, has_bib_backup,
-    restore_bib_backup, sync_bib_backup,
+    BibSourceRow, append_bib_entry_to_workspace, collect_bib_source_rows, create_empty_bib_file,
+    delete_bib_entry_from_workspace, has_bib_backup, restore_bib_backup, sync_bib_backup,
 };
 pub use buffer::DocumentBuffer;
 pub use error::WorkspaceError;

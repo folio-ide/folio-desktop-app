@@ -5,8 +5,8 @@ mod render;
 mod scanner;
 
 pub(crate) use folio_authoring::workspace::{AssetCatalogItem, scan_workspace_assets};
+use folio_authoring::workspace::compute_asset_usages;
 
-use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -268,34 +268,7 @@ impl FolioShell {
         cx.spawn(async move |this, cx| {
             let computed = cx
                 .background_executor()
-                .spawn(async move {
-                    let mut map: HashMap<String, Vec<String>> =
-                        items.iter().map(|(rel, _)| (rel.clone(), Vec::new())).collect();
-                    let mut by_name: HashMap<&str, Vec<&str>> = HashMap::new();
-                    for (rel, fname) in &items {
-                        by_name.entry(fname.as_str()).or_default().push(rel.as_str());
-                    }
-
-                    for (doc_rel, abs_path, buffered) in docs {
-                        let text = buffered
-                            .or_else(|| std::fs::read_to_string(&abs_path).ok())
-                            .unwrap_or_default();
-                        for (line_idx, line) in text.lines().enumerate() {
-                            for (fname, rels) in &by_name {
-                                if line.contains(fname) {
-                                    for rel in rels {
-                                        if line.contains(rel) || *fname == *rel || line.contains(fname) {
-                                            map.entry((*rel).to_owned())
-                                                .or_default()
-                                                .push(format!("{doc_rel}:{}", line_idx + 1));
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    map
-                })
+                .spawn(async move { compute_asset_usages(&items, &docs) })
                 .await;
 
             let _ = this.update(cx, |shell, cx| {
