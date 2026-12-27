@@ -12,10 +12,11 @@ use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::gpui::{
-    Context, FontWeight, IntoElement,
+    Anchor, Context, FontWeight, IntoElement,
     ParentElement as _, Styled as _, div, px,
 };
 use gpui_kit::prelude::FluentBuilder as _;
@@ -84,8 +85,18 @@ impl FolioShell {
                     prov.id().clone_into(&mut this.config.agent.provider);
                     prov.default_model()
                         .clone_into(&mut this.config.agent.model);
+                    this.agent_panel.discovered_models.clear();
                     this.agent_connection_status = None;
                     this.persist_config();
+                    let has_key = *prov == AgentProviderKind::Ollama
+                        || !this.resolve_agent_provider_config().api_key.as_deref().unwrap_or("").trim().is_empty()
+                        || prov
+                            .env_var_name()
+                            .and_then(|v| std::env::var(v).ok())
+                            .is_some_and(|s| !s.trim().is_empty());
+                    if has_key {
+                        this.refresh_agent_discovered_models(cx);
+                    }
                     cx.notify();
                 }
             }));
@@ -334,22 +345,40 @@ impl FolioShell {
             )
             .child(render_action_row(
                 self.t(&LocalizedMessage::new(keys::PROVIDERS_DEFAULT_MODEL)),
-                Button::new("settings-agent-model")
-                    .outline()
-                    .small()
-                    .label(active_model)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        let kind = AgentProviderKind::from_id(&this.config.agent.provider);
-                        let presets = kind.preset_models();
-                        let cur = this.config.agent.model.as_str();
-                        let next_idx = presets
+                {
+                    let models_list: Vec<String> = if !self.agent_panel.discovered_models.is_empty()
+                    {
+                        self.agent_panel.discovered_models.clone()
+                    } else {
+                        active_provider
+                            .preset_models()
                             .iter()
-                            .position(|m| *m == cur)
-                            .map_or(0, |i| (i + 1) % presets.len());
-                        presets[next_idx].clone_into(&mut this.config.agent.model);
-                        this.persist_config();
-                        cx.notify();
-                    })),
+                            .map(|s| (*s).to_owned())
+                            .collect()
+                    };
+                    let shell_ent = cx.entity();
+                    Button::new("settings-agent-model")
+                        .outline()
+                        .small()
+                        .icon(LucideIcon::ChevronDown)
+                        .label(active_model)
+                        .dropdown_menu_with_anchor(Anchor::TopRight, move |mut menu, _, _| {
+                            for m in &models_list {
+                                let m_sel = m.clone();
+                                let sh = shell_ent.clone();
+                                menu = menu.item(PopupMenuItem::new(m.clone()).on_click(
+                                    move |_, _, cx| {
+                                        sh.update(cx, |this, cx| {
+                                            this.config.agent.model = m_sel.clone();
+                                            this.persist_config();
+                                            cx.notify();
+                                        });
+                                    },
+                                ));
+                            }
+                            menu
+                        })
+                },
                 cx,
             ))
             .children(key_row)

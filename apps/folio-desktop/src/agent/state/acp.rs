@@ -100,6 +100,13 @@ impl FolioShell {
                     shell.provider_validating = false;
                     if res.ok {
                         let count = res.models.len();
+                        if !res.models.is_empty()
+                            && (shell.config.agent.model.trim().is_empty()
+                                || !res.models.contains(&shell.config.agent.model))
+                        {
+                            shell.config.agent.model = res.models[0].clone();
+                            shell.persist_config();
+                        }
                         shell.agent_panel.discovered_models = res.models;
                         shell.provider_key_errors.remove(&provider_id);
                         let title = shell
