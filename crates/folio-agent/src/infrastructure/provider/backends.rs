@@ -133,6 +133,7 @@ pub(super) fn request_gemini_streaming(
         tool_calls,
         input_tokens,
         output_tokens,
+        tools_unsupported: false,
     })
 }
 
@@ -176,13 +177,37 @@ pub(super) fn request_openai_streaming(
         req = req.header("X-Title", "Folio Desktop");
     }
 
-    let resp = req
+    let mut resp = req
         .send()
         .map_err(|err| AgentError::Provider(err.to_string()))?;
-    let status = resp.status();
+    let mut status = resp.status();
+    let mut tools_unsupported = false;
     if !status.is_success() {
         let text = resp.text().unwrap_or_default();
-        return Err(AgentError::Provider(format!("HTTP {status}: {text}")));
+        let low = text.to_ascii_lowercase();
+        if cfg.kind == AgentProviderKind::Ollama
+            && (low.contains("does not support tools")
+                || (low.contains("tool") && low.contains("not support")))
+        {
+            tools_unsupported = true;
+            if let Some(map) = body.as_object_mut() {
+                map.remove("tools");
+            }
+            let mut retry_req = client.post(&url).json(&body);
+            if !api_key.is_empty() {
+                retry_req = retry_req.bearer_auth(api_key);
+            }
+            resp = retry_req
+                .send()
+                .map_err(|err| AgentError::Provider(err.to_string()))?;
+            status = resp.status();
+            if !status.is_success() {
+                let retry_text = resp.text().unwrap_or_default();
+                return Err(AgentError::Provider(format!("HTTP {status}: {retry_text}")));
+            }
+        } else {
+            return Err(AgentError::Provider(format!("HTTP {status}: {text}")));
+        }
     }
 
     let mut full_text = String::new();
@@ -265,6 +290,7 @@ pub(super) fn request_openai_streaming(
         tool_calls,
         input_tokens,
         output_tokens,
+        tools_unsupported,
     })
 }
 
@@ -447,6 +473,7 @@ pub(super) fn request_anthropic_streaming(
         tool_calls,
         input_tokens,
         output_tokens,
+        tools_unsupported: false,
     })
 }
 

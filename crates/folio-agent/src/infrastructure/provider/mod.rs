@@ -176,6 +176,8 @@ pub struct ProviderStepResponse {
     pub input_tokens: u64,
     /// Output/completion tokens generated in this step (when reported by the provider).
     pub output_tokens: u64,
+    /// True when the local model rejected tool calling and fell back to chat-only mode.
+    pub tools_unsupported: bool,
 }
 
 /// Configuration for executing an LLM step.
@@ -542,6 +544,123 @@ pub fn classify_provider_error(status: Option<u16>, msg: &str) -> ProviderErrorK
     }
 
     ProviderErrorKind::NetworkOrOther
+}
+
+/// Status of a local LLM runner (Ollama, LM Studio, llama.cpp, etc.).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LocalRunnerStatus {
+    /// Local server is running and returned these models.
+    Running(Vec<String>),
+    /// A runner binary/app is installed on this computer, but the server is not running.
+    NotRunning {
+        /// Human-readable runner name (`Ollama`, `LM Studio`, `llama.cpp`, etc.).
+        runner: String,
+    },
+    /// No supported local runner binary or server was found.
+    NotInstalled,
+}
+
+fn find_executable_on_path(bin: &str) -> bool {
+    let Some(path_var) = std::env::var_os("PATH") else {
+        return false;
+    };
+    std::env::split_paths(&path_var).any(|dir| {
+        #[cfg(windows)]
+        let match_win = [".exe", ".cmd", ".bat"]
+            .iter()
+            .any(|ext| dir.join(format!("{bin}{ext}")).is_file());
+        #[cfg(not(windows))]
+        let match_win = false;
+        dir.join(bin).is_file() || match_win
+    })
+}
+
+fn detect_installed_local_runner() -> Option<&'static str> {
+    for (bin, label) in [
+        ("ollama", "Ollama"),
+        ("lms", "LM Studio"),
+        ("llama-server", "llama.cpp"),
+        ("jan", "Jan"),
+    ] {
+        if find_executable_on_path(bin) {
+            return Some(label);
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        if std::path::Path::new("/Applications/Ollama.app").exists()
+            || std::path::Path::new("/opt/homebrew/bin/ollama").is_file()
+            || std::path::Path::new("/usr/local/bin/ollama").is_file()
+        {
+            return Some("Ollama");
+        }
+        if std::path::Path::new("/Applications/LM Studio.app").exists() {
+            return Some("LM Studio");
+        }
+    }
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(local_app) = std::env::var_os("LOCALAPPDATA") {
+            let p = std::path::PathBuf::from(local_app)
+                .join("Programs")
+                .join("Ollama")
+                .join("ollama.exe");
+            if p.is_file() {
+                return Some("Ollama");
+            }
+        }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        if std::path::Path::new("/usr/local/bin/ollama").is_file()
+            || std::path::Path::new("/usr/bin/ollama").is_file()
+        {
+            return Some("Ollama");
+        }
+    }
+
+    None
+}
+
+/// Probes whether the local model server is running, installed-but-stopped, or missing.
+#[must_use]
+pub fn probe_local_runner(cfg: &ProviderRequestConfig) -> LocalRunnerStatus {
+    if let Ok(models) = discover_provider_models(cfg) {
+        return LocalRunnerStatus::Running(models);
+    }
+    if let Some(runner) = detect_installed_local_runner() {
+        LocalRunnerStatus::NotRunning {
+            runner: runner.to_owned(),
+        }
+    } else {
+        LocalRunnerStatus::NotInstalled
+    }
+}
+
+/// Inspects a local Ollama model via `POST /api/show` to determine whether it supports tool calling.
+///
+/// Returns `Some(false)` when `capabilities` is reported and omits `"tools"`, `Some(true)` when
+/// `"tools"` is present, or `None` if the server does not expose `/api/show` capabilities.
+#[must_use]
+pub fn check_local_model_supports_tools(cfg: &ProviderRequestConfig, model: &str) -> Option<bool> {
+    let base = cfg.openai_base_url().trim_end_matches("/v1");
+    let url = format!("{base}/api/show");
+    let client = reqwest::blocking::Client::builder()
+        .timeout(std::time::Duration::from_secs(5))
+        .build()
+        .ok()?;
+    let resp = client
+        .post(&url)
+        .json(&serde_json::json!({ "name": model }))
+        .send()
+        .ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    let payload: Value = resp.json().ok()?;
+    let caps = payload.get("capabilities")?.as_array()?;
+    Some(caps.iter().any(|v| v.as_str() == Some("tools")))
 }
 
 /// Validates a provider API key without consuming generation tokens and returns discovered models.
