@@ -185,7 +185,7 @@ impl FolioShell {
                 .text_xs()
                 .text_color(cx.theme().muted_foreground)
                 .child(Spinner::new().xsmall().color(cx.theme().primary))
-                .child("Predicting next edit…")
+                .child(self.t(&LocalizedMessage::new(keys::EDITOR_PREDICTION_LOADING)))
                 .into_any_element()
         };
 
@@ -224,7 +224,7 @@ impl FolioShell {
                                     .size_3p5()
                                     .text_color(cx.theme().primary),
                             )
-                            .child("Edit Prediction"),
+                            .child(self.t(&LocalizedMessage::new(keys::EDITOR_PREDICTION_TITLE))),
                     )
                     .children(suggestion.map(|_| {
                         div()
@@ -235,7 +235,7 @@ impl FolioShell {
                                 Button::new("edit-pred-accept")
                                     .primary()
                                     .xsmall()
-                                    .label("Tab · Accept")
+                                    .label(self.t(&LocalizedMessage::new(keys::EDITOR_PREDICTION_ACCEPT)))
                                     .on_click(cx.listener(|this, _, win, cx| {
                                         this.accept_edit_prediction(win, cx);
                                     })),

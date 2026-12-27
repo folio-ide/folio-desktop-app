@@ -169,7 +169,7 @@ impl FolioShell {
 
         let mut sections_col = div().w_full().v_flex().gap_4();
         for (folder, rows) in groups {
-            let section_title = folder_section_label(&folder);
+            let section_title = self.t(&LocalizedMessage::new(folder_section_label_key(&folder)));
             let count_lbl = self.t(
                 &LocalizedMessage::new(keys::PROJ_FILES_COUNT)
                     .with_arg("count", i64::try_from(rows.len()).unwrap_or(i64::MAX)),
@@ -434,16 +434,16 @@ impl FolioShell {
     }
 }
 
-fn folder_section_label(folder: &str) -> &'static str {
+fn folder_section_label_key(folder: &str) -> folio_settings::i18n::MessageKey {
     match folder {
-        "front-matter" => "Portada y resumen",
-        "chapters" => "Capítulos",
-        "content" => "Contenido",
-        "markdown" => "Markdown",
-        "typst" => "Typst",
-        "back-matter" => "Conclusiones y referencias",
-        "annexes" => "Anexos",
-        _ => "Documentos",
+        "front-matter" => keys::PROJ_FILES_SECTION_FRONT_MATTER,
+        "chapters" => keys::PROJ_FILES_SECTION_CHAPTERS,
+        "content" => keys::PROJ_FILES_SECTION_CONTENT,
+        "markdown" => keys::PROJ_FILES_SECTION_MARKDOWN,
+        "typst" => keys::PROJ_FILES_SECTION_TYPST,
+        "back-matter" => keys::PROJ_FILES_SECTION_BACK_MATTER,
+        "annexes" => keys::PROJ_FILES_SECTION_ANNEXES,
+        _ => keys::PROJ_FILES_SECTION_DOCUMENTS,
     }
 }
 

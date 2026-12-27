@@ -12,7 +12,8 @@ use gpui_kit::component::resizable::{h_resizable, resizable_panel};
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, Sizable as _};
 use gpui_kit::gpui::{
-    AnyElement, Context, FontWeight, IntoElement, ParentElement as _, Styled as _, Window, div, px,
+    AnyElement, Context, FontWeight, IntoElement, ParentElement as _, SharedString, Styled as _,
+    Window, div, px,
 };
 
 use crate::shell::FolioShell;
@@ -58,7 +59,8 @@ impl FolioShell {
 
         let subbar = self.render_doc_viewer_subbar(current_page, total_pages, cx);
         let body = if let Some(err) = self.pdf_studio.error.clone() {
-            render_doc_viewer_error(err, cx)
+            let err_title = self.t(&LocalizedMessage::new(keys::IDE_COMPILATION_ERROR));
+            render_doc_viewer_error(err_title, err, cx)
         } else if self.pdf_studio.compiling && total_pages == 0 {
             self.render_doc_viewer_compiling_skeleton(cols, sheet_w, sheet_h, cx)
         } else if total_pages == 0 {
@@ -223,7 +225,7 @@ impl FolioShell {
     }
 }
 
-fn render_doc_viewer_error(err: String, cx: &gpui_kit::App) -> AnyElement {
+fn render_doc_viewer_error(title: SharedString, err: String, cx: &gpui_kit::App) -> AnyElement {
     div()
         .size_full()
         .flex()
@@ -254,7 +256,7 @@ fn render_doc_viewer_error(err: String, cx: &gpui_kit::App) -> AnyElement {
                                 .xsmall()
                                 .text_color(cx.theme().danger),
                         )
-                        .child("Compilation Error"),
+                        .child(title),
                 )
                 .child(
                     div()

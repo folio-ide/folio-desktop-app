@@ -72,7 +72,11 @@ impl FolioShell {
             let _ = this.update(cx, |shell, cx| {
                 shell.pdf_studio.exporting = true;
                 shell.pdf_studio.export_progress_pct = Some(15.0);
-                shell.pdf_studio.export_stage = Some("Preparing document…".to_owned());
+                shell.pdf_studio.export_stage = Some(
+                    shell
+                        .t(&LocalizedMessage::new(keys::PDF_EXPORT_STAGE_PREPARING))
+                        .to_string(),
+                );
                 shell.pdf_studio.error = None;
                 cx.notify();
             });
@@ -111,7 +115,7 @@ impl FolioShell {
                         shell.pdf_studio.last_exported_path = Some(dest_for_msg.clone());
                         let msg = shell.t(&LocalizedMessage::new(keys::PDF_EXPORT_SUCCESS)
                             .with_arg("path", dest_for_msg.to_string_lossy().into_owned()));
-                        Self::push_pdf_export_notification(
+                        shell.push_pdf_export_notification(
                             &dest_for_msg,
                             msg.to_string(),
                             window,
@@ -129,6 +133,7 @@ impl FolioShell {
     }
 
     fn push_pdf_export_notification(
+        &self,
         dest: &std::path::Path,
         message: String,
         window: &mut Window,
@@ -140,13 +145,16 @@ impl FolioShell {
         let folder_url = dest
             .parent()
             .map_or_else(|| open_url.clone(), folio_kernel::path_to_file_uri);
+        let title_lbl = self.t(&LocalizedMessage::new(keys::PDF_EXPORT_TITLE));
+        let folder_lbl = self.t(&LocalizedMessage::new(keys::PDF_EXPORT_FOLDER));
+        let open_lbl = self.t(&LocalizedMessage::new(keys::PDF_EXPORT_OPEN));
 
         let notification = Notification::new()
             .id::<PdfExportNotification>()
             .with_type(NotificationType::Success)
             .placement(Anchor::BottomRight)
             .autohide(false)
-            .title("PDF Exported")
+            .title(title_lbl)
             .message(message)
             .content(move |_, _, cx| {
                 let url = folder_url.clone();
@@ -155,7 +163,7 @@ impl FolioShell {
                     .ghost()
                     .xsmall()
                     .icon(LucideIcon::FolderOpen)
-                    .label("Folder")
+                    .label(folder_lbl.clone())
                     .on_click(move |_, win, app| {
                         app.open_url(&url);
                         notif_entity.update(app, |notif, cx| notif.dismiss(win, cx));
@@ -168,7 +176,7 @@ impl FolioShell {
                 Button::new("pdf-export-notif-open")
                     .primary()
                     .icon(LucideIcon::ExternalLink)
-                    .label("Open PDF")
+                    .label(open_lbl.clone())
                     .on_click(move |_, win, app| {
                         app.open_url(&url);
                         notif_entity.update(app, |notif, cx| notif.dismiss(win, cx));
@@ -195,12 +203,12 @@ impl FolioShell {
                     ticker_pct.store(next, std::sync::atomic::Ordering::Relaxed);
                 }
                 let latest = ticker_pct.load(std::sync::atomic::Ordering::Relaxed);
-                let stage = if latest >= 90 {
-                    "Writing PDF file…"
+                let stage_key = if latest >= 90 {
+                    keys::PDF_EXPORT_STAGE_WRITING
                 } else if latest >= 35 {
-                    "Compiling PDF…"
+                    keys::PDF_EXPORT_STAGE_COMPILING
                 } else {
-                    "Preparing document…"
+                    keys::PDF_EXPORT_STAGE_PREPARING
                 };
                 if shell_entity
                     .update(cx, |shell, cx| {
@@ -208,7 +216,8 @@ impl FolioShell {
                             return;
                         }
                         shell.pdf_studio.export_progress_pct = Some(f32::from(latest));
-                        shell.pdf_studio.export_stage = Some(stage.to_owned());
+                        shell.pdf_studio.export_stage =
+                            Some(shell.t(&LocalizedMessage::new(stage_key)).to_string());
                         cx.notify();
                     })
                     .is_err()
