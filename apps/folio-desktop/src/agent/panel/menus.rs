@@ -199,7 +199,7 @@ pub(super) fn render_settings_dropdown_menu<V: 'static>(
         );
     }
 
-    if let Some(agent_name) = acp_logout_agent_name {
+    if let Some(logout_label) = acp_logout_agent_name {
         let cb_logout = Rc::clone(on_logout_acp);
         menu = menu
             .child(div().w_full().h(px(1.0)).my_0p5().bg(cx.theme().border))
@@ -219,7 +219,7 @@ pub(super) fn render_settings_dropdown_menu<V: 'static>(
                     .hover(|s| s.bg(cx.theme().list_hover))
                     .on_click(move |ev, win, app| cb_logout(ev, win, app))
                     .child(Icon::new(LucideIcon::LogOut).xsmall())
-                    .child(format!("Log out ({agent_name})")),
+                    .child(logout_label.to_owned()),
             );
     }
 

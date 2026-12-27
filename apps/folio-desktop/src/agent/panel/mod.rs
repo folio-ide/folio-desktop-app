@@ -14,6 +14,6 @@ pub use main_panel::{agent_feed_sync_signature, render_agent_feed_scroller, rend
 pub use popovers::{MentionItemKind, filtered_mention_items, filtered_slash_commands};
 pub use threads_sidebar::render_threads_sidebar_panel;
 pub use types::{
-    AcpAuthToast, AgentChatEntry, AgentPanelCallbacks, AgentPanelLabels, AgentPanelState,
-    AgentThread,
+    AcpAuthTexts, AcpAuthToast, AgentChatEntry, AgentPanelCallbacks, AgentPanelLabels,
+    AgentPanelState, AgentThread,
 };

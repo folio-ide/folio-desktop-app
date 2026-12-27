@@ -121,11 +121,13 @@ impl FolioShell {
             self.config.agent.model.clone()
         };
         let callbacks = Self::build_agent_panel_callbacks(cx);
+        let auth_texts = self.acp_auth_texts();
         let feed = render_agent_feed_scroller(
             &self.agent_panel,
             &self.agent_scroller,
             &active_model,
             cx.theme().background,
+            auth_texts.as_ref(),
             &Rc::new(callbacks.authenticate_acp),
             &Rc::new(callbacks.login_acp_terminal),
             &Rc::new(callbacks.cancel_acp_connect),
@@ -165,6 +167,8 @@ impl FolioShell {
             send: self.t(&LocalizedMessage::new(keys::AGENT_SEND)),
             restore_checkpoint: self.t(&LocalizedMessage::new(keys::AGENT_RESTORE_CHECKPOINT)),
             model_badge: active_model.clone().into(),
+            auth_texts: None,
+            logout_menu_label: None,
         };
 
         let callbacks = Self::build_agent_panel_callbacks(cx);

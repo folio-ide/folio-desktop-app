@@ -319,6 +319,21 @@ impl AgentPanelState {
     }
 }
 
+/// Localized texts for the ACP authentication card.
+#[derive(Debug, Clone)]
+pub struct AcpAuthTexts {
+    /// Card title (first sign-in or expired session).
+    pub title: SharedString,
+    /// Card subtitle (explaining methods or preserved message).
+    pub desc: SharedString,
+    /// Terminal login button label.
+    pub terminal_btn: SharedString,
+    /// Cancel button label.
+    pub cancel_btn: SharedString,
+    /// Optional warning/error banner when previous sign-in failed or was cancelled.
+    pub error_banner: Option<SharedString>,
+}
+
 /// Localized labels passed to [`render_agent_panel`].
 pub struct AgentPanelLabels {
     /// Panel title.
@@ -329,6 +344,10 @@ pub struct AgentPanelLabels {
     pub restore_checkpoint: SharedString,
     /// Active provider/model display label.
     pub model_badge: SharedString,
+    /// Localized ACP auth card texts when `acp_auth_prompt` is active.
+    pub auth_texts: Option<AcpAuthTexts>,
+    /// Localized logout menu label (`Cerrar sesión (Name)`), when supported.
+    pub logout_menu_label: Option<SharedString>,
 }
 
 /// Typed click callback for Agent Panel actions.
