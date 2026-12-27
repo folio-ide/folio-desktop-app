@@ -1,4 +1,5 @@
 mod render;
+mod summary;
 
 use folio_agent::application::guardrails::{
     WorkspaceGuardSnapshot, build_convert_folder_prompt,

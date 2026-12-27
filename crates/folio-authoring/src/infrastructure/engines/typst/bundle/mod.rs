@@ -6,6 +6,7 @@ mod equations;
 mod figures;
 mod glossary;
 mod markdown;
+mod markdown_inline;
 mod paths;
 mod units;
 mod pdf_render;

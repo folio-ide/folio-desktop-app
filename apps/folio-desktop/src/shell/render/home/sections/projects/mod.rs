@@ -1,4 +1,5 @@
 mod actions;
+mod featured;
 mod list;
 mod new_project;
 mod thumbnails;

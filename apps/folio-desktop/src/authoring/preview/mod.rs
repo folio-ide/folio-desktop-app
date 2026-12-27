@@ -102,6 +102,7 @@ impl PreviewContent {
 
 
 mod markdown;
+mod lazy_pdf_view;
 mod render;
 #[cfg(test)]
 mod tests;
