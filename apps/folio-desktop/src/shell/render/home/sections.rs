@@ -1277,6 +1277,46 @@ impl FolioShell {
                 this.toggle_settings(&ClickEvent::default(), win, cx);
             }));
 
+        let tabs = gpui_kit::component::tab::TabBar::new("home-agents-top-tabs")
+            .underline()
+            .selected_index(self.home_agents_tab.min(1))
+            .on_click(cx.listener(|this, idx: &usize, _, cx| {
+                this.home_agents_tab = *idx;
+                cx.notify();
+            }))
+            .child(
+                gpui_kit::component::tab::Tab::new()
+                    .label(self.t(&LocalizedMessage::new(keys::PROVIDERS_TAB_AGENTS))),
+            )
+            .child(
+                gpui_kit::component::tab::Tab::new()
+                    .label(self.t(&LocalizedMessage::new(keys::PROVIDERS_TAB_MODELS_KEYS))),
+            );
+
+        if self.home_agents_tab == 1 {
+            return div()
+                .w_full()
+                .max_w(px(840.0))
+                .h_full()
+                .min_h_0()
+                .v_flex()
+                .gap_4()
+                .child(render_section_header(title, action, cx))
+                .child(tabs)
+                .child(
+                    div()
+                        .id("home-models-keys-scroll")
+                        .w_full()
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_y_scrollbar()
+                        .v_flex()
+                        .gap_4()
+                        .child(self.render_llm_providers_settings(cx)),
+                )
+                .into_any_element();
+        }
+
         if self.home_agents_show_all {
             let back_lbl = self.t(&LocalizedMessage::new(keys::AGENTS_CATALOG_BACK));
             let catalog_title = self.t(&LocalizedMessage::new(keys::AGENTS_CATALOG_TITLE));
@@ -1864,10 +1904,12 @@ impl FolioShell {
                                 .px_3p5()
                                 .border_b_1()
                                 .border_color(cx.theme().border)
-                                .on_click(cx.listener(|this, _, win, cx| {
-                                    this.settings_category = SettingsCategory::Agent;
-                                    this.agent_settings_tab = crate::agent::AgentSettingsTab::Providers;
-                                    this.toggle_settings(&ClickEvent::default(), win, cx);
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.home_agents_tab = 1;
+                                    if this.config.agent.provider == "ollama" {
+                                        "anthropic".clone_into(&mut this.config.agent.provider);
+                                    }
+                                    cx.notify();
                                 }))
                                 .child(
                                     div()
@@ -1916,10 +1958,10 @@ impl FolioShell {
                             ListItem::new("home-other-local")
                                 .py_3()
                                 .px_3p5()
-                                .on_click(cx.listener(|this, _, win, cx| {
-                                    this.settings_category = SettingsCategory::Agent;
-                                    this.agent_settings_tab = crate::agent::AgentSettingsTab::Providers;
-                                    this.toggle_settings(&ClickEvent::default(), win, cx);
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.home_agents_tab = 1;
+                                    "ollama".clone_into(&mut this.config.agent.provider);
+                                    cx.notify();
                                 }))
                                 .child(
                                     div()
@@ -1997,6 +2039,7 @@ impl FolioShell {
             .v_flex()
             .gap_4()
             .child(render_section_header(title, action, cx))
+            .child(tabs)
             .child(
                 div()
                     .id("home-agents-scroll")

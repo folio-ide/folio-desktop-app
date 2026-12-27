@@ -464,6 +464,10 @@ pub struct FolioShell {
     pub(crate) pending_acp_connect_dialog_id: Option<String>,
     pub(crate) pending_acp_login_dialog:
         Option<folio_extensions::infrastructure::acp_registry::AcpRegistryAgent>,
+    pub(crate) home_agents_tab: usize,
+    pub(crate) provider_key_errors: HashMap<String, String>,
+    pub(crate) provider_validating: bool,
+    pub(crate) pending_provider_toasts: std::collections::VecDeque<(bool, String, String)>,
     pub(crate) active_diff: Option<ActiveDiff>,
     pub(crate) diff_state: Entity<DiffState>,
     pub(crate) commit_input: Entity<InputState>,

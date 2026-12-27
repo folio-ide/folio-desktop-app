@@ -346,9 +346,13 @@ impl FolioShell {
                 }
                 AgentEvent::ProviderAuthOrBalanceError {
                     provider_name,
-                    kind: _,
+                    kind,
                     reason,
                 } => {
+                    if kind == folio_agent::infrastructure::provider::ProviderErrorKind::InvalidKey {
+                        let pid = self.config.agent.provider.clone();
+                        self.provider_key_errors.insert(pid, reason.clone());
+                    }
                     let preserved = {
                         let thread = self.agent_panel.current_thread_mut();
                         thread.provider_balance_error = Some((provider_name, reason));

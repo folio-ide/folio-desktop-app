@@ -423,6 +423,14 @@ impl FolioShell {
             self.open_acp_login_dialog(agent, window, cx);
         }
 
+        while let Some((ok, title, desc)) = self.pending_provider_toasts.pop_front() {
+            if ok {
+                window.push_notification(Notification::success(desc).title(title), cx);
+            } else {
+                window.push_notification(Notification::error(desc).title(title), cx);
+            }
+        }
+
         if let Some((saved_prompt, saved_files)) = self.pending_restore_agent_prompt.take() {
             if self.agent_prompt_input.read(cx).value().trim().is_empty() {
                 self.agent_prompt_input.update(cx, |state, cx| {
