@@ -160,27 +160,41 @@ impl FolioShell {
         );
 
         if let Some(website) = agent.website.clone().filter(|u| !u.trim().is_empty()) {
+            let web_lbl = self.t(&LocalizedMessage::new(keys::AGENTS_WEBSITE_BTN));
             meta_row = meta_row.child(
                 Button::new(ElementId::Name(format!("acp-web-{idx}").into()))
                     .ghost()
                     .xsmall()
                     .icon(LucideIcon::ExternalLink)
-                    .label("Website")
+                    .label(web_lbl)
                     .on_click(cx.listener(move |_, _, _, cx| {
                         cx.open_url(&website);
                     })),
             );
         }
         if let Some(repo) = agent.repository.clone().filter(|u| !u.trim().is_empty()) {
+            let repo_lbl = self.t(&LocalizedMessage::new(keys::AGENTS_REPO_BTN));
             meta_row = meta_row.child(
                 Button::new(ElementId::Name(format!("acp-repo-{idx}").into()))
                     .ghost()
                     .xsmall()
                     .icon(LucideIcon::GitBranch)
-                    .label("Repo")
+                    .label(repo_lbl)
                     .on_click(cx.listener(move |_, _, _, cx| {
                         cx.open_url(&repo);
                     })),
+            );
+        }
+        if let Some(author) = agent.authors.first().filter(|s| !s.trim().is_empty()) {
+            let author_lbl = self.t(
+                &LocalizedMessage::new(keys::AGENTS_BY_AUTHOR)
+                    .with_arg("author", author.trim().to_owned()),
+            );
+            meta_row = meta_row.child(
+                div()
+                    .text_size(px(10.0))
+                    .text_color(cx.theme().muted_foreground)
+                    .child(author_lbl),
             );
         }
 
@@ -234,6 +248,10 @@ impl FolioShell {
         };
 
         let action_el = if is_installing {
+            let prog = self.t(
+                &LocalizedMessage::new(keys::AGENTS_INSTALL_IN_PROGRESS)
+                    .with_arg("name", agent.name.clone()),
+            );
             div()
                 .h_flex()
                 .items_center()
@@ -245,9 +263,21 @@ impl FolioShell {
                 .text_xs()
                 .text_color(cx.theme().primary)
                 .child(Spinner::new().xsmall().color(cx.theme().primary))
-                .child("Installing…")
+                .child(prog)
                 .into_any_element()
         } else if installed {
+            let badge_text = if update_available {
+                self.t(
+                    &LocalizedMessage::new(keys::AGENTS_UPDATE_AVAILABLE)
+                        .with_arg("current", installed_ver.cloned().unwrap_or_default())
+                        .with_arg("latest", agent.version.clone()),
+                )
+            } else {
+                self.t(&LocalizedMessage::new(keys::AGENTS_INSTALLED_BADGE))
+            };
+            let update_lbl = self.t(&LocalizedMessage::new(keys::AGENTS_UPDATE_BTN));
+            let open_lbl = self.t(&LocalizedMessage::new(keys::AGENTS_OPEN_BTN));
+
             div()
                 .h_flex()
                 .items_center()
@@ -271,31 +301,23 @@ impl FolioShell {
                         } else {
                             cx.theme().success
                         })
-                        .child(if update_available {
-                            format!(
-                                "↑ v{} → v{}",
-                                installed_ver.map_or("", String::as_str),
-                                agent.version
-                            )
-                        } else {
-                            "● Installed".to_owned()
-                        }),
+                        .child(badge_text),
                 )
                 .children(update_available.then(|| {
                     let agent_up = agent_owned.clone();
                     Button::new(ElementId::Name(format!("acp-update-{idx}").into()))
                         .primary()
                         .xsmall()
-                        .label("Update")
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.install_acp_registry_agent(agent_up.clone(), cx);
+                        .label(update_lbl.clone())
+                        .on_click(cx.listener(move |this, _, win, cx| {
+                            this.request_install_acp_agent(agent_up.clone(), win, cx);
                         }))
                 }))
                 .child(
                     Button::new(ElementId::Name(format!("acp-open-{idx}").into()))
                         .primary()
                         .xsmall()
-                        .label("Open")
+                        .label(open_lbl)
                         .on_click(cx.listener(move |this, _, win, cx| {
                             this.settings_open = false;
                             this.agent_panel.open = true;

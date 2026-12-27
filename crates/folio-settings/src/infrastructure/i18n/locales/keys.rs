@@ -1512,3 +1512,17 @@ pub const AGENTS_UNINSTALL_DONE_TITLE: MessageKey =
 /// Agent uninstall: finished detail.
 pub const AGENTS_UNINSTALL_DONE_DESC: MessageKey =
     MessageKey::from_static("agents.uninstall.done_desc");
+/// Agent author attribution.
+pub const AGENTS_BY_AUTHOR: MessageKey = MessageKey::from_static("agents.by_author");
+/// Agent update button label.
+pub const AGENTS_UPDATE_BTN: MessageKey = MessageKey::from_static("agents.update.btn");
+/// Agent open button label.
+pub const AGENTS_OPEN_BTN: MessageKey = MessageKey::from_static("agents.open.btn");
+/// Agent installed status badge.
+pub const AGENTS_INSTALLED_BADGE: MessageKey = MessageKey::from_static("agents.installed.badge");
+/// Agent update available badge.
+pub const AGENTS_UPDATE_AVAILABLE: MessageKey = MessageKey::from_static("agents.update.available");
+/// Agent website link button.
+pub const AGENTS_WEBSITE_BTN: MessageKey = MessageKey::from_static("agents.website.btn");
+/// Agent repository link button.
+pub const AGENTS_REPO_BTN: MessageKey = MessageKey::from_static("agents.repo.btn");
