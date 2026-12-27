@@ -1,6 +1,5 @@
 use super::super::super::*;
 use crate::shell::HomeSection;
-use folio_agent::infrastructure::threads::ThreadKind;
 use folio_settings::i18n::MessageKey;
 use folio_settings::i18n::locales::keys;
 use gpui_kit::assets::IconName as LucideIcon;
@@ -13,11 +12,11 @@ use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::skeleton::Skeleton;
 use gpui_kit::component::tag::Tag;
 use gpui_kit::gpui::{
-    Anchor, AnyElement, ClickEvent, Image, ImageFormat, ObjectFit, PathPromptOptions, img,
+    Anchor, AnyElement, Image, ImageFormat, ObjectFit, PathPromptOptions, img,
 };
 
 use crate::shell::render::home::snapshots;
-use super::{render_section_header, render_section_row};
+use super::render_section_header;
 
 impl FolioShell {
     pub(in crate::shell::render::home) fn render_home_projects(&self, cx: &mut Context<Self>) -> impl IntoElement {
