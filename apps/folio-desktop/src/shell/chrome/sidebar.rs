@@ -451,6 +451,8 @@ impl FolioShell {
                         .into_any_element()
                 };
 
+                let drop_target_dir_ext = drop_target_dir.clone();
+                let drop_entity_ext = drop_entity.clone();
                 let row_item = ListItem::new(ix)
                     .py_1()
                     .px_1p5()
@@ -471,6 +473,22 @@ impl FolioShell {
                         drop_entity.update(app, |this, cx| {
                             this.move_explorer_path(&from, from_is_dir, &target_dir, win, cx);
                         });
+                    })
+                    .on_drop({
+                        let target_dir = drop_target_dir_ext.clone();
+                        let ent = drop_entity_ext.clone();
+                        move |paths: &gpui_kit::gpui::ExternalPaths, win, app| {
+                            let target_str = target_dir.to_string_lossy().replace('\\', "/");
+                            ent.update(app, |this, cx| {
+                                this.import_external_image_paths(
+                                    paths.paths(),
+                                    &target_str,
+                                    false,
+                                    win,
+                                    cx,
+                                );
+                            });
+                        }
                     })
                     .when(!is_folder && !is_renaming, |el| {
                         el.on_click(move |_, win, app| {

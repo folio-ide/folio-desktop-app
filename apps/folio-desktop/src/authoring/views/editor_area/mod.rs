@@ -9,7 +9,7 @@ mod pdf_studio_host;
 mod project_settings;
 
 pub(crate) use self::assets_catalog::{
-    AssetCatalogItem, AssetsFormatFilter, scan_workspace_assets,
+    AssetCatalogItem, AssetsFormatFilter, AssetsUsageFilter, scan_workspace_assets,
 };
 pub(crate) use self::bibliography_studio::BibFilter;
 pub(crate) use self::diagrams_studio::{DiagramKind, DiagramOutputFormat, DiagramsRightTab};

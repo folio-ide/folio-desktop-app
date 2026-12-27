@@ -21,10 +21,10 @@ use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::gpui::{
-    Bounds, Context,
-    DragMoveEvent, ElementId, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent,
-    ObjectFit, ParentElement as _, Pixels, Point, SharedString,
-    Styled as _, StyledImage as _, Window, div, img, px, relative,
+    Bounds, Context, DragMoveEvent, ElementId, FontWeight, InteractiveElement as _, IntoElement,
+    KeyDownEvent, ObjectFit, ParentElement as _, Pixels, Point, SharedString,
+    Styled as _, StyledImage as _, Window, div, img, px,
+    relative,
 };
 use std::path::Path;
 
@@ -433,6 +433,9 @@ impl FolioShell {
                             let slash_popover = is_focused
                                 .then(|| render_editor_slash_popover(doc_id, &pe.editor, cx))
                                 .flatten();
+                            let hover_preview = self.render_hovered_editor_image_preview(cx);
+                            let hover_doc_id = doc_id.clone();
+                            let hover_editor = pe.editor.clone();
                             div()
                                 .relative()
                                 .size_full()
@@ -440,10 +443,19 @@ impl FolioShell {
                                 .child(render_editor_subbar(doc_id, &pe.editor, cx))
                                 .child(
                                     div()
+                                        .id(ElementId::Name(format!("editor-wrap-{}", pane_id.0).into()))
                                         .relative()
                                         .flex_1()
                                         .min_h_0()
                                         .w_full()
+                                        .on_mouse_move(cx.listener(move |this, ev: &gpui_kit::gpui::MouseMoveEvent, _, cx| {
+                                            this.update_editor_image_hover(
+                                                &hover_doc_id,
+                                                &hover_editor,
+                                                ev.position,
+                                                cx,
+                                            );
+                                        }))
                                         .capture_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                                             if ev.keystroke.modifiers.alt && ev.keystroke.key == "\\" {
                                                 this.trigger_edit_prediction_manual(cx);
@@ -469,7 +481,8 @@ impl FolioShell {
                                         .child(editor_el)
                                         .children(inline_blame)
                                         .children(prediction_card)
-                                        .children(slash_popover),
+                                        .children(slash_popover)
+                                        .children(hover_preview),
                                 )
                                 .into_any_element()
                         } else {
@@ -582,6 +595,17 @@ impl FolioShell {
                                     cx,
                                 );
                             }))
+                            .on_drop(cx.listener(
+                                move |this, paths: &gpui_kit::gpui::ExternalPaths, window, cx| {
+                                    this.import_external_image_paths(
+                                        paths.paths(),
+                                        "assets",
+                                        true,
+                                        window,
+                                        cx,
+                                    );
+                                },
+                            ))
                             .child(body)
                             .children(
                                 has_drag
@@ -599,4 +623,137 @@ impl FolioShell {
         }
     }
 
+    fn update_editor_image_hover(
+        &mut self,
+        doc_id: &DocumentId,
+        editor: &gpui_kit::gpui::Entity<gpui_kit::component::input::EditorState>,
+        mouse_pos: Point<Pixels>,
+        cx: &mut Context<Self>,
+    ) {
+        use gpui_kit::component::input::RopeExt as _;
+
+        let Some(ws_root) = self.workspace.as_ref().map(|w| w.root().to_path_buf()) else {
+            return;
+        };
+        let ed = editor.read(cx);
+        let bounds = ed.input_bounds();
+        if !bounds.contains(&mouse_pos) {
+            if self.hovered_editor_image_preview.is_some() {
+                self.hovered_editor_image_preview = None;
+                cx.notify();
+            }
+            return;
+        }
+        let Some(line_h) = ed.line_height() else {
+            return;
+        };
+
+        // Find which visible line has bounds whose vertical range contains mouse_pos.y
+        let text = ed.value();
+        let line_count = text.lines().count();
+        let mut matched: Option<(String, std::path::PathBuf)> = None;
+        let doc_dir = Path::new(doc_id.as_str()).parent();
+
+        for (idx, line) in text.lines().enumerate() {
+            let off = ed.text().line_start_offset(idx);
+            if let Some(lb) = ed.range_to_bounds(&(off..off))
+                && mouse_pos.y >= lb.origin.y
+                && mouse_pos.y <= lb.origin.y + line_h
+                && let Some(target) = extract_line_image_target(line)
+            {
+                let rel_cand = doc_dir
+                    .filter(|d| !d.as_os_str().is_empty())
+                    .map_or_else(|| std::path::PathBuf::from(&target), |d| d.join(&target));
+                let abs = if ws_root.join(&rel_cand).is_file() {
+                    ws_root.join(&rel_cand)
+                } else {
+                    ws_root.join(&target)
+                };
+                if abs.is_file() {
+                    matched = Some((target, abs));
+                }
+                break;
+            }
+            if idx + 1 >= line_count {
+                break;
+            }
+        }
+
+        let next = matched.map(|(t, a)| (t, a, gpui_kit::point(mouse_pos.x + px(14.), mouse_pos.y + px(14.))));
+        let changed = match (&self.hovered_editor_image_preview, &next) {
+            (None, None) => false,
+            (Some((t1, _, _)), Some((t2, _, _))) => t1 != t2,
+            _ => true,
+        };
+        if changed {
+            self.hovered_editor_image_preview = next;
+            cx.notify();
+        }
+    }
+
+    fn render_hovered_editor_image_preview(
+        &self,
+        cx: &Context<Self>,
+    ) -> Option<gpui_kit::AnyElement> {
+        let (target, abs_path, pos) = self.hovered_editor_image_preview.as_ref()?;
+        let theme = cx.theme();
+        Some(
+            gpui_kit::anchored()
+                .position(*pos)
+                .anchor(gpui_kit::Anchor::TopLeft)
+                .child(
+                    div()
+                        .p_2()
+                        .rounded(theme.radius_lg)
+                        .border_1()
+                        .border_color(theme.border)
+                        .bg(theme.popover)
+                        .shadow_md()
+                        .v_flex()
+                        .gap_1p5()
+                        .child(
+                            img(abs_path.clone())
+                                .max_w(px(220.))
+                                .max_h(px(150.))
+                                .object_fit(ObjectFit::Contain),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.muted_foreground)
+                                .max_w(px(220.))
+                                .truncate()
+                                .child(SharedString::from(target.clone())),
+                        ),
+                )
+                .into_any_element(),
+        )
+    }
+}
+
+fn extract_line_image_target(line: &str) -> Option<String> {
+    if let Some(pos) = line.find("![")
+        && let Some(close_alt) = line[pos + 2..].find("](")
+    {
+        let start = pos + 2 + close_alt + 2;
+        if let Some(close_paren) = line[start..].find(')') {
+            let raw = line[start..start + close_paren].trim();
+            let target = raw.split_whitespace().next().unwrap_or(raw);
+            if !target.is_empty() && !target.starts_with("http") {
+                return Some(target.to_owned());
+            }
+        }
+    }
+    if let Some(pos) = line.find("#image")
+        && let Some(q1) = line[pos + 6..].find('"')
+    {
+        let start = pos + 6 + q1 + 1;
+        if let Some(q2) = line[start..].find('"') {
+            let target = line[start..start + q2].trim();
+            if !target.is_empty() && !target.starts_with("http") {
+                return Some(target.to_owned());
+            }
+        }
+    }
+    None
 }

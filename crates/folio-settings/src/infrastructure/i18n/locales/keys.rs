@@ -1383,3 +1383,48 @@ pub const BIB_BACKUP_CREATE_EMPTY: MessageKey =
     MessageKey::from_static("bib.backup.create_empty");
 /// Bibliography backup: restored toast.
 pub const BIB_BACKUP_RESTORED: MessageKey = MessageKey::from_static("bib.backup.restored");
+
+/// Assets catalog: usage filter All.
+pub const ASSETS_USAGE_ALL: MessageKey = MessageKey::from_static("assets.usage.all");
+/// Assets catalog: usage filter In use.
+pub const ASSETS_USAGE_IN_USE: MessageKey = MessageKey::from_static("assets.usage.in_use");
+/// Assets catalog: usage filter Unused.
+pub const ASSETS_USAGE_UNUSED: MessageKey = MessageKey::from_static("assets.usage.unused");
+/// Assets catalog: card badge In use.
+pub const ASSETS_USAGE_BADGE_USED: MessageKey = MessageKey::from_static("assets.usage.badge_used");
+/// Assets catalog: card badge Unused.
+pub const ASSETS_USAGE_BADGE_UNUSED: MessageKey =
+    MessageKey::from_static("assets.usage.badge_unused");
+/// Assets catalog: bring image button.
+pub const ASSETS_IMPORT_BUTTON: MessageKey = MessageKey::from_static("assets.import.button");
+/// Assets import: unsupported file title.
+pub const ASSETS_IMPORT_UNSUPPORTED_TITLE: MessageKey =
+    MessageKey::from_static("assets.import.unsupported_title");
+/// Assets import: unsupported file detail.
+pub const ASSETS_IMPORT_UNSUPPORTED_DETAIL: MessageKey =
+    MessageKey::from_static("assets.import.unsupported_detail");
+/// Assets import: added toast.
+pub const ASSETS_IMPORT_ADDED_TOAST: MessageKey =
+    MessageKey::from_static("assets.import.added_toast");
+/// Assets import: name conflict title.
+pub const ASSETS_CONFLICT_TITLE: MessageKey = MessageKey::from_static("assets.conflict.title");
+/// Assets import: name conflict detail.
+pub const ASSETS_CONFLICT_DETAIL: MessageKey = MessageKey::from_static("assets.conflict.detail");
+/// Assets import: replace existing file.
+pub const ASSETS_CONFLICT_REPLACE: MessageKey =
+    MessageKey::from_static("assets.conflict.replace");
+/// Assets import: keep both files.
+pub const ASSETS_CONFLICT_KEEP_BOTH: MessageKey =
+    MessageKey::from_static("assets.conflict.keep_both");
+/// Assets import: cancel conflict.
+pub const ASSETS_CONFLICT_CANCEL: MessageKey = MessageKey::from_static("assets.conflict.cancel");
+/// Assets delete: button label.
+pub const ASSETS_DELETE_ACTION: MessageKey = MessageKey::from_static("assets.delete.action");
+/// Assets delete: in use confirmation title.
+pub const ASSETS_DELETE_IN_USE_TITLE: MessageKey =
+    MessageKey::from_static("assets.delete.in_use_title");
+/// Assets delete: in use confirmation detail.
+pub const ASSETS_DELETE_IN_USE_DETAIL: MessageKey =
+    MessageKey::from_static("assets.delete.in_use_detail");
+/// Assets delete: confirm button.
+pub const ASSETS_DELETE_CONFIRM: MessageKey = MessageKey::from_static("assets.delete.confirm");
