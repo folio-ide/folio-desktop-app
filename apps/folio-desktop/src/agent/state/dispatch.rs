@@ -230,6 +230,7 @@ impl FolioShell {
                         self.pending_acp_auth_toasts
                             .push_back(crate::agent::panel::AcpAuthToast::SignedIn(name));
                     }
+                    self.pending_acp_connect_dialog_id = None;
                     self.agent_panel.running = false;
                     self.persist_active_agent_thread();
                 }
@@ -293,6 +294,21 @@ impl FolioShell {
                     };
                     if let Some(preserved) = preserved {
                         self.pending_restore_agent_prompt = Some(preserved);
+                    }
+                    let active_acp_id = self.agent_panel.current_thread().and_then(|t| match &t.kind {
+                        ThreadKind::AcpAgent { id, .. } => Some(id.clone()),
+                        _ => None,
+                    });
+                    if self.pending_acp_connect_dialog_id.as_deref() == active_acp_id.as_deref()
+                        && let Some(id) = self.pending_acp_connect_dialog_id.take()
+                        && let Some(reg_agent) = self
+                            .agent_panel
+                            .acp_registry
+                            .iter()
+                            .find(|a| a.id == id)
+                            .cloned()
+                    {
+                        self.pending_acp_login_dialog = Some(reg_agent);
                     }
                     self.agent_panel.running = false;
                 }

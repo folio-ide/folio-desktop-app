@@ -461,6 +461,9 @@ pub struct FolioShell {
     pub(crate) pending_acp_auth_toasts:
         std::collections::VecDeque<crate::agent::panel::AcpAuthToast>,
     pub(crate) pending_restore_agent_prompt: Option<(String, Vec<PathBuf>)>,
+    pub(crate) pending_acp_connect_dialog_id: Option<String>,
+    pub(crate) pending_acp_login_dialog:
+        Option<folio_extensions::infrastructure::acp_registry::AcpRegistryAgent>,
     pub(crate) active_diff: Option<ActiveDiff>,
     pub(crate) diff_state: Entity<DiffState>,
     pub(crate) commit_input: Entity<InputState>,

@@ -415,6 +415,54 @@ impl FolioShell {
         });
     }
 
+    pub(crate) fn connect_acp_agent_from_home(
+        &mut self,
+        agent: AcpRegistryAgent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let has_known_methods = self.agent_panel.threads.iter().any(|t| {
+            matches!(&t.kind, folio_agent::infrastructure::threads::ThreadKind::AcpAgent { id, .. } if id == &agent.id)
+                && t.acp_auth_prompt.is_some()
+        });
+        if has_known_methods {
+            self.open_acp_login_dialog(agent, window, cx);
+            return;
+        }
+
+        let ws_root = self
+            .workspace
+            .as_ref()
+            .map(|ws| ws.root().to_path_buf())
+            .unwrap_or_default();
+        let existing_tid = self.agent_panel.threads.iter().find_map(|t| {
+            matches!(&t.kind, folio_agent::infrastructure::threads::ThreadKind::AcpAgent { id, .. } if id == &agent.id)
+                .then(|| t.id.clone())
+        });
+        let tid = if let Some(tid) = existing_tid {
+            tid
+        } else {
+            let thread = crate::agent::panel::AgentThread::with_kind(
+                ws_root.clone(),
+                agent.name.clone(),
+                folio_agent::infrastructure::threads::ThreadKind::AcpAgent {
+                    id: agent.id.clone(),
+                    name: agent.name.clone(),
+                },
+            );
+            let tid = thread.id.clone();
+            self.agent_panel.threads.push(thread);
+            self.agent_panel.active_thread = self.agent_panel.threads.len().saturating_sub(1);
+            tid
+        };
+        if let Some(t) = self.agent_panel.threads.iter_mut().find(|t| t.id == tid) {
+            t.acp_auth_awaiting_session = true;
+        }
+        self.pending_acp_connect_dialog_id = Some(agent.id.clone());
+        self.ensure_acp_session_for_thread(&tid, &agent.id, &agent.name, ws_root, cx);
+        cx.notify();
+    }
+
     pub(crate) fn open_acp_login_dialog(
         &mut self,
         agent: AcpRegistryAgent,

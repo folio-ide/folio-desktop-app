@@ -1465,12 +1465,17 @@ impl FolioShell {
                                         .child(connected_lbl.clone())
                                         .into_any_element()
                                 } else {
+                                    let is_connecting = self
+                                        .pending_acp_connect_dialog_id
+                                        .as_deref()
+                                        == Some(agent.id.as_str());
                                     Button::new(("home-installed-connect", ix))
                                         .outline()
                                         .xsmall()
+                                        .loading(is_connecting)
                                         .label(connect_lbl.clone())
                                         .on_click(cx.listener(move |this, _, win, cx| {
-                                            this.open_acp_login_dialog(
+                                            this.connect_acp_agent_from_home(
                                                 agent_connect.clone(),
                                                 win,
                                                 cx,

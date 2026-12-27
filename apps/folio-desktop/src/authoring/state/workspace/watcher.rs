@@ -419,6 +419,10 @@ impl FolioShell {
             }
         }
 
+        if let Some(agent) = self.pending_acp_login_dialog.take() {
+            self.open_acp_login_dialog(agent, window, cx);
+        }
+
         if let Some((saved_prompt, saved_files)) = self.pending_restore_agent_prompt.take() {
             if self.agent_prompt_input.read(cx).value().trim().is_empty() {
                 self.agent_prompt_input.update(cx, |state, cx| {
