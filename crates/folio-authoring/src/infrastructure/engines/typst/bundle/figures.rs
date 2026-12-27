@@ -157,7 +157,6 @@ pub fn emit_typst_figure_image(
     resolver: Option<&dyn WorkspaceFileResolver>,
     escape_inline: impl Fn(&str) -> String,
 ) {
-    let image_call = build_image_call(src, attrs.width.as_deref(), doc_dir, resolver, &escape_inline);
     let effective_caption = attrs
         .caption
         .as_deref()
@@ -165,8 +164,16 @@ pub fn emit_typst_figure_image(
         .or_else(|| (!alt.is_empty()).then_some(alt));
 
     if effective_caption.is_some() || attrs.label.is_some() || attrs.note.is_some() {
+        let image_expr =
+            build_image_call(src, attrs.width.as_deref(), doc_dir, resolver, &escape_inline, true);
+        if !out.is_empty() && !out.ends_with("\n\n") {
+            if !out.ends_with('\n') {
+                out.push('\n');
+            }
+            out.push('\n');
+        }
         out.push_str("#figure(\n  ");
-        out.push_str(&image_call);
+        out.push_str(&image_expr);
         if let Some(cap) = effective_caption {
             let _ = write!(out, ",\n  caption: [{}]", escape_inline(cap));
         }
@@ -174,10 +181,18 @@ pub fn emit_typst_figure_image(
         if let Some(label) = attrs.label.as_deref() {
             let _ = write!(out, " <{label}>");
         }
-        out.push('\n');
+        out.push_str("\n\n");
         emit_figure_note(out, attrs.note.as_deref(), &escape_inline);
     } else {
-        let _ = writeln!(out, "{image_call}");
+        let image_call =
+            build_image_call(src, attrs.width.as_deref(), doc_dir, resolver, &escape_inline, true);
+        if !out.is_empty() && !out.ends_with("\n\n") {
+            if !out.ends_with('\n') {
+                out.push('\n');
+            }
+            out.push('\n');
+        }
+        let _ = writeln!(out, "{image_call}\n");
     }
 }
 
@@ -194,11 +209,17 @@ pub fn emit_typst_subfigures(
         return;
     }
     let cols = items.len().clamp(1, 3);
+    if !out.is_empty() && !out.ends_with("\n\n") {
+        if !out.ends_with('\n') {
+            out.push('\n');
+        }
+        out.push('\n');
+    }
     out.push_str("#figure(\n  grid(\n");
     let _ = writeln!(out, "    columns: {cols},");
     out.push_str("    gutter: 12pt,\n");
     for (alt, src, attrs) in items {
-        let img = build_image_call(src, attrs.width.as_deref(), doc_dir, resolver, &escape_inline);
+        let img = build_image_call(src, attrs.width.as_deref(), doc_dir, resolver, &escape_inline, true);
         if alt.is_empty() {
             let _ = writeln!(out, "    [{img}],");
         } else {
@@ -242,21 +263,83 @@ fn build_image_call(
     doc_dir: Option<&Path>,
     resolver: Option<&dyn WorkspaceFileResolver>,
     escape_inline: &impl Fn(&str) -> String,
+    content_mode_hash: bool,
 ) -> String {
+    let prefix = if content_mode_hash { "#" } else { "" };
     if src.starts_with("http://") || src.starts_with("https://") {
         let escaped = escape_inline(src);
-        return format!("#emph[({escaped})]");
+        return if content_mode_hash {
+            format!("#emph[({escaped})]")
+        } else {
+            format!("emph[({escaped})]")
+        };
     }
     if let Some(path) = resolve_image_path(src, doc_dir, resolver) {
         let safe = path.replace('\\', "\\\\").replace('"', "\\\"");
         match width {
-            Some(w) => format!("#image(\"{safe}\", width: {w})"),
-            None => format!("#image(\"{safe}\")"),
+            Some(w) => format!("{prefix}image(\"{safe}\", width: {w})"),
+            None => format!("{prefix}image(\"{safe}\")"),
         }
     } else {
         let escaped = escape_inline(src);
-        format!("#emph[Missing image: {escaped}]")
+        if content_mode_hash {
+            format!("#emph[Missing image: {escaped}]")
+        } else {
+            format!("emph[Missing image: {escaped}]")
+        }
     }
+}
+
+/// Ensures standalone Markdown image lines (`![alt](src){attrs}`) outside fenced code blocks are
+/// separated by blank lines so Pandoc treats them as block figures instead of inline `#box`es.
+#[must_use]
+pub fn isolate_standalone_image_lines(markdown: &str) -> String {
+    let lines: Vec<&str> = markdown.lines().collect();
+    let mut out = String::with_capacity(markdown.len() + 32);
+    let mut in_fence = false;
+    let mut fence_char = '`';
+    let mut fence_len = 0usize;
+
+    for (idx, line) in lines.iter().enumerate() {
+        let trimmed = line.trim();
+        if !in_fence {
+            if let Some(first) = trimmed.chars().next().filter(|&c| c == '`' || c == '~') {
+                let len = trimmed.chars().take_while(|&c| c == first).count();
+                if len >= 3 {
+                    in_fence = true;
+                    fence_char = first;
+                    fence_len = len;
+                    out.push_str(line);
+                    out.push('\n');
+                    continue;
+                }
+            }
+        } else {
+            let count = trimmed.chars().take_while(|&c| c == fence_char).count();
+            if count >= fence_len && trimmed[count..].trim().is_empty() {
+                in_fence = false;
+            }
+            out.push_str(line);
+            out.push('\n');
+            continue;
+        }
+
+        if parse_markdown_figure_image_line(trimmed).is_some() {
+            if idx > 0 && !lines[idx - 1].trim().is_empty() && !out.ends_with("\n\n") {
+                out.push('\n');
+            }
+            out.push_str(line);
+            out.push('\n');
+            if idx + 1 < lines.len() && !lines[idx + 1].trim().is_empty() {
+                out.push('\n');
+            }
+        } else {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+
+    out
 }
 
 /// Matches a Typst cross-reference `@fig:id`, `@tbl:id`, or `@eq:id` at the start of `input`.
@@ -294,5 +377,20 @@ mod tests {
         assert_eq!(parse_typst_crossref("@fig:aulas muestra"), Some("@fig:aulas"));
         assert_eq!(parse_typst_crossref("@tbl:datos."), Some("@tbl:datos"));
         assert_eq!(parse_typst_crossref("@otro"), None);
+    }
+
+    #[test]
+    fn separates_figure_from_preceding_text_paragraph() {
+        let mut out = String::from("#strong[GitHub Commits]\n");
+        emit_typst_figure_image(
+            &mut out,
+            "GitHub Commits - TB1",
+            "assets/test.png",
+            &FigureAttrs::default(),
+            None,
+            None,
+            |s| s.to_owned(),
+        );
+        assert!(out.contains("#strong[GitHub Commits]\n\n#figure(\n  #image("));
     }
 }

@@ -679,6 +679,8 @@ impl FolioShell {
                     .p_2()
                     .cursor_pointer()
                     .on_click(cx.listener(move |this, _, _, cx| {
+                        this.image_viewer_zoom = 1.0;
+                        this.image_viewer_pan = gpui_kit::gpui::Point::default();
                         this.preview_image_path = Some(abs_for_preview.clone());
                         cx.notify();
                     }))

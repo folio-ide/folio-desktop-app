@@ -289,7 +289,8 @@ pub fn parse_markdown_segments(source: &str) -> Vec<MarkdownSegment> {
             buf.clear();
             return;
         }
-        let cleaned = normalize_html_images(&strip_pandoc_image_attrs(&std::mem::take(buf)));
+        let isolated = folio_authoring::typst::isolate_standalone_image_lines(&std::mem::take(buf));
+        let cleaned = normalize_html_images(&strip_pandoc_image_attrs(&isolated));
         if centered {
             segments.push(MarkdownSegment::CenteredMarkdown(cleaned));
         } else {
