@@ -1706,3 +1706,37 @@ pub const PROVIDERS_OLLAMA_HINT: MessageKey = MessageKey::from_static("providers
 /// Local server base URL label.
 pub const PROVIDERS_LOCAL_URL_LABEL: MessageKey =
     MessageKey::from_static("providers.local_url_label");
+/// Local models: found title.
+pub const LOCAL_MODELS_FOUND_TITLE: MessageKey =
+    MessageKey::from_static("local.models_found_title");
+/// Local models: missing runner title.
+pub const LOCAL_MISSING_RUNNER_TITLE: MessageKey =
+    MessageKey::from_static("local.missing_runner_title");
+/// Local models: missing runner detail.
+pub const LOCAL_MISSING_RUNNER_DESC: MessageKey =
+    MessageKey::from_static("local.missing_runner_desc");
+/// Local models: runner not running title.
+pub const LOCAL_NOT_RUNNING_TITLE: MessageKey =
+    MessageKey::from_static("local.not_running_title");
+/// Local models: runner not running hint (Linux).
+pub const LOCAL_NOT_RUNNING_LINUX: MessageKey =
+    MessageKey::from_static("local.not_running_linux");
+/// Local models: runner not running hint (macOS).
+pub const LOCAL_NOT_RUNNING_MACOS: MessageKey =
+    MessageKey::from_static("local.not_running_macos");
+/// Local models: runner not running hint (Windows).
+pub const LOCAL_NOT_RUNNING_WINDOWS: MessageKey =
+    MessageKey::from_static("local.not_running_windows");
+/// Local models: search again button.
+pub const LOCAL_SEARCH_AGAIN_BTN: MessageKey = MessageKey::from_static("local.search_again_btn");
+/// Local models: processed locally badge.
+pub const LOCAL_PROCESSED_BADGE: MessageKey = MessageKey::from_static("local.processed_badge");
+/// Local models: model cannot edit files title.
+pub const LOCAL_NO_TOOLS_TITLE: MessageKey = MessageKey::from_static("local.no_tools_title");
+/// Local models: model cannot edit files detail.
+pub const LOCAL_NO_TOOLS_DESC: MessageKey = MessageKey::from_static("local.no_tools_desc");
+/// Local models: use chat-only model button.
+pub const LOCAL_NO_TOOLS_USE_BTN: MessageKey = MessageKey::from_static("local.no_tools_use_btn");
+/// Local models: pick another model button.
+pub const LOCAL_NO_TOOLS_OTHER_BTN: MessageKey =
+    MessageKey::from_static("local.no_tools_other_btn");

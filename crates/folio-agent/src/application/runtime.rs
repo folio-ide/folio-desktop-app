@@ -95,6 +95,11 @@ pub enum AgentEvent {
         /// Clean provider error message.
         reason: String,
     },
+    /// Selected local model does not support tool calling and can only converse.
+    LocalModelNoTools {
+        /// Local model name.
+        model: String,
+    },
     /// External ACP server requires trusting the workspace directory (e.g. Cursor ACP).
     AcpWorkspaceTrustRequired {
         /// Display name of the ACP agent.
@@ -234,6 +239,12 @@ pub fn run_agent_turn(
                 return;
             }
         };
+
+        if response.tools_unsupported {
+            let _ = event_tx.send(AgentEvent::LocalModelNoTools {
+                model: req.provider.model.clone(),
+            });
+        }
 
         if response.input_tokens > 0 || response.output_tokens > 0 {
             let _ = event_tx.send(AgentEvent::TokenUsage {

@@ -175,6 +175,7 @@ impl FolioShell {
             logout_menu_label: None,
             no_session_badge: None,
             balance_texts: None,
+            local_processed_badge: None,
         };
 
         let callbacks = Self::build_agent_panel_callbacks(cx);

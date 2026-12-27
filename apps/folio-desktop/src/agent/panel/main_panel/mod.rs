@@ -166,6 +166,22 @@ pub fn render_agent_panel<V: 'static>(
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(cx.theme().danger)
                         .child(b.badge.clone())
+                }))
+                .children(labels.local_processed_badge.clone().map(|badge| {
+                    div()
+                        .flex_shrink_0()
+                        .h_flex()
+                        .items_center()
+                        .gap_1()
+                        .px_1p5()
+                        .py_0p5()
+                        .rounded(cx.theme().radius)
+                        .bg(cx.theme().success.opacity(0.14))
+                        .text_size(px(10.0))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(cx.theme().success)
+                        .child(div().size(px(6.0)).rounded_full().bg(cx.theme().success))
+                        .child(badge)
                 })),
         )
         .child(

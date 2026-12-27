@@ -5,7 +5,7 @@ pub(crate) mod acp_card;
 use crate::agent::AgentSettingsTab;
 use crate::shell::settings::views::render_action_row;
 use crate::shell::FolioShell;
-use folio_agent::infrastructure::provider::AgentProviderKind;
+use folio_agent::infrastructure::provider::{AgentProviderKind, LocalRunnerStatus};
 use folio_settings::i18n::LocalizedMessage;
 use folio_settings::i18n::locales::keys;
 use gpui_kit::assets::IconName as LucideIcon;
@@ -369,9 +369,7 @@ impl FolioShell {
                                 menu = menu.item(PopupMenuItem::new(m.clone()).on_click(
                                     move |_, _, cx| {
                                         sh.update(cx, |this, cx| {
-                                            this.config.agent.model = m_sel.clone();
-                                            this.persist_config();
-                                            cx.notify();
+                                            this.select_local_model_with_check(m_sel.clone(), cx);
                                         });
                                     },
                                 ));
@@ -384,6 +382,192 @@ impl FolioShell {
             .children(key_row)
             .children((active_provider == AgentProviderKind::Ollama).then(|| {
                 let url_label = self.t(&LocalizedMessage::new(keys::PROVIDERS_LOCAL_URL_LABEL));
+                let search_again_lbl =
+                    self.t(&LocalizedMessage::new(keys::LOCAL_SEARCH_AGAIN_BTN));
+
+                let runner_card = match &self.local_runner_status {
+                    Some(LocalRunnerStatus::NotInstalled) => {
+                        let title = self.t(&LocalizedMessage::new(keys::LOCAL_MISSING_RUNNER_TITLE));
+                        let desc = self.t(&LocalizedMessage::new(keys::LOCAL_MISSING_RUNNER_DESC));
+                        Some(
+                            div()
+                                .w_full()
+                                .p_3()
+                                .rounded(cx.theme().radius_lg)
+                                .border_1()
+                                .border_color(cx.theme().border)
+                                .bg(cx.theme().background)
+                                .v_flex()
+                                .gap_2()
+                                .child(
+                                    div()
+                                        .h_flex()
+                                        .items_center()
+                                        .gap_2()
+                                        .text_xs()
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(cx.theme().foreground)
+                                        .child(Icon::new(LucideIcon::Info).xsmall())
+                                        .child(title),
+                                )
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(cx.theme().muted_foreground)
+                                        .child(desc),
+                                )
+                                .child(
+                                    div()
+                                        .h_flex()
+                                        .items_center()
+                                        .gap_2()
+                                        .child(
+                                            Button::new("local-missing-retry")
+                                                .outline()
+                                                .xsmall()
+                                                .label(search_again_lbl.clone())
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.refresh_agent_discovered_models(cx);
+                                                    cx.notify();
+                                                })),
+                                        )
+                                        .child(
+                                            Button::new("local-download-ollama")
+                                                .link()
+                                                .xsmall()
+                                                .icon(LucideIcon::ExternalLink)
+                                                .label("ollama.com/download")
+                                                .on_click(cx.listener(|_, _, _, cx| {
+                                                    cx.open_url("https://ollama.com/download");
+                                                })),
+                                        ),
+                                )
+                                .into_any_element(),
+                        )
+                    }
+                    Some(LocalRunnerStatus::NotRunning { runner }) => {
+                        let title = self.t(
+                            &LocalizedMessage::new(keys::LOCAL_NOT_RUNNING_TITLE)
+                                .with_arg("runner", runner.clone()),
+                        );
+                        let hint_key = if cfg!(target_os = "windows") {
+                            keys::LOCAL_NOT_RUNNING_WINDOWS
+                        } else if cfg!(target_os = "macos") {
+                            keys::LOCAL_NOT_RUNNING_MACOS
+                        } else {
+                            keys::LOCAL_NOT_RUNNING_LINUX
+                        };
+                        let desc = self.t(&LocalizedMessage::new(hint_key));
+                        Some(
+                            div()
+                                .w_full()
+                                .p_3()
+                                .rounded(cx.theme().radius_lg)
+                                .border_1()
+                                .border_color(cx.theme().warning.opacity(0.45))
+                                .bg(cx.theme().warning.opacity(0.10))
+                                .v_flex()
+                                .gap_2()
+                                .child(
+                                    div()
+                                        .h_flex()
+                                        .items_center()
+                                        .gap_2()
+                                        .text_xs()
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(cx.theme().warning)
+                                        .child(Icon::new(LucideIcon::TriangleAlert).xsmall())
+                                        .child(title),
+                                )
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(cx.theme().foreground)
+                                        .child(desc),
+                                )
+                                .child(
+                                    div().h_flex().child(
+                                        Button::new("local-stopped-retry")
+                                            .outline()
+                                            .xsmall()
+                                            .label(search_again_lbl.clone())
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.refresh_agent_discovered_models(cx);
+                                                cx.notify();
+                                            })),
+                                    ),
+                                )
+                                .into_any_element(),
+                        )
+                    }
+                    Some(LocalRunnerStatus::Running(models)) if !models.is_empty() => {
+                        let found_title = self.t(
+                            &LocalizedMessage::new(keys::LOCAL_MODELS_FOUND_TITLE)
+                                .with_arg("count", models.len().to_string()),
+                        );
+                        let active_m = self.config.agent.model.clone();
+                        let chips = models.iter().enumerate().map(|(ix, m)| {
+                            let is_active = *m == active_m;
+                            let m_click = m.clone();
+                            let btn = Button::new(("local-found-model", ix)).xsmall().label(m.clone());
+                            if is_active {
+                                btn.primary()
+                            } else {
+                                btn.outline()
+                            }
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.select_local_model_with_check(m_click.clone(), cx);
+                            }))
+                        });
+                        Some(
+                            div()
+                                .w_full()
+                                .v_flex()
+                                .gap_1p5()
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .text_color(cx.theme().foreground)
+                                        .child(found_title),
+                                )
+                                .child(div().w_full().h_flex().flex_wrap().gap_1p5().children(chips))
+                                .into_any_element(),
+                        )
+                    }
+                    _ => None,
+                };
+
+                let no_tools_banner = self.local_model_no_tools.as_ref().map(|m| {
+                    let t = self.t(
+                        &LocalizedMessage::new(keys::LOCAL_NO_TOOLS_TITLE)
+                            .with_arg("model", m.clone()),
+                    );
+                    let d = self.t(&LocalizedMessage::new(keys::LOCAL_NO_TOOLS_DESC));
+                    div()
+                        .w_full()
+                        .p_3()
+                        .rounded(cx.theme().radius_lg)
+                        .border_1()
+                        .border_color(cx.theme().warning.opacity(0.45))
+                        .bg(cx.theme().warning.opacity(0.10))
+                        .v_flex()
+                        .gap_1()
+                        .child(
+                            div()
+                                .text_xs()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(cx.theme().warning)
+                                .child(t),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(cx.theme().foreground)
+                                .child(d),
+                        )
+                });
+
                 div()
                     .w_full()
                     .v_flex()
@@ -401,6 +585,8 @@ impl FolioShell {
                             .text_color(cx.theme().muted_foreground)
                             .child(self.t(&LocalizedMessage::new(keys::PROVIDERS_OLLAMA_HINT))),
                     )
+                    .when_some(runner_card, |d, c| d.child(c))
+                    .when_some(no_tools_banner, |d, b| d.child(b))
             }));
 
         div()

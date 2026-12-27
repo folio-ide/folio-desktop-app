@@ -470,6 +470,10 @@ pub struct FolioShell {
     pub(crate) provider_key_errors: HashMap<String, String>,
     pub(crate) provider_validating: bool,
     pub(crate) pending_provider_toasts: std::collections::VecDeque<(bool, String, String)>,
+    pub(crate) local_runner_status:
+        Option<folio_agent::infrastructure::provider::LocalRunnerStatus>,
+    pub(crate) local_model_no_tools: Option<String>,
+    pub(crate) pending_local_no_tools_dialog: Option<String>,
     pub(crate) active_diff: Option<ActiveDiff>,
     pub(crate) diff_state: Entity<DiffState>,
     pub(crate) commit_input: Entity<InputState>,

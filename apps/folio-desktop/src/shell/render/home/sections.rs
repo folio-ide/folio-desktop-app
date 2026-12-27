@@ -1968,6 +1968,7 @@ impl FolioShell {
                                     folio_agent::infrastructure::provider::AgentProviderKind::Ollama
                                         .id()
                                         .clone_into(&mut this.config.agent.provider);
+                                    this.refresh_agent_discovered_models(cx);
                                     cx.notify();
                                 }))
                                 .child(
