@@ -536,7 +536,12 @@ impl FolioShell {
                 .iter()
                 .filter_map(|srv| {
                     if let Some(url) = &srv.url {
-                        Some(serde_json::json!({ "type": "http", "name": srv.name, "url": url }))
+                        Some(serde_json::json!({
+                            "type": "http",
+                            "name": srv.name,
+                            "url": url,
+                            "headers": []
+                        }))
                     } else {
                         srv.command.as_ref().map(|cmd| {
                             serde_json::json!({
@@ -559,6 +564,7 @@ impl FolioShell {
                 "type": "http",
                 "name": "folio-app",
                 "url": app_mcp.url,
+                "headers": [],
             }));
         }
         let additional_directories: Vec<PathBuf> = self
