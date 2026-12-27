@@ -36,6 +36,9 @@ pub struct AcpRegistryAgent {
     /// Optional source repository URL.
     #[serde(default)]
     pub repository: Option<String>,
+    /// Authors or publishers listed by the registry.
+    #[serde(default)]
+    pub authors: Vec<String>,
     /// Optional SVG icon URL from the ACP Registry.
     #[serde(default)]
     pub icon: Option<String>,
@@ -45,6 +48,9 @@ pub struct AcpRegistryAgent {
     /// License identifier.
     #[serde(default)]
     pub license: Option<String>,
+    /// Optional license or terms URL.
+    #[serde(default)]
+    pub license_url: Option<String>,
     /// Distribution channels (`binary`, `npx`, `uvx`).
     #[serde(default)]
     pub distribution: AcpDistribution,

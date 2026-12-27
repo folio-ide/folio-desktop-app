@@ -1428,3 +1428,131 @@ pub const ASSETS_DELETE_IN_USE_DETAIL: MessageKey =
     MessageKey::from_static("assets.delete.in_use_detail");
 /// Assets delete: confirm button.
 pub const ASSETS_DELETE_CONFIRM: MessageKey = MessageKey::from_static("assets.delete.confirm");
+
+/// Agents section: recommended heading.
+pub const AGENTS_RECOMMENDED_TITLE: MessageKey =
+    MessageKey::from_static("agents.recommended.title");
+/// Agents section: recommended subtitle when none installed.
+pub const AGENTS_RECOMMENDED_SUBTITLE: MessageKey =
+    MessageKey::from_static("agents.recommended.subtitle");
+/// Agents section: other ways to connect heading.
+pub const AGENTS_OTHER_WAYS_TITLE: MessageKey =
+    MessageKey::from_static("agents.other_ways.title");
+/// Agents section: API key option title.
+pub const AGENTS_OTHER_API_TITLE: MessageKey = MessageKey::from_static("agents.other_ways.api_title");
+/// Agents section: API key option description.
+pub const AGENTS_OTHER_API_DESC: MessageKey = MessageKey::from_static("agents.other_ways.api_desc");
+/// Agents section: local model option title.
+pub const AGENTS_OTHER_LOCAL_TITLE: MessageKey =
+    MessageKey::from_static("agents.other_ways.local_title");
+/// Agents section: local model option description.
+pub const AGENTS_OTHER_LOCAL_DESC: MessageKey =
+    MessageKey::from_static("agents.other_ways.local_desc");
+/// Agents section: compatible footer text.
+pub const AGENTS_CATALOG_COMPAT_FOOTER: MessageKey =
+    MessageKey::from_static("agents.catalog.compat_footer");
+/// Agents section: see all link.
+pub const AGENTS_CATALOG_SEE_ALL: MessageKey = MessageKey::from_static("agents.catalog.see_all");
+/// Agents section: hide all link.
+pub const AGENTS_CATALOG_HIDE_ALL: MessageKey = MessageKey::from_static("agents.catalog.hide_all");
+/// Agents catalog: filter all.
+pub const AGENTS_CATALOG_ALL: MessageKey = MessageKey::from_static("agents.catalog.all");
+/// Agents catalog: filter installed.
+pub const AGENTS_CATALOG_INSTALLED: MessageKey =
+    MessageKey::from_static("agents.catalog.installed");
+/// Agents catalog: filter not installed.
+pub const AGENTS_CATALOG_NOT_INSTALLED: MessageKey =
+    MessageKey::from_static("agents.catalog.not_installed");
+/// Agents catalog: summary counts.
+pub const AGENTS_CATALOG_SUMMARY: MessageKey = MessageKey::from_static("agents.catalog.summary");
+/// Agent install: button.
+pub const AGENTS_INSTALL_BTN: MessageKey = MessageKey::from_static("agents.install.btn");
+/// Agent install: confirm dialog title.
+pub const AGENTS_INSTALL_CONFIRM_TITLE: MessageKey =
+    MessageKey::from_static("agents.install.confirm_title");
+/// Agent install: confirm dialog body.
+pub const AGENTS_INSTALL_CONFIRM_DESC: MessageKey =
+    MessageKey::from_static("agents.install.confirm_desc");
+/// Agent install: no extra programs required.
+pub const AGENTS_INSTALL_NO_EXTRA: MessageKey =
+    MessageKey::from_static("agents.install.no_extra");
+/// Agent install: extra program required.
+pub const AGENTS_INSTALL_NEEDS_EXTRA: MessageKey =
+    MessageKey::from_static("agents.install.needs_extra");
+/// Agent install: accept and install button.
+pub const AGENTS_INSTALL_ACCEPT: MessageKey = MessageKey::from_static("agents.install.accept");
+/// Agent install: in progress status.
+pub const AGENTS_INSTALL_IN_PROGRESS: MessageKey =
+    MessageKey::from_static("agents.install.in_progress");
+/// Agent install: finished title.
+pub const AGENTS_INSTALL_DONE_TITLE: MessageKey =
+    MessageKey::from_static("agents.install.done_title");
+/// Agent install: finished detail.
+pub const AGENTS_INSTALL_DONE_DESC: MessageKey =
+    MessageKey::from_static("agents.install.done_desc");
+/// Agent install: interrupted title.
+pub const AGENTS_INSTALL_FAILED_TITLE: MessageKey =
+    MessageKey::from_static("agents.install.failed_title");
+/// Agent install: interrupted detail.
+pub const AGENTS_INSTALL_FAILED_DESC: MessageKey =
+    MessageKey::from_static("agents.install.failed_desc");
+/// Agent install: retry button.
+pub const AGENTS_INSTALL_RETRY: MessageKey = MessageKey::from_static("agents.install.retry");
+/// Agent uninstall: button.
+pub const AGENTS_UNINSTALL_BTN: MessageKey = MessageKey::from_static("agents.uninstall.btn");
+/// Agent uninstall: confirm title.
+pub const AGENTS_UNINSTALL_CONFIRM_TITLE: MessageKey =
+    MessageKey::from_static("agents.uninstall.confirm_title");
+/// Agent uninstall: confirm detail.
+pub const AGENTS_UNINSTALL_CONFIRM_DESC: MessageKey =
+    MessageKey::from_static("agents.uninstall.confirm_desc");
+/// Agent uninstall: finished title.
+pub const AGENTS_UNINSTALL_DONE_TITLE: MessageKey =
+    MessageKey::from_static("agents.uninstall.done_title");
+/// Agent uninstall: finished detail.
+pub const AGENTS_UNINSTALL_DONE_DESC: MessageKey =
+    MessageKey::from_static("agents.uninstall.done_desc");
+/// Agent author attribution.
+pub const AGENTS_BY_AUTHOR: MessageKey = MessageKey::from_static("agents.by_author");
+/// Agent update button label.
+pub const AGENTS_UPDATE_BTN: MessageKey = MessageKey::from_static("agents.update.btn");
+/// Agent open button label.
+pub const AGENTS_OPEN_BTN: MessageKey = MessageKey::from_static("agents.open.btn");
+/// Agent installed status badge.
+pub const AGENTS_INSTALLED_BADGE: MessageKey = MessageKey::from_static("agents.installed.badge");
+/// Agent update available badge.
+pub const AGENTS_UPDATE_AVAILABLE: MessageKey = MessageKey::from_static("agents.update.available");
+/// Agent website link button.
+pub const AGENTS_WEBSITE_BTN: MessageKey = MessageKey::from_static("agents.website.btn");
+/// Agent repository link button.
+pub const AGENTS_REPO_BTN: MessageKey = MessageKey::from_static("agents.repo.btn");
+/// Agent install stage: connecting.
+pub const AGENTS_INSTALL_STAGE_CONNECTING: MessageKey =
+    MessageKey::from_static("agents.install.stage_connecting");
+/// Agent install stage: downloading with known total.
+pub const AGENTS_INSTALL_STAGE_DOWNLOADING: MessageKey =
+    MessageKey::from_static("agents.install.stage_downloading");
+/// Agent install stage: downloading with unknown total.
+pub const AGENTS_INSTALL_STAGE_DOWNLOADING_UNKNOWN: MessageKey =
+    MessageKey::from_static("agents.install.stage_downloading_unknown");
+/// Agent install stage: extracting.
+pub const AGENTS_INSTALL_STAGE_EXTRACTING: MessageKey =
+    MessageKey::from_static("agents.install.stage_extracting");
+/// Agent install stage: verifying.
+pub const AGENTS_INSTALL_STAGE_VERIFYING: MessageKey =
+    MessageKey::from_static("agents.install.stage_verifying");
+/// All compatible agents view title.
+pub const AGENTS_CATALOG_TITLE: MessageKey = MessageKey::from_static("agents.catalog.title");
+/// Back button from all compatible agents view.
+pub const AGENTS_CATALOG_BACK: MessageKey = MessageKey::from_static("agents.catalog.back");
+/// Agent install: cancel button.
+pub const AGENTS_INSTALL_CANCEL: MessageKey = MessageKey::from_static("agents.install.cancel");
+/// Agent install: cancelled reason.
+pub const AGENTS_INSTALL_CANCELLED: MessageKey =
+    MessageKey::from_static("agents.install.cancelled");
+/// Agent uninstall: confirm detail with freed size.
+pub const AGENTS_UNINSTALL_CONFIRM_DESC_SIZE: MessageKey =
+    MessageKey::from_static("agents.uninstall.confirm_desc_size");
+/// Agent uninstall: finished detail with freed size.
+pub const AGENTS_UNINSTALL_DONE_DESC_SIZE: MessageKey =
+    MessageKey::from_static("agents.uninstall.done_desc_size");

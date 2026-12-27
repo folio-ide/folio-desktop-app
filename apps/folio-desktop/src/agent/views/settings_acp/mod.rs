@@ -4,6 +4,8 @@ mod options_card;
 
 use crate::shell::FolioShell;
 use folio_extensions::infrastructure::acp_registry::AcpRegistryAgent;
+use folio_settings::i18n::LocalizedMessage;
+use folio_settings::i18n::locales::keys;
 use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -123,9 +125,13 @@ impl FolioShell {
                         div()
                             .text_xs()
                             .text_color(cx.theme().muted_foreground)
-                            .child(format!(
-                                "{total_count} official ACP agents · {installed_count} installed"
-                            )),
+                            .child(
+                                self.t(
+                                    &LocalizedMessage::new(keys::AGENTS_CATALOG_SUMMARY)
+                                        .with_arg("total", total_count as i64)
+                                        .with_arg("installed", installed_count as i64),
+                                ),
+                            ),
                     )
                     .child(refresh_btn),
             )
@@ -172,7 +178,7 @@ impl FolioShell {
                                     Button::new("acp-filter-all").outline()
                                 }
                                 .small()
-                                .label("All")
+                                .label(self.t(&LocalizedMessage::new(keys::AGENTS_CATALOG_ALL)))
                                 .on_click(cx.listener(
                                     |this, _, _, cx| {
                                         this.acp_registry_only_installed = None;
@@ -187,7 +193,7 @@ impl FolioShell {
                                     Button::new("acp-filter-installed").outline()
                                 }
                                 .small()
-                                .label("Installed")
+                                .label(self.t(&LocalizedMessage::new(keys::AGENTS_CATALOG_INSTALLED)))
                                 .on_click(cx.listener(
                                     |this, _, _, cx| {
                                         this.acp_registry_only_installed = Some(true);
@@ -202,7 +208,9 @@ impl FolioShell {
                                     Button::new("acp-filter-available").outline()
                                 }
                                 .small()
-                                .label("Not Installed")
+                                .label(
+                                    self.t(&LocalizedMessage::new(keys::AGENTS_CATALOG_NOT_INSTALLED)),
+                                )
                                 .on_click(cx.listener(
                                     |this, _, _, cx| {
                                         this.acp_registry_only_installed = Some(false);

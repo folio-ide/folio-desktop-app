@@ -696,7 +696,7 @@ fn render_project_action_row(
         )
 }
 
-fn render_agent_kind_icon(kind: &ThreadKind, size_px: f32, cx: &App) -> AnyElement {
+pub(super) fn render_agent_kind_icon(kind: &ThreadKind, size_px: f32, cx: &App) -> AnyElement {
     match kind {
         ThreadKind::AcpAgent { id, .. } => acp_agent_icon_element(id, size_px, cx),
         ThreadKind::FolioAgent => Icon::new(LucideIcon::Bot)
