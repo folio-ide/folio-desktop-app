@@ -61,6 +61,7 @@ use crate::vcs::{ActiveDiff, CommitDiffStatus, GitChartKind, GitSidebarTab};
 
 #[path = "../settings/mod.rs"]
 pub(crate) mod settings;
+pub(crate) mod async_task;
 use settings::{FontPickerTarget, UiLocale};
 use crate::authoring::project_search::SearchMatch;
 use crate::shell::settings::views::{AppearanceSubSection, SettingsCategory};

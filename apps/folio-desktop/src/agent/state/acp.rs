@@ -462,67 +462,48 @@ impl FolioShell {
             return;
         };
         self.agent_panel.acp_quota_loading = true;
-        let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            let _ = tx.send(fetch_antigravity_usage(&cmd.program));
-        });
-        cx.spawn(async move |this, cx| {
-            let result = cx
-                .background_executor()
-                .spawn(async move { rx.recv() })
-                .await;
-            if let Ok(snapshot) = result {
-                let _ = this.update(cx, |shell, cx| {
-                    shell.agent_panel.acp_quota_loading = false;
-                    if let Some(snap) = snapshot {
-                        shell.agent_panel.acp_quota = Some(snap);
-                    }
-                    cx.notify();
-                });
-            }
-        })
-        .detach();
+        crate::shell::async_task::spawn_blocking(
+            cx,
+            move || fetch_antigravity_usage(&cmd.program),
+            |shell, snapshot, _| {
+                shell.agent_panel.acp_quota_loading = false;
+                if let Some(snap) = snapshot {
+                    shell.agent_panel.acp_quota = Some(snap);
+                }
+            },
+        );
     }
 
     pub(crate) fn refresh_acp_registry(cx: &mut Context<Self>) {
-        let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            let res = fetch_acp_registry().map(|manifest| {
-                cache_acp_registry_icons(&manifest.agents);
-                let versions: std::collections::BTreeMap<String, String> = manifest
-                    .agents
-                    .iter()
-                    .filter_map(|a| installed_acp_version(a).map(|v| (a.id.clone(), v)))
-                    .collect();
-                let installed: BTreeSet<String> = versions.keys().cloned().collect();
-                (manifest.agents, installed, versions)
-            });
-            let _ = tx.send(res);
-        });
-        cx.spawn(async move |this, cx| {
-            let result = cx
-                .background_executor()
-                .spawn(async move { rx.recv() })
-                .await;
-            if let Ok(res) = result {
-                let _ = this.update(cx, |shell, cx| {
-                    shell.acp_refreshing = false;
-                    match res {
-                        Ok((agents, installed, versions)) => {
-                            shell.agent_panel.acp_registry = agents;
-                            shell.agent_panel.installed_acp_ids = installed;
-                            shell.agent_panel.installed_acp_versions = versions;
-                            shell.acp_registry_status = None;
-                        }
-                        Err(err) => {
-                            shell.acp_registry_status = Some(err.to_string());
-                        }
+        crate::shell::async_task::spawn_blocking(
+            cx,
+            || {
+                fetch_acp_registry().map(|manifest| {
+                    cache_acp_registry_icons(&manifest.agents);
+                    let versions: std::collections::BTreeMap<String, String> = manifest
+                        .agents
+                        .iter()
+                        .filter_map(|a| installed_acp_version(a).map(|v| (a.id.clone(), v)))
+                        .collect();
+                    let installed: BTreeSet<String> = versions.keys().cloned().collect();
+                    (manifest.agents, installed, versions)
+                })
+            },
+            |shell, res, _| {
+                shell.acp_refreshing = false;
+                match res {
+                    Ok((agents, installed, versions)) => {
+                        shell.agent_panel.acp_registry = agents;
+                        shell.agent_panel.installed_acp_ids = installed;
+                        shell.agent_panel.installed_acp_versions = versions;
+                        shell.acp_registry_status = None;
                     }
-                    cx.notify();
-                });
-            }
-        })
-        .detach();
+                    Err(err) => {
+                        shell.acp_registry_status = Some(err.to_string());
+                    }
+                }
+            },
+        );
     }
 
     pub(crate) fn request_install_acp_agent(
