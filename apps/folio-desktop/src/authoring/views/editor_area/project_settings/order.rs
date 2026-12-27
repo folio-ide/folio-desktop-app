@@ -32,12 +32,12 @@ impl FolioShell {
     }
 
     pub(crate) fn reload_project_order_items(&mut self) {
-        self.project_files_dirty = false;
-        self.project_files_highlight = None;
-        self.project_files_pending_note = None;
+        self.project_files.dirty = false;
+        self.project_files.highlight = None;
+        self.project_files.pending_note = None;
 
         let Some(ws) = self.workspace.as_ref() else {
-            self.project_files_items.clear();
+            self.project_files.items.clear();
             return;
         };
 
@@ -73,7 +73,7 @@ impl FolioShell {
             }
         }
 
-        self.project_files_items = items;
+        self.project_files.items = items;
     }
 
     pub(super) fn move_project_order_item(
@@ -82,25 +82,25 @@ impl FolioShell {
         to_idx: usize,
         cx: &mut Context<Self>,
     ) {
-        if from_idx >= self.project_files_items.len()
-            || to_idx >= self.project_files_items.len()
+        if from_idx >= self.project_files.items.len()
+            || to_idx >= self.project_files.items.len()
             || from_idx == to_idx
         {
             return;
         }
-        let item = self.project_files_items.remove(from_idx);
+        let item = self.project_files.items.remove(from_idx);
         let moved_title = item.display_title.clone();
         let moved_rel = item.rel_path.clone();
-        self.project_files_items.insert(to_idx, item);
+        self.project_files.items.insert(to_idx, item);
 
         let next_title = self
-            .project_files_items
+            .project_files.items
             .get(to_idx + 1)
             .map(|n| n.display_title.clone());
 
-        self.project_files_dirty = true;
-        self.project_files_highlight = Some(moved_rel);
-        self.project_files_pending_note = Some(if let Some(target) = next_title {
+        self.project_files.dirty = true;
+        self.project_files.highlight = Some(moved_rel);
+        self.project_files.pending_note = Some(if let Some(target) = next_title {
             self.t(
                 &LocalizedMessage::new(keys::PROJ_FILES_PENDING_BEFORE)
                     .with_arg("moved", moved_title)
@@ -120,14 +120,14 @@ impl FolioShell {
         included: bool,
         cx: &mut Context<Self>,
     ) {
-        let Some(item) = self.project_files_items.get_mut(idx) else {
+        let Some(item) = self.project_files.items.get_mut(idx) else {
             return;
         };
         item.included = included;
-        self.project_files_highlight = Some(item.rel_path.clone());
-        self.project_files_dirty = true;
-        if self.project_files_pending_note.is_none() {
-            self.project_files_pending_note = Some(
+        self.project_files.highlight = Some(item.rel_path.clone());
+        self.project_files.dirty = true;
+        if self.project_files.pending_note.is_none() {
+            self.project_files.pending_note = Some(
                 self.t(&LocalizedMessage::new(keys::PROJ_FILES_PENDING_TITLE))
                     .to_string(),
             );
@@ -142,21 +142,21 @@ impl FolioShell {
         let root = ws.root().to_path_buf();
         let mut manifest = PdfProjectConfig::load_for_workspace(&root).unwrap_or_default();
         let prev_files = manifest.files.clone();
-        let summary = self.project_files_pending_note.clone().unwrap_or_else(|| {
+        let summary = self.project_files.pending_note.clone().unwrap_or_else(|| {
             self.t(&LocalizedMessage::new(keys::PROJ_FILES_PENDING_TITLE))
                 .to_string()
         });
         manifest.files = self
-            .project_files_items
+            .project_files.items
             .iter()
             .filter(|item| item.included)
             .map(|item| item.rel_path.clone())
             .collect();
         let _ = manifest.save_for_workspace(&root);
 
-        self.project_files_dirty = false;
-        self.project_files_pending_note = None;
-        self.project_files_highlight = None;
+        self.project_files.dirty = false;
+        self.project_files.pending_note = None;
+        self.project_files.highlight = None;
         self.prepare_pdf_bundle_state();
         self.push_order_applied_notification(&summary, prev_files, window, cx);
         cx.notify();
@@ -174,19 +174,19 @@ impl FolioShell {
         let mut manifest = PdfProjectConfig::load_for_workspace(&root).unwrap_or_default();
         let prev_files = manifest.files.clone();
 
-        self.project_files_items
+        self.project_files.items
             .sort_by(|a, b| compare_by_part_and_name(&a.rel_path, &b.rel_path));
         manifest.files = self
-            .project_files_items
+            .project_files.items
             .iter()
             .filter(|item| item.included)
             .map(|item| item.rel_path.clone())
             .collect();
         let _ = manifest.save_for_workspace(&root);
 
-        self.project_files_dirty = false;
-        self.project_files_pending_note = None;
-        self.project_files_highlight = None;
+        self.project_files.dirty = false;
+        self.project_files.pending_note = None;
+        self.project_files.highlight = None;
         self.prepare_pdf_bundle_state();
         let summary = self
             .t(&LocalizedMessage::new(keys::PROJ_FILES_RESET_ALPHA))
@@ -331,24 +331,24 @@ impl FolioShell {
                         let rel = rel_path.to_string_lossy().replace('\\', "/");
                         if is_orderable_doc_path(&rel) {
                             if let Some(existing) = shell
-                                .project_files_items
+                                .project_files.items
                                 .iter_mut()
                                 .find(|item| item.rel_path == rel)
                             {
                                 existing.included = true;
                             } else {
                                 shell
-                                    .project_files_items
+                                    .project_files.items
                                     .push(build_order_item(&root, &rel, true));
                             }
-                            shell.project_files_highlight = Some(rel);
+                            shell.project_files.highlight = Some(rel);
                             added_any = true;
                         }
                     }
                 }
                 if added_any {
-                    shell.project_files_dirty = true;
-                    shell.project_files_pending_note = Some(
+                    shell.project_files.dirty = true;
+                    shell.project_files.pending_note = Some(
                         shell
                             .t(&LocalizedMessage::new(keys::PROJ_FILES_PENDING_TITLE))
                             .to_string(),

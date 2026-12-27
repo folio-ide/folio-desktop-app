@@ -76,9 +76,9 @@ impl FolioShell {
         let subtitle = self.t(&LocalizedMessage::new(keys::PROJ_FILES_SUBTITLE));
         let add_lbl = self.t(&LocalizedMessage::new(keys::PROJ_FILES_ADD_FILE));
 
-        let pending_banner = self.project_files_dirty.then(|| {
+        let pending_banner = self.project_files.dirty.then(|| {
             let note = self
-                .project_files_pending_note
+                .project_files.pending_note
                 .clone()
                 .unwrap_or_else(|| {
                     self.t(&LocalizedMessage::new(keys::PROJ_FILES_PENDING_TITLE))
@@ -157,7 +157,7 @@ impl FolioShell {
         });
 
         let mut groups: Vec<(String, Vec<(usize, &ProjectOrderFileItem)>)> = Vec::new();
-        for (idx, item) in self.project_files_items.iter().enumerate() {
+        for (idx, item) in self.project_files.items.iter().enumerate() {
             if let Some((_, list)) = groups.iter_mut().find(|(f, _)| f == &item.folder) {
                 list.push((idx, item));
             } else {
@@ -232,7 +232,7 @@ impl FolioShell {
                     SharedString::from("—")
                 };
                 let is_highlighted =
-                    self.project_files_highlight.as_deref() == Some(item.rel_path.as_str());
+                    self.project_files.highlight.as_deref() == Some(item.rel_path.as_str());
                 let drag_payload = DraggedOrderFile {
                     index: idx,
                     file_name: item.file_name.clone(),
@@ -325,8 +325,8 @@ impl FolioShell {
             sections_col = sections_col.child(card);
         }
 
-        let manual_order_card = (!self.project_files_dirty
-            && is_manual_order(&self.project_files_items))
+        let manual_order_card = (!self.project_files.dirty
+            && is_manual_order(&self.project_files.items))
         .then(|| {
             let order_title = self.t(&LocalizedMessage::new(keys::PROJ_FILES_MANUAL_ORDER_TITLE));
             let order_desc = self.t(&LocalizedMessage::new(keys::PROJ_FILES_MANUAL_ORDER_DESC));

@@ -342,10 +342,7 @@ impl FolioShell {
         self.doc_viewer_open = false;
         self.diagrams_studio_open = false;
         self.project_settings_open = false;
-        self.project_files_items.clear();
-        self.project_files_dirty = false;
-        self.project_files_highlight = None;
-        self.project_files_pending_note = None;
+        self.project_files.reset();
         self.pdf_studio.open = false;
         self.diagrams_preview_path = None;
         self.diagrams_preview_dims = None;

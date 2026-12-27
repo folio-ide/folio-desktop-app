@@ -63,38 +63,13 @@ use crate::vcs::{ActiveDiff, CommitDiffStatus, GitChartKind, GitSidebarTab};
 pub(crate) mod settings;
 pub(crate) mod async_task;
 pub(crate) mod notifications;
+mod types;
+pub(crate) use types::{ExplorerPromptKind, HomeSection, SidebarMode};
 use settings::{FontPickerTarget, UiLocale};
 use crate::authoring::project_search::SearchMatch;
 use crate::shell::settings::views::{AppearanceSubSection, SettingsCategory};
 use crate::terminal::BottomTerminalTab;
 use crate::terminal::pty::PtyTerminalSession;
-
-/// Active view shown inside the left sidebar.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum SidebarMode {
-    Explorer,
-    Search,
-    SourceControl,
-}
-
-#[derive(Debug, Clone)]
-pub(crate) enum ExplorerPromptKind {
-    NewFile { parent_dir: PathBuf },
-    NewFolder { parent_dir: PathBuf },
-    Rename { target: PathBuf, is_dir: bool },
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(crate) enum HomeSection {
-    #[default]
-    Compose,
-    Projects,
-    NewProject,
-    ConvertFolder,
-    DocumentProposal,
-    Styles,
-    Agents,
-}
 
 #[expect(clippy::struct_excessive_bools)]
 pub struct FolioShell {
@@ -179,10 +154,7 @@ pub struct FolioShell {
     pub(crate) diagrams_saved_preview_dims: Option<(f32, f32)>,
     pub(crate) diagrams_saved_zoom_pct: u16,
     pub(crate) project_settings_open: bool,
-    pub(crate) project_files_items: Vec<crate::authoring::views::editor_area::ProjectOrderFileItem>,
-    pub(crate) project_files_dirty: bool,
-    pub(crate) project_files_highlight: Option<String>,
-    pub(crate) project_files_pending_note: Option<String>,
+    pub(crate) project_files: crate::authoring::views::editor_area::ProjectFilesState,
     pub(crate) diagrams_rendering: bool,
     pub(crate) diagrams_error: Option<String>,
     pub(crate) diagrams_status_note: Option<String>,

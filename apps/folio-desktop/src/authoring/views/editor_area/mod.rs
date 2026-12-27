@@ -14,7 +14,7 @@ pub(crate) use self::assets_catalog::{
 pub(crate) use self::bibliography_studio::BibFilter;
 pub(crate) use self::diagrams_studio::{DiagramKind, DiagramOutputFormat, DiagramsRightTab};
 pub(crate) use self::project_settings::{
-    ProjectOrderFileItem, compare_by_part_and_name, describe_uncommitted_order_change,
+    ProjectFilesState, compare_by_part_and_name, describe_uncommitted_order_change,
 };
 use crate::authoring::pane_tree::PaneTab;
 use crate::authoring::preview::render_preview_pane;
