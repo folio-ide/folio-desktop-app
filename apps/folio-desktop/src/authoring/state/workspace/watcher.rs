@@ -17,8 +17,8 @@ use gpui_kit::component::notification::Notification;
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::gpui::{
-    Context, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    SharedString, Styled as _, Window, div, px,
+    Context, FontWeight, InteractiveElement as _, ParentElement as _,
+    Styled as _, Window, div, px,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use std::collections::BTreeSet;
