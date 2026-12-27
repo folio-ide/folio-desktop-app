@@ -115,6 +115,12 @@ impl FolioShell {
             return;
         }
 
+        {
+            let thread = self.agent_panel.current_thread_mut();
+            thread.pending_provider_retry_prompt = Some((prompt.clone(), attached_files.clone()));
+            thread.provider_balance_error = None;
+        }
+
         let extra_context = self.build_agent_extra_context(cx);
         self.agent_panel.attach_diagnostics = false;
         self.agent_panel.attach_selection = false;
@@ -338,6 +344,34 @@ impl FolioShell {
                     self.pending_acp_auth_toasts
                         .push_back(crate::agent::panel::AcpAuthToast::LoggedOut(agent_name));
                 }
+                AgentEvent::ProviderAuthOrBalanceError {
+                    provider_name,
+                    kind: _,
+                    reason,
+                } => {
+                    let preserved = {
+                        let thread = self.agent_panel.current_thread_mut();
+                        thread.provider_balance_error = Some((provider_name, reason));
+                        if let Some((saved_prompt, saved_files)) =
+                            thread.pending_provider_retry_prompt.take()
+                        {
+                            if matches!(
+                                thread.entries.last(),
+                                Some(AgentChatEntry::User { text, .. }) if text == &saved_prompt
+                            ) {
+                                thread.entries.pop();
+                            }
+                            Some((saved_prompt, saved_files))
+                        } else {
+                            None
+                        }
+                    };
+                    if let Some(preserved) = preserved {
+                        self.pending_restore_agent_prompt = Some(preserved);
+                    }
+                    self.agent_panel.running = false;
+                    finished = true;
+                }
                 AgentEvent::AcpWorkspaceTrustRequired {
                     agent_name,
                     workspace_path,
@@ -437,6 +471,8 @@ impl FolioShell {
                     let thread = self.agent_panel.current_thread_mut();
                     thread.last_worked_secs = worked;
                     thread.pending_auth_retry_prompt = None;
+                    thread.pending_provider_retry_prompt = None;
+                    thread.provider_balance_error = None;
                     for entry in &mut thread.entries {
                         if let AgentChatEntry::ToolCall { ok, .. } = entry
                             && ok.is_none()

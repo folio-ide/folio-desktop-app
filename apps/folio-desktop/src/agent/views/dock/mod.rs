@@ -101,6 +101,26 @@ impl FolioShell {
         })
     }
 
+    pub(crate) fn provider_balance_texts(
+        &self,
+    ) -> Option<crate::agent::panel::ProviderBalanceTexts> {
+        let thread = self.agent_panel.current_thread()?;
+        let (provider_name, reason) = thread.provider_balance_error.as_ref()?;
+        Some(crate::agent::panel::ProviderBalanceTexts {
+            badge: self.t(&LocalizedMessage::new(keys::PROVIDERS_NO_BALANCE_BADGE)),
+            title: self.t(
+                &LocalizedMessage::new(keys::PROVIDERS_NO_BALANCE_TITLE)
+                    .with_arg("provider", provider_name.clone()),
+            ),
+            desc: self.t(
+                &LocalizedMessage::new(keys::PROVIDERS_NO_BALANCE_DESC)
+                    .with_arg("reason", reason.clone()),
+            ),
+            retry_btn: self.t(&LocalizedMessage::new(keys::AGENTS_INSTALL_RETRY)),
+            change_model_btn: self.t(&LocalizedMessage::new(keys::PROVIDERS_CHANGE_MODEL_BTN)),
+        })
+    }
+
     pub(crate) fn render_agent_dock(
         &mut self,
         window: &mut Window,
@@ -133,6 +153,7 @@ impl FolioShell {
             auth_texts: self.acp_auth_texts(),
             logout_menu_label,
             no_session_badge,
+            balance_texts: self.provider_balance_texts(),
         };
         let workspace_files: Vec<PathBuf> = self
             .workspace

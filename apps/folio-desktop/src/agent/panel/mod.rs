@@ -15,5 +15,5 @@ pub use popovers::{MentionItemKind, filtered_mention_items, filtered_slash_comma
 pub use threads_sidebar::render_threads_sidebar_panel;
 pub use types::{
     AcpAuthTexts, AcpAuthToast, AgentChatEntry, AgentPanelCallbacks, AgentPanelLabels,
-    AgentPanelState, AgentThread,
+    AgentPanelState, AgentThread, ProviderBalanceTexts,
 };

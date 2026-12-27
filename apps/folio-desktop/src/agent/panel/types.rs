@@ -87,6 +87,10 @@ pub struct AgentThread {
     pub acp_auth_awaiting_session: bool,
     /// Message preserved if the session expired mid-send `(prompt, attached_files)`.
     pub pending_auth_retry_prompt: Option<(String, Vec<PathBuf>)>,
+    /// Provider auth/balance error `(provider_name, reason)` shown in the feed.
+    pub provider_balance_error: Option<(String, String)>,
+    /// Message preserved if a provider turn failed due to balance/key `(prompt, attached_files)`.
+    pub pending_provider_retry_prompt: Option<(String, Vec<PathBuf>)>,
     /// Pending ACP workspace trust prompt `(agent_name, workspace_path)`.
     pub acp_trust_prompt: Option<(String, String)>,
     /// Whether an ACP session handshake is currently in flight.
@@ -145,6 +149,8 @@ impl AgentThread {
             acp_auth_error: None,
             acp_auth_awaiting_session: false,
             pending_auth_retry_prompt: None,
+            provider_balance_error: None,
+            pending_provider_retry_prompt: None,
             acp_trust_prompt: None,
             acp_connecting: false,
             acp_models: Vec::new(),
@@ -334,6 +340,21 @@ pub struct AcpAuthTexts {
     pub error_banner: Option<SharedString>,
 }
 
+/// Localized texts for the provider insufficient-balance / invalid-key card.
+#[derive(Debug, Clone)]
+pub struct ProviderBalanceTexts {
+    /// Header badge label (`Sin saldo`).
+    pub badge: SharedString,
+    /// Card title (`Anthropic no respondió por falta de saldo`).
+    pub title: SharedString,
+    /// Card subtitle with provider reason and preserved-message note.
+    pub desc: SharedString,
+    /// Retry button label.
+    pub retry_btn: SharedString,
+    /// Change model button label.
+    pub change_model_btn: SharedString,
+}
+
 /// Localized labels passed to [`render_agent_panel`].
 pub struct AgentPanelLabels {
     /// Panel title.
@@ -350,6 +371,8 @@ pub struct AgentPanelLabels {
     pub logout_menu_label: Option<SharedString>,
     /// Localized amber badge shown when the active agent session is signed out / expired.
     pub no_session_badge: Option<SharedString>,
+    /// Localized provider balance/key error card and header badge.
+    pub balance_texts: Option<ProviderBalanceTexts>,
 }
 
 /// Typed click callback for Agent Panel actions.
