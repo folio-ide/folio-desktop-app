@@ -5,17 +5,17 @@ mod lazy_pdf;
 mod media;
 
 use crate::authoring::preview::{
-    MarkdownSegment, PreviewContent, PreviewImageContext,
+    MarkdownSegment, PreviewContent,
     extract_remote_image_urls, parse_markdown_segments,
 };
 use crate::shell::FolioShell;
 use folio_authoring::typst::{
-    TypstCliEngine, discover_style_template, pandoc_markdown_to_typst, wrap_chapter_with_style,
+    discover_style_template, pandoc_markdown_to_typst, wrap_chapter_with_style,
 };
 use folio_extensions::infrastructure::engine_registry::find_engine_for_extension;
 use folio_intelligence::analyzer::default_analyzer;
 use folio_kernel::{
-    Analyzer as _, DocumentEngine, DocumentFormat, DocumentId, DocumentSnapshot,
+    Analyzer as _, DocumentFormat, DocumentId, DocumentSnapshot,
     WorkspaceFileResolver,
 };
 use gpui_kit::gpui::Context;
