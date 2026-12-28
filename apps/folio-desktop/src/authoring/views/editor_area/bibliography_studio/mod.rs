@@ -26,6 +26,25 @@ pub(crate) enum BibFilter {
     Uncited,
 }
 
+/// State for the Bibliography Studio view and `references.bib` backup prompt.
+pub(crate) struct BibliographyState {
+    pub(crate) open: bool,
+    pub(crate) filter: BibFilter,
+    pub(crate) search_input: Option<gpui_kit::gpui::Entity<InputState>>,
+    pub(crate) backup_prompted: bool,
+}
+
+impl Default for BibliographyState {
+    fn default() -> Self {
+        Self {
+            open: false,
+            filter: BibFilter::All,
+            search_input: None,
+            backup_prompted: false,
+        }
+    }
+}
+
 impl FolioShell {
     pub(crate) fn open_bibliography_studio(
         &mut self,
@@ -37,10 +56,10 @@ impl FolioShell {
         self.assets_catalog.open = false;
         self.diagrams.open = false;
         self.doc_viewer.open = false;
-        self.bibliography_studio_open = true;
-        if self.bib_search_input.is_none() {
+        self.bibliography.open = true;
+        if self.bibliography.search_input.is_none() {
             let ph = self.t(&LocalizedMessage::new(keys::BIB_STUDIO_SEARCH_PLACEHOLDER));
-            self.bib_search_input = Some(cx.new(|cx| InputState::new(window, cx).placeholder(ph)));
+            self.bibliography.search_input = Some(cx.new(|cx| InputState::new(window, cx).placeholder(ph)));
         }
         cx.notify();
     }
@@ -57,13 +76,13 @@ impl FolioShell {
         let uncited_count = total_count.saturating_sub(cited_count);
 
         let query = self
-            .bib_search_input
+            .bibliography.search_input
             .as_ref()
             .map(|inp| inp.read(cx).value().trim().to_ascii_lowercase())
             .unwrap_or_default();
         let filtered: Vec<BibSourceRow> = rows
             .into_iter()
-            .filter(|row| match self.bib_filter {
+            .filter(|row| match self.bibliography.filter {
                 BibFilter::All => true,
                 BibFilter::Cited => row.cite_count > 0,
                 BibFilter::Uncited => row.cite_count == 0,
@@ -96,7 +115,7 @@ impl FolioShell {
             &LocalizedMessage::new(keys::BIB_STUDIO_FILTER_UNCITED)
                 .with_arg("count", uncited_count as i64),
         );
-        let selected_tab = match self.bib_filter {
+        let selected_tab = match self.bibliography.filter {
             BibFilter::All => 0,
             BibFilter::Cited => 1,
             BibFilter::Uncited => 2,
@@ -147,7 +166,7 @@ impl FolioShell {
             );
 
         let mut filter_bar = h_flex().w_full().items_center().gap(px(12.));
-        if let Some(search_inp) = self.bib_search_input.as_ref() {
+        if let Some(search_inp) = self.bibliography.search_input.as_ref() {
             filter_bar = filter_bar.child(
                 div().w(px(280.)).child(
                     Input::new(search_inp)
@@ -161,7 +180,7 @@ impl FolioShell {
                 .segmented()
                 .selected_index(selected_tab)
                 .on_click(cx.listener(|this, idx: &usize, _, cx| {
-                    this.bib_filter = match *idx {
+                    this.bibliography.filter = match *idx {
                         1 => BibFilter::Cited,
                         2 => BibFilter::Uncited,
                         _ => BibFilter::All,

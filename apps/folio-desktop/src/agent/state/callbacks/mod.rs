@@ -574,7 +574,7 @@ impl FolioShell {
             })),
             send_terminal_ctrl_c: Box::new(cx.listener(|this, _, _, cx| {
                 if let Some(tid) = this.agent_panel.current_thread().map(|t| t.id.clone())
-                    && let Some(s) = this.pty_sessions.get_mut(&tid)
+                    && let Some(s) = this.terminal.pty_sessions.get_mut(&tid)
                 {
                     s.write_bytes(b"\x03");
                     cx.notify();

@@ -145,11 +145,7 @@ impl FolioShell {
             proposal_missing_style: None,
             proposal_error: None,
             proposal_preview_tree: cx.new(|cx| gpui_kit::component::tree::TreeState::new(cx)),
-            terminal_open: false,
-            terminal_zoomed: false,
-            bottom_terminals: Vec::new(),
-            active_bottom_terminal: 0,
-            next_terminal_seq: 0,
+            terminal: crate::terminal::TerminalState::default(),
             pdf_studio: {
                 let mut st = PdfStudioState::new();
                 st.design_catalog.clone_from(&ext.design_catalog);
@@ -161,9 +157,7 @@ impl FolioShell {
                 agent.assets_filter_sub,
                 cx,
             ),
-            bibliography_studio_open: false,
-            bib_filter: crate::authoring::views::editor_area::BibFilter::All,
-            bib_search_input: None,
+            bibliography: crate::authoring::views::editor_area::BibliographyState::default(),
             hovered_editor_image_preview: None,
             diagrams: crate::authoring::views::editor_area::DiagramsStudioState::new(
                 agent.diagrams_source_input,
@@ -174,7 +168,6 @@ impl FolioShell {
             agent_panel: AgentPanelState::default(),
             agent_scroller: cx.new(|cx| MessageScrollerState::new(0, cx)),
             agent_scroller_sync: (String::new(), 0, 0),
-            pty_sessions: HashMap::new(),
             acp_sessions: HashMap::new(),
             agent_prompt_input: agent.agent_prompt_input,
             _agent_prompt_sub: agent.agent_prompt_sub,
@@ -431,7 +424,6 @@ impl FolioShell {
             pending_image_issue_toasts: VecDeque::new(),
             notified_citation_keys: std::collections::HashSet::new(),
             pending_citation_toasts: VecDeque::new(),
-            bib_backup_prompted: false,
             home_agents_show_all: false,
             pending_acp_progress_toasts: VecDeque::new(),
             pending_acp_install_toasts: VecDeque::new(),

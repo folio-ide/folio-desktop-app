@@ -292,12 +292,12 @@ impl FolioShell {
         self.diagnostics.clear();
         self.preview = PreviewContent::Empty;
         self.status_error = None;
-        self.pty_sessions.retain(|k, _| {
+        self.terminal.pty_sessions.retain(|k, _| {
             !k.starts_with("__bottom_terminal_") && !k.starts_with("__center_terminal_")
         });
-        self.bottom_terminals.clear();
-        self.active_bottom_terminal = 0;
-        self.terminal_zoomed = false;
+        self.terminal.tabs.clear();
+        self.terminal.active_tab = 0;
+        self.terminal.zoomed = false;
         self.workspace_watcher = WorkspaceWatcher::watch(workspace.root()).ok();
         self.watcher_task = self.workspace_watcher.as_ref().map(|_| {
             cx.spawn(async move |this, cx| {

@@ -228,7 +228,7 @@ impl FolioShell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.bibliography_studio_open = false;
+        self.bibliography.open = false;
         let snippet = format!("[@{key}]");
         let focused = self.pane_tree.focused();
         if let Some(pid) = focused

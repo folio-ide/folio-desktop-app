@@ -62,7 +62,7 @@ impl Render for FolioShell {
             self.render_editor_area(window, cx).into_any_element()
         };
 
-        let diagnostics_panel = (self.diagnostics_open && !self.terminal_open).then(|| {
+        let diagnostics_panel = (self.diagnostics_open && !self.terminal.open).then(|| {
             use crate::intelligence::diagnostics_panel::{
                 DiagnosticFilterCb, DiagnosticJumpCb, DiagnosticScopeCb, DiagnosticSendCb,
                 DiagnosticToggleFileCb, DiagnosticsPanelProps,
@@ -129,8 +129,8 @@ impl Render for FolioShell {
             .into_any_element()
         });
 
-        let terminal_panel = if self.terminal_open {
-            if self.bottom_terminals.is_empty() {
+        let terminal_panel = if self.terminal.open {
+            if self.terminal.tabs.is_empty() {
                 self.spawn_bottom_terminal_tab(None, cx);
             }
             self.render_bottom_terminal_panel(window, cx)
@@ -138,7 +138,7 @@ impl Render for FolioShell {
             None
         };
 
-        let center_with_bottom = if self.terminal_open && self.terminal_zoomed {
+        let center_with_bottom = if self.terminal.open && self.terminal.zoomed {
             if let Some(term) = terminal_panel {
                 div()
                     .size_full()

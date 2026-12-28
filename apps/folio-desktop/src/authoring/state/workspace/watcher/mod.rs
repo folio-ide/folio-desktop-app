@@ -287,9 +287,9 @@ impl FolioShell {
         if let Some(ws_root) = self.workspace.as_ref().map(|w| w.root().to_path_buf()) {
             let bib_exists = ws_root.join("references.bib").exists();
             if bib_exists {
-                self.bib_backup_prompted = false;
-            } else if Self::has_bib_backup(&ws_root) && !self.bib_backup_prompted {
-                self.bib_backup_prompted = true;
+                self.bibliography.backup_prompted = false;
+            } else if Self::has_bib_backup(&ws_root) && !self.bibliography.backup_prompted {
+                self.bibliography.backup_prompted = true;
                 let title = self.t(&LocalizedMessage::new(keys::BIB_BACKUP_MISSING_TITLE));
                 let desc = self.t(&LocalizedMessage::new(keys::BIB_BACKUP_MISSING_DETAIL));
                 let restore_lbl = self.t(&LocalizedMessage::new(keys::BIB_BACKUP_RESTORE));

@@ -11,7 +11,7 @@ mod project_settings;
 pub(crate) use self::assets_catalog::{
     AssetsCatalogState, scan_workspace_assets,
 };
-pub(crate) use self::bibliography_studio::BibFilter;
+pub(crate) use self::bibliography_studio::BibliographyState;
 pub(crate) use self::diagrams_studio::DiagramsStudioState;
 pub(crate) use self::document_viewer::DocViewerState;
 pub(crate) use self::project_settings::{
@@ -49,7 +49,7 @@ impl FolioShell {
         if self.assets_catalog.open {
             return self.render_assets_catalog(window, cx);
         }
-        if self.bibliography_studio_open {
+        if self.bibliography.open {
             return crate::shell::render::home::motion::section_fade_in(
                 "ide-view-bibliography",
                 self.render_bibliography_studio(window, cx),

@@ -116,7 +116,7 @@ impl FolioShell {
         if let Some(handle) = self.acp_sessions.remove(id) {
             handle.abort();
         }
-        self.pty_sessions.remove(id);
+        self.terminal.pty_sessions.remove(id);
         self.agent_panel.threads.retain(|t| t.id != id);
         if self.agent_panel.threads.is_empty() {
             let ws_root = self

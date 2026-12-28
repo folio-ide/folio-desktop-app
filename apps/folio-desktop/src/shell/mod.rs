@@ -68,8 +68,6 @@ pub(crate) use types::{ExplorerPromptKind, HomeSection, SidebarMode};
 use settings::{FontPickerTarget, UiLocale};
 use crate::authoring::project_search::SearchMatch;
 use crate::shell::settings::views::{AppearanceSubSection, SettingsCategory};
-use crate::terminal::BottomTerminalTab;
-use crate::terminal::pty::PtyTerminalSession;
 
 #[expect(clippy::struct_excessive_bools)]
 pub struct FolioShell {
@@ -109,17 +107,11 @@ pub struct FolioShell {
     pub(crate) proposal_missing_style: Option<String>,
     pub(crate) proposal_error: Option<String>,
     pub(crate) proposal_preview_tree: Entity<gpui_kit::component::tree::TreeState>,
-    pub(crate) terminal_open: bool,
-    pub(crate) terminal_zoomed: bool,
-    pub(crate) bottom_terminals: Vec<BottomTerminalTab>,
-    pub(crate) active_bottom_terminal: usize,
-    pub(crate) next_terminal_seq: usize,
+    pub(crate) terminal: crate::terminal::TerminalState,
     pub(crate) pdf_studio: PdfStudioState,
     pub(crate) doc_viewer: crate::authoring::views::editor_area::DocViewerState,
     pub(crate) assets_catalog: crate::authoring::views::editor_area::AssetsCatalogState,
-    pub(crate) bibliography_studio_open: bool,
-    pub(crate) bib_filter: crate::authoring::views::editor_area::BibFilter,
-    pub(crate) bib_search_input: Option<Entity<InputState>>,
+    pub(crate) bibliography: crate::authoring::views::editor_area::BibliographyState,
     pub(crate) hovered_editor_image_preview:
         Option<(String, PathBuf, gpui_kit::gpui::Point<gpui_kit::gpui::Pixels>)>,
     pub(crate) diagrams: crate::authoring::views::editor_area::DiagramsStudioState,
@@ -128,7 +120,6 @@ pub struct FolioShell {
     pub(crate) agent_panel: AgentPanelState,
     pub(crate) agent_scroller: Entity<gpui_kit::component::message_scroller::MessageScrollerState>,
     pub(crate) agent_scroller_sync: (String, usize, usize),
-    pub(crate) pty_sessions: HashMap<String, PtyTerminalSession>,
     pub(crate) acp_sessions: HashMap<String, AcpSessionHandle>,
     pub(crate) agent_prompt_input: Entity<TextareaState>,
     pub(crate) _agent_prompt_sub: Subscription,
@@ -391,7 +382,6 @@ pub struct FolioShell {
     pub(crate) pending_image_issue_toasts: std::collections::VecDeque<folio_kernel::Diagnostic>,
     pub(crate) notified_citation_keys: std::collections::HashSet<String>,
     pub(crate) pending_citation_toasts: std::collections::VecDeque<folio_kernel::Diagnostic>,
-    pub(crate) bib_backup_prompted: bool,
     pub(crate) home_agents_show_all: bool,
     pub(crate) pending_acp_progress_toasts:
         std::collections::VecDeque<folio_extensions::infrastructure::acp_registry::AcpRegistryAgent>,

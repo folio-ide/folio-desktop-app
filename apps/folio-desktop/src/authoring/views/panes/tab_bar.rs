@@ -53,7 +53,7 @@ impl FolioShell {
             };
             let is_terminal = tab.is_terminal();
             let display: SharedString = if is_terminal {
-                self.pty_sessions
+                self.terminal.pty_sessions
                     .get(doc_id.as_str())
                     .map_or_else(|| "Terminal".into(), |s| s.title.clone().into())
             } else if is_preview {

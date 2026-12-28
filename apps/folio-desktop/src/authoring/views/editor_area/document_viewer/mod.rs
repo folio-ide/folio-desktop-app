@@ -54,7 +54,7 @@ impl FolioShell {
         self.doc_viewer.open = true;
         self.project_settings_open = false;
         self.assets_catalog.open = false;
-        self.bibliography_studio_open = false;
+        self.bibliography.open = false;
         self.diagrams.open = false;
         self.doc_viewer.active_page = 0;
         self.pdf_studio.open = false;

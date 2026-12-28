@@ -325,7 +325,7 @@ impl FolioShell {
                 active.kind,
                 ThreadKind::ExternalAgent { .. } | ThreadKind::Terminal
             )
-            && let Some(session) = self.pty_sessions.get_mut(&active.id)
+            && let Some(session) = self.terminal.pty_sessions.get_mut(&active.id)
         {
             let bracketed = format!("\x1b[200~{prompt}\x1b[201~");
             session.write_bytes(bracketed.as_bytes());

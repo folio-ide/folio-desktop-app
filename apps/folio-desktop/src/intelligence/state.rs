@@ -25,7 +25,7 @@ impl FolioShell {
     ) {
         self.diagnostics_open = !self.diagnostics_open;
         if self.diagnostics_open {
-            self.terminal_open = false;
+            self.terminal.open = false;
         }
         cx.notify();
     }

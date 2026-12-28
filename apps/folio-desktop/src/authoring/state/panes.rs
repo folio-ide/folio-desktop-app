@@ -125,7 +125,7 @@ impl FolioShell {
         cx: &mut Context<Self>,
     ) {
         if tab.is_terminal() {
-            self.pty_sessions.remove(tab.document_id().as_str());
+            self.terminal.pty_sessions.remove(tab.document_id().as_str());
         }
         self.pane_tree.close_tab(pane_id, tab);
         self.sync_pane_editors(window, cx);

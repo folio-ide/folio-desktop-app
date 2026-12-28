@@ -94,7 +94,7 @@ impl FolioShell {
                 Button::new("status-dock-terminal")
                     .ghost()
                     .xsmall()
-                    .selected(self.terminal_open)
+                    .selected(self.terminal.open)
                     .icon(LucideIcon::Terminal)
                     .tooltip(self.t(&LocalizedMessage::new(keys::TERMINAL_ACTION_TOGGLE)))
                     .on_click(cx.listener(Self::toggle_terminal)),
