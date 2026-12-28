@@ -47,7 +47,7 @@ impl FolioShell {
             let tab_icon_asset = if is_preview {
                 None
             } else {
-                self.active_icon_theme
+                self.icon_themes.active
                     .as_ref()
                     .and_then(|theme| theme.file_icon_asset(&file_name))
             };

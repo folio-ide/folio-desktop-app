@@ -175,7 +175,7 @@ impl FolioShell {
         } else {
             let shell_entity = cx.entity();
             let active_doc_id = self.active_doc();
-            let icon_theme = self.active_icon_theme.clone();
+            let icon_theme = self.icon_themes.active.clone();
             let show_tree_badges = self.config.git.show_tree_badges;
             let prompt_kind = self.explorer_prompt.clone();
             let prompt_input = self.explorer_input.clone();

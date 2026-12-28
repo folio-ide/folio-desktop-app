@@ -20,10 +20,10 @@ impl FolioShell {
         ext: &ZedIconThemeExtension,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let is_installed = self.installed_icon_theme_ids.contains(&ext.id);
-        let is_installing = self.installing_icon_theme_ids.contains(&ext.id);
+        let is_installed = self.icon_themes.installed_ids.contains(&ext.id);
+        let is_installing = self.icon_themes.installing_ids.contains(&ext.id);
         let is_active = self.config.general.icon_theme.as_deref() == Some(ext.id.as_str());
-        let reaction = self.icon_theme_recent_reactions.get(&ext.id);
+        let reaction = self.icon_themes.recent_reactions.get(&ext.id);
 
         let (border_color, card_bg) = if is_installing {
             (

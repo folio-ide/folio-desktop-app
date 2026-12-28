@@ -9,9 +9,6 @@ use folio_agent::infrastructure::acp::AcpSessionHandle;
 use folio_authoring::runtime::{FolioRuntimeHandle, RuntimeEvent};
 use folio_authoring::workspace::{TemplateRegistry, Workspace, WorkspaceWatcher};
 use folio_extensions::infrastructure::design_registry::DesignLibraryPackage;
-use folio_extensions::infrastructure::icon_theme_registry::{
-    InstalledIconThemeVariant, LoadedIconTheme, ZedIconThemeExtension,
-};
 use folio_extensions::infrastructure::theme_registry::ZedThemeExtension;
 use folio_kernel::{Diagnostic, DocumentId};
 use folio_settings::config::{
@@ -135,20 +132,7 @@ pub struct FolioShell {
     pub(crate) lsp: crate::intelligence::LspState,
     pub(crate) engines: crate::extensions::engines::EngineRegistryState,
     pub(crate) active_workspace_root: Arc<RwLock<Option<PathBuf>>>,
-    pub(crate) icon_theme_registry: Vec<ZedIconThemeExtension>,
-    pub(crate) installed_icon_theme_ids: BTreeSet<String>,
-    pub(crate) installed_icon_variants: Vec<InstalledIconThemeVariant>,
-    pub(crate) active_icon_theme: Option<LoadedIconTheme>,
-    pub(crate) icon_theme_filter_input: Entity<InputState>,
-    pub(crate) icon_theme_filter: String,
-    pub(crate) _icon_theme_filter_sub: Subscription,
-    pub(crate) icon_theme_only_installed: Option<bool>,
-    pub(crate) icon_theme_refreshing: bool,
-    pub(crate) installing_icon_theme_ids: BTreeSet<String>,
-    pub(crate) icon_theme_recent_reactions: HashMap<String, (bool, Option<String>, std::time::Instant)>,
-    pub(crate) icon_theme_status: Option<String>,
-    pub(crate) pending_icon_theme_preview: Option<(Option<String>, Option<String>)>,
-    pub(crate) pending_icon_theme_locked: bool,
+    pub(crate) icon_themes: crate::extensions::state::IconThemeState,
     pub(crate) theme_registry: Vec<ZedThemeExtension>,
     pub(crate) installed_theme_ids: BTreeSet<String>,
     pub(crate) theme_filter_input: Entity<InputState>,
@@ -162,19 +146,7 @@ pub struct FolioShell {
     pub(crate) design_refreshing: bool,
     pub(crate) design_filter_input: Entity<InputState>,
     pub(crate) _design_filter_sub: Subscription,
-    pub(crate) font_catalog: Vec<folio_extensions::infrastructure::font_registry::FontCatalogEntry>,
-    pub(crate) installed_font_ids: BTreeSet<String>,
-    pub(crate) installing_font_ids: BTreeSet<String>,
-    pub(crate) font_catalog_filter_input: Entity<InputState>,
-    pub(crate) font_catalog_filter: String,
-    pub(crate) _font_catalog_filter_sub: Subscription,
-    pub(crate) font_category_filter: Option<String>,
-    pub(crate) font_only_installed: Option<bool>,
-    pub(crate) font_catalog_refreshing: bool,
-    pub(crate) font_catalog_status: Option<String>,
-    pub(crate) selected_preview_font_id: Option<String>,
-    pub(crate) preview_loaded_font_ids: std::collections::HashSet<String>,
-    pub(crate) preview_loading_font_id: Option<String>,
+    pub(crate) fonts: crate::extensions::state::FontCatalogState,
     pub(crate) preview_zoom_pct: u16,
     pub(crate) markdown_engine_preview: bool,
     pub(crate) preview_zoom_input: Entity<InputState>,

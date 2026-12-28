@@ -114,7 +114,7 @@ impl ExtensionsBootstrap {
         });
         let (icon_theme_filter_input, icon_theme_filter_sub) =
             bind_filter_input("Search icon themes…", window, cx, |this, val| {
-                this.icon_theme_filter = val;
+                this.icon_themes.filter = val;
             });
 
         let theme_registry = load_cached_theme_registry();
@@ -134,7 +134,7 @@ impl ExtensionsBootstrap {
         let installed_font_ids = list_installed_folio_fonts();
         let (font_catalog_filter_input, font_catalog_filter_sub) =
             bind_filter_input("Search Fontsource fonts…", window, cx, |this, val| {
-                this.font_catalog_filter = val;
+                this.fonts.filter = val;
             });
 
         Self {

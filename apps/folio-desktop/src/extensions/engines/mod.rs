@@ -388,7 +388,7 @@ impl FolioShell {
             let installed = task.await;
             if installed {
                 let _ = this.update(cx, |shell, cx| {
-                    shell.installed_font_ids =
+                    shell.fonts.installed_ids =
                         folio_extensions::infrastructure::font_registry::list_installed_folio_fonts(
                         );
                     cx.notify();

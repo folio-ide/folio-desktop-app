@@ -66,7 +66,7 @@ impl FolioShell {
         if self.settings_open && self.pending_theme_preview.is_some() {
             self.revert_theme_preview(window, cx);
         }
-        if self.settings_open && self.pending_icon_theme_preview.is_some() {
+        if self.settings_open && self.icon_themes.pending_preview.is_some() {
             self.revert_icon_theme_preview(cx);
         }
         self.settings_open = !self.settings_open;

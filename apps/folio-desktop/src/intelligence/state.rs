@@ -157,11 +157,11 @@ impl FolioShell {
                             .acp_recent_reactions
                             .retain(|_, (_, _, ts)| now.duration_since(*ts).as_millis() < 2400);
                         shell
-                            .icon_theme_recent_reactions
+                            .icon_themes.recent_reactions
                             .retain(|_, (_, _, ts)| now.duration_since(*ts).as_millis() < 2400);
                         let active = !shell.lsp.recent_reactions.is_empty()
                             || !shell.acp_recent_reactions.is_empty()
-                            || !shell.icon_theme_recent_reactions.is_empty();
+                            || !shell.icon_themes.recent_reactions.is_empty();
                         if active {
                             cx.notify();
                         } else {
