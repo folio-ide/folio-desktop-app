@@ -12,10 +12,11 @@ mod thumbnails;
 mod watcher;
 
 pub use assets::{
-    AssetCatalogItem, compute_asset_usages, delete_asset_file, ensure_diagrams_dir,
-    file_size_bytes, import_asset_file, read_diagram_bytes, read_workspace_doc_text,
-    save_diagram_asset, scan_diagrams_dir, scan_workspace_assets, unique_asset_dest_path,
-    write_file_bytes, write_temp_diagram_preview, write_workspace_doc_text,
+    AssetCatalogItem, compute_asset_usages, count_dir_entries, delete_asset_file,
+    ensure_diagrams_dir, file_size_bytes, import_asset_file, read_diagram_bytes, read_file_bytes,
+    read_file_text, read_workspace_doc_text, remove_dir_tree, save_diagram_asset,
+    scan_diagrams_dir, scan_workspace_assets, unique_asset_dest_path, write_file_bytes,
+    write_temp_diagram_preview, write_workspace_doc_text,
 };
 pub use bibtex::{
     BibSourceRow, append_bib_entry_to_workspace, collect_bib_source_rows, create_empty_bib_file,

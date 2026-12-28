@@ -53,10 +53,14 @@ impl FolioShell {
         if candidate.as_os_str().is_empty() {
             return;
         }
-        let Ok(bytes) = std::fs::read(ws.root().join(rel_path)) else {
+        let Some(bytes) =
+            folio_authoring::workspace::read_file_bytes(&ws.root().join(rel_path))
+        else {
             return;
         };
-        if let Err(err) = std::fs::write(ws.root().join(&candidate), bytes) {
+        if let Err(err) =
+            folio_authoring::workspace::write_file_bytes(&ws.root().join(&candidate), &bytes)
+        {
             self.status_error = Some(err.to_string());
             cx.notify();
             return;
@@ -159,11 +163,9 @@ impl FolioShell {
                 |n| n.to_string_lossy().into_owned(),
             );
             let confirm_msg = if is_dir {
-                let count = this
-                    .workspace
-                    .as_ref()
-                    .and_then(|ws| std::fs::read_dir(ws.root().join(&target_for_dialog)).ok())
-                    .map_or(0, Iterator::count);
+                let count = this.workspace.as_ref().map_or(0, |ws| {
+                    folio_authoring::workspace::count_dir_entries(&ws.root().join(&target_for_dialog))
+                });
                 this.t(
                     &LocalizedMessage::new(keys::EXPLORER_DELETE_FOLDER_MSG)
                         .with_arg("name", name)
@@ -300,7 +302,7 @@ impl FolioShell {
                 }
             }
             Err(err) => {
-                let _ = std::fs::remove_dir_all(&backup_root);
+                folio_authoring::workspace::remove_dir_tree(&backup_root);
                 self.status_error = Some(err.to_string());
             }
         }

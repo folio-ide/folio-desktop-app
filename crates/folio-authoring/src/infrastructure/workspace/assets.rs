@@ -227,6 +227,29 @@ pub fn read_diagram_bytes(path: &Path) -> std::io::Result<Vec<u8>> {
     std::fs::read(path)
 }
 
+/// Reads arbitrary file bytes from disk if accessible.
+#[must_use]
+pub fn read_file_bytes(path: &Path) -> Option<Vec<u8>> {
+    std::fs::read(path).ok()
+}
+
+/// Reads arbitrary UTF-8 file text from disk if accessible.
+#[must_use]
+pub fn read_file_text(path: &Path) -> Option<String> {
+    std::fs::read_to_string(path).ok()
+}
+
+/// Removes a directory tree from disk if present.
+pub fn remove_dir_tree(path: &Path) {
+    let _ = std::fs::remove_dir_all(path);
+}
+
+/// Counts direct entries inside a directory (`0` if unreadable).
+#[must_use]
+pub fn count_dir_entries(path: &Path) -> usize {
+    std::fs::read_dir(path).ok().map_or(0, Iterator::count)
+}
+
 /// Reads a workspace document's text from disk when not buffered in memory.
 #[must_use]
 pub fn read_workspace_doc_text(ws_root: &Path, rel_path: &Path) -> Option<String> {

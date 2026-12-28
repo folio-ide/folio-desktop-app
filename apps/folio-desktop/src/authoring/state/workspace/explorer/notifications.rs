@@ -81,7 +81,7 @@ impl FolioShell {
                                 }
                             }
                             if let Some(parent) = bak.parent() {
-                                let _ = std::fs::remove_dir_all(parent);
+                                folio_authoring::workspace::remove_dir_tree(parent);
                             }
                         });
                         notif_entity.update(app, |notif, cx| notif.dismiss(win, cx));

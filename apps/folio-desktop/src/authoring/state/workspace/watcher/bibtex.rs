@@ -106,7 +106,7 @@ impl FolioShell {
             let Some(bib_path) = paths.into_iter().next() else {
                 return;
             };
-            let Ok(imported_raw) = std::fs::read_to_string(&bib_path) else {
+            let Some(imported_raw) = folio_authoring::workspace::read_file_text(&bib_path) else {
                 return;
             };
             let filename = bib_path
@@ -131,7 +131,8 @@ impl FolioShell {
             return;
         };
         let target_bib = ws_root.join("references.bib");
-        let existing_raw = std::fs::read_to_string(&target_bib).unwrap_or_default();
+        let existing_raw =
+            folio_authoring::workspace::read_file_text(&target_bib).unwrap_or_default();
         let plan = folio_kernel::plan_bibtex_merge(&existing_raw, &imported_raw);
 
         let title = self.t(
@@ -279,7 +280,12 @@ impl FolioShell {
                                 .on_click(move |_, win, cx| {
                                     let merged =
                                         folio_kernel::append_bibtex_entries(&ex_raw, &to_add);
-                                    if std::fs::write(&target_path, merged).is_ok() {
+                                    if folio_authoring::workspace::write_file_bytes(
+                                        &target_path,
+                                        merged.as_bytes(),
+                                    )
+                                    .is_ok()
+                                    {
                                         if let Some(parent) = target_path.parent() {
                                             FolioShell::sync_bib_backup(parent);
                                         }

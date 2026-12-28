@@ -229,10 +229,10 @@ impl FolioShell {
                                     ws_root.join(&src_path)
                                 };
                                 if let Some(fname) = abs_src.file_name() {
-                                    let assets_dir = ws_root.join("assets");
-                                    let _ = std::fs::create_dir_all(&assets_dir);
-                                    let dest = assets_dir.join(fname);
-                                    if std::fs::copy(&abs_src, &dest).is_ok() {
+                                    let dest = ws_root.join("assets").join(fname);
+                                    if folio_authoring::workspace::import_asset_file(&abs_src, &dest)
+                                        .is_ok()
+                                    {
                                         let rel = format!(
                                             "assets/{}",
                                             fname.to_string_lossy()

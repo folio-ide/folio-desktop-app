@@ -84,7 +84,8 @@ impl FolioShell {
                 } else if !is_self_save
                     && let Some(buf) = ws.buffer(&doc_id)
                     && buf.is_dirty()
-                    && let Ok(disk_text) = std::fs::read_to_string(ws.root().join(rel))
+                    && let Some(disk_text) =
+                        folio_authoring::workspace::read_workspace_doc_text(ws.root(), rel)
                     && disk_text != buf.text()
                 {
                     let already_same = self
@@ -116,7 +117,12 @@ impl FolioShell {
                             let style_src = ws
                                 .buffer(&DocumentId::from_path(rel))
                                 .map(folio_authoring::workspace::DocumentBuffer::text)
-                                .or_else(|| std::fs::read_to_string(ws.root().join(rel)).ok());
+                                .or_else(|| {
+                                    folio_authoring::workspace::read_workspace_doc_text(
+                                        ws.root(),
+                                        rel,
+                                    )
+                                });
                             if let Some(src) = style_src {
                                 self.pdf_studio.style_caps = inspect_style_typ(&src);
                                 parse_style_typ(&src, &mut self.pdf_studio.config);
@@ -158,8 +164,8 @@ impl FolioShell {
     }
 
     fn workspace_file_violates_policy(ws_root: &Path, rel: &Path) -> bool {
-        let abs = ws_root.join(rel);
-        let Ok(content) = std::fs::read_to_string(&abs) else {
+        let Some(content) = folio_authoring::workspace::read_workspace_doc_text(ws_root, rel)
+        else {
             return false;
         };
         match folio_agent::application::guardrails::validate_workspace_write(
