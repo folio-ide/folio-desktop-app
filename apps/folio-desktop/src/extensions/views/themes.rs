@@ -17,15 +17,15 @@ use gpui_kit::gpui::{
 impl FolioShell {
     #[expect(clippy::too_many_lines)]
     pub(crate) fn render_zed_theme_catalog(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let total = self.theme_registry.len();
-        let installed_count = self.installed_theme_ids.len();
-        let needle = self.theme_filter.trim().to_ascii_lowercase();
+        let total = self.themes.registry.len();
+        let installed_count = self.themes.installed_ids.len();
+        let needle = self.themes.filter.trim().to_ascii_lowercase();
         let filtered: Vec<&ZedThemeExtension> = self
-            .theme_registry
+            .themes.registry
             .iter()
             .filter(|ext| {
-                let is_installed = self.installed_theme_ids.contains(&ext.id);
-                let matches_tab = match self.theme_only_installed {
+                let is_installed = self.themes.installed_ids.contains(&ext.id);
+                let matches_tab = match self.themes.only_installed {
                     None => true,
                     Some(want) => is_installed == want,
                 };
@@ -42,7 +42,7 @@ impl FolioShell {
             .take(50)
             .collect();
 
-        let refresh_btn = if self.theme_refreshing {
+        let refresh_btn = if self.themes.refreshing {
             Button::new("zed-theme-registry-refresh")
                 .outline()
                 .xsmall()
@@ -61,7 +61,7 @@ impl FolioShell {
 
         let mut list = div().w_full().v_flex().gap_2();
         if filtered.is_empty() {
-            if self.theme_refreshing {
+            if self.themes.refreshing {
                 for _ in 0..4 {
                     list = list.child(
                         div()
@@ -125,8 +125,8 @@ impl FolioShell {
                     )
                     .child(refresh_btn),
             )
-            .children(self.theme_registry_status.as_ref().map(|msg| {
-                let is_busy = self.theme_refreshing || !self.installing_theme_ids.is_empty();
+            .children(self.themes.status.as_ref().map(|msg| {
+                let is_busy = self.themes.refreshing || !self.themes.installing_ids.is_empty();
                 div()
                     .h_flex()
                     .items_center()
@@ -151,15 +151,15 @@ impl FolioShell {
                     .h_flex()
                     .items_center()
                     .gap_2()
-                    .child(div().flex_1().child(Input::new(&self.theme_filter_input)))
+                    .child(div().flex_1().child(Input::new(&self.themes.filter_input)))
                     .child(
                         Button::new("zed-theme-filter-all")
                             .outline()
                             .xsmall()
-                            .selected(self.theme_only_installed.is_none())
+                            .selected(self.themes.only_installed.is_none())
                             .label("All")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.theme_only_installed = None;
+                                this.themes.only_installed = None;
                                 cx.notify();
                             })),
                     )
@@ -167,10 +167,10 @@ impl FolioShell {
                         Button::new("zed-theme-filter-installed")
                             .outline()
                             .xsmall()
-                            .selected(self.theme_only_installed == Some(true))
+                            .selected(self.themes.only_installed == Some(true))
                             .label("Installed")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.theme_only_installed = Some(true);
+                                this.themes.only_installed = Some(true);
                                 cx.notify();
                             })),
                     )
@@ -178,10 +178,10 @@ impl FolioShell {
                         Button::new("zed-theme-filter-missing")
                             .outline()
                             .xsmall()
-                            .selected(self.theme_only_installed == Some(false))
+                            .selected(self.themes.only_installed == Some(false))
                             .label("Not Installed")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.theme_only_installed = Some(false);
+                                this.themes.only_installed = Some(false);
                                 cx.notify();
                             })),
                     ),
@@ -196,8 +196,8 @@ impl FolioShell {
         ext: &ZedThemeExtension,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let is_installed = self.installed_theme_ids.contains(&ext.id);
-        let is_installing = self.installing_theme_ids.contains(&ext.id);
+        let is_installed = self.themes.installed_ids.contains(&ext.id);
+        let is_installing = self.themes.installing_ids.contains(&ext.id);
         let author = ext.authors.first().cloned().unwrap_or_default();
 
         let (border_color, card_bg) = if is_installing {

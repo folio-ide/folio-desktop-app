@@ -121,7 +121,7 @@ impl ExtensionsBootstrap {
         let installed_theme_ids = discover_installed_theme_ids(&user_themes_dir());
         let (theme_filter_input, theme_filter_sub) =
             bind_filter_input("Search Zed themes…", window, cx, |this, val| {
-                this.theme_filter = val;
+                this.themes.filter = val;
             });
 
         let design_catalog = load_cached_design_catalog();

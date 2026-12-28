@@ -385,7 +385,7 @@ impl FolioShell {
             }
             AppControlCommand::ListThemesAndFonts => {
                 let themes: Vec<String> = self
-                    .theme_registry
+                    .themes.registry
                     .iter()
                     .map(|t| t.name.clone())
                     .collect();

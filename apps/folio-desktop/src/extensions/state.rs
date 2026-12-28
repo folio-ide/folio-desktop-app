@@ -108,6 +108,40 @@ impl FontCatalogState {
     }
 }
 
+/// State for Zed color theme registry, installed themes, and filter.
+pub(crate) struct ThemeRegistryState {
+    pub(crate) registry: Vec<ZedThemeExtension>,
+    pub(crate) installed_ids: BTreeSet<String>,
+    pub(crate) filter_input: Entity<InputState>,
+    pub(crate) filter: String,
+    pub(crate) _filter_sub: Subscription,
+    pub(crate) only_installed: Option<bool>,
+    pub(crate) refreshing: bool,
+    pub(crate) installing_ids: BTreeSet<String>,
+    pub(crate) status: Option<String>,
+}
+
+impl ThemeRegistryState {
+    pub(crate) fn new(
+        registry: Vec<ZedThemeExtension>,
+        installed_ids: BTreeSet<String>,
+        filter_input: Entity<InputState>,
+        filter_sub: Subscription,
+    ) -> Self {
+        Self {
+            registry,
+            installed_ids,
+            filter_input,
+            filter: String::new(),
+            _filter_sub: filter_sub,
+            only_installed: None,
+            refreshing: false,
+            installing_ids: BTreeSet::new(),
+            status: None,
+        }
+    }
+}
+
 impl FolioShell {
     pub(crate) fn toggle_theme(&mut self, _: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
         let (next, pref) = if cx.theme().mode.is_dark() {
@@ -311,11 +345,11 @@ impl FolioShell {
     }
 
     pub(crate) fn refresh_theme_registry(&mut self, cx: &mut Context<Self>) {
-        if self.theme_refreshing {
+        if self.themes.refreshing {
             return;
         }
-        self.theme_refreshing = true;
-        self.theme_registry_status = Some("Fetching Zed Themes…".to_owned());
+        self.themes.refreshing = true;
+        self.themes.status = Some("Fetching Zed Themes…".to_owned());
         cx.notify();
         cx.spawn(async move |this, cx| {
             let res = cx
@@ -323,17 +357,17 @@ impl FolioShell {
                 .spawn(async move { fetch_theme_registry() })
                 .await;
             let _ = this.update(cx, |shell, cx| {
-                shell.theme_refreshing = false;
+                shell.themes.refreshing = false;
                 let dir = user_themes_dir();
                 match res {
                     Ok(exts) => {
-                        shell.installed_theme_ids = discover_installed_theme_ids(&dir);
-                        shell.theme_registry_status =
+                        shell.themes.installed_ids = discover_installed_theme_ids(&dir);
+                        shell.themes.status =
                             Some(format!("Loaded {} theme packs from zed.dev", exts.len()));
-                        shell.theme_registry = exts;
+                        shell.themes.registry = exts;
                     }
                     Err(err) => {
-                        shell.theme_registry_status = Some(err.to_string());
+                        shell.themes.status = Some(err.to_string());
                     }
                 }
                 cx.notify();
@@ -349,11 +383,11 @@ impl FolioShell {
     ) {
         let id = ext.id.clone();
         let name = ext.name.clone();
-        if self.installing_theme_ids.contains(&id) {
+        if self.themes.installing_ids.contains(&id) {
             return;
         }
-        self.installing_theme_ids.insert(id.clone());
-        self.theme_registry_status = Some(format!("Installing {name}…"));
+        self.themes.installing_ids.insert(id.clone());
+        self.themes.status = Some(format!("Installing {name}…"));
         cx.notify();
         let themes_dir = user_themes_dir();
         cx.spawn(async move |this, cx| {
@@ -362,19 +396,19 @@ impl FolioShell {
                 .spawn(async move { install_zed_theme_package(&ext, &themes_dir) })
                 .await;
             let _ = this.update(cx, |shell, cx| {
-                shell.installing_theme_ids.remove(&id);
+                shell.themes.installing_ids.remove(&id);
                 match res {
                     Ok((family_json, names)) => {
                         let _ = ThemeRegistry::global_mut(cx).load_themes_from_str(&family_json);
-                        shell.installed_theme_ids = discover_installed_theme_ids(&user_themes_dir());
+                        shell.themes.installed_ids = discover_installed_theme_ids(&user_themes_dir());
                         let summary = names.first().cloned().unwrap_or(name.clone());
-                        shell.theme_registry_status = Some(format!(
+                        shell.themes.status = Some(format!(
                             "Installed {name} ({} variants, e.g. {summary})",
                             names.len()
                         ));
                     }
                     Err(err) => {
-                        shell.theme_registry_status = Some(format!("Failed {name}: {err}"));
+                        shell.themes.status = Some(format!("Failed {name}: {err}"));
                     }
                 }
                 cx.notify();
@@ -387,11 +421,11 @@ impl FolioShell {
         let dir = user_themes_dir();
         match uninstall_zed_theme_package(ext_id, &dir) {
             Ok(()) => {
-                self.installed_theme_ids = discover_installed_theme_ids(&dir);
-                self.theme_registry_status = Some(format!("Removed theme pack {ext_id}"));
+                self.themes.installed_ids = discover_installed_theme_ids(&dir);
+                self.themes.status = Some(format!("Removed theme pack {ext_id}"));
             }
             Err(err) => {
-                self.theme_registry_status = Some(format!("Remove failed: {err}"));
+                self.themes.status = Some(format!("Remove failed: {err}"));
             }
         }
         cx.notify();

@@ -9,7 +9,6 @@ use folio_agent::infrastructure::acp::AcpSessionHandle;
 use folio_authoring::runtime::{FolioRuntimeHandle, RuntimeEvent};
 use folio_authoring::workspace::{TemplateRegistry, Workspace, WorkspaceWatcher};
 use folio_extensions::infrastructure::design_registry::DesignLibraryPackage;
-use folio_extensions::infrastructure::theme_registry::ZedThemeExtension;
 use folio_kernel::{Diagnostic, DocumentId};
 use folio_settings::config::{
     AutoSaveMode, DockSide, FolioConfig,
@@ -87,17 +86,7 @@ pub struct FolioShell {
     pub(crate) convert_folder_layout: folio_authoring::workspace::ProjectLayout,
     pub(crate) convert_folder_language: folio_authoring::workspace::DocumentLanguage,
     pub(crate) convert_folder_offline_files: Vec<PathBuf>,
-    pub(crate) proposal_prompt_text: String,
-    pub(crate) proposal_preset_id: String,
-    pub(crate) proposal_layout: folio_authoring::workspace::ProjectLayout,
-    pub(crate) proposal_language: folio_authoring::workspace::DocumentLanguage,
-    pub(crate) proposal_name_input: Entity<InputState>,
-    pub(crate) proposal_parent_dir: PathBuf,
-    pub(crate) proposal_style_detected: bool,
-    pub(crate) proposal_language_detected: bool,
-    pub(crate) proposal_missing_style: Option<String>,
-    pub(crate) proposal_error: Option<String>,
-    pub(crate) proposal_preview_tree: Entity<gpui_kit::component::tree::TreeState>,
+    pub(crate) proposal: crate::shell::render::home::proposal::ProposalState,
     pub(crate) terminal: crate::terminal::TerminalState,
     pub(crate) pdf_studio: PdfStudioState,
     pub(crate) doc_viewer: crate::authoring::views::editor_area::DocViewerState,
@@ -133,15 +122,7 @@ pub struct FolioShell {
     pub(crate) engines: crate::extensions::engines::EngineRegistryState,
     pub(crate) active_workspace_root: Arc<RwLock<Option<PathBuf>>>,
     pub(crate) icon_themes: crate::extensions::state::IconThemeState,
-    pub(crate) theme_registry: Vec<ZedThemeExtension>,
-    pub(crate) installed_theme_ids: BTreeSet<String>,
-    pub(crate) theme_filter_input: Entity<InputState>,
-    pub(crate) theme_filter: String,
-    pub(crate) _theme_filter_sub: Subscription,
-    pub(crate) theme_only_installed: Option<bool>,
-    pub(crate) theme_refreshing: bool,
-    pub(crate) installing_theme_ids: BTreeSet<String>,
-    pub(crate) theme_registry_status: Option<String>,
+    pub(crate) themes: crate::extensions::state::ThemeRegistryState,
     pub(crate) design_catalog: Vec<DesignLibraryPackage>,
     pub(crate) design_refreshing: bool,
     pub(crate) design_filter_input: Entity<InputState>,

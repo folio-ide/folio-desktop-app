@@ -3,16 +3,57 @@ mod render;
 use folio_agent::application::proposal::parse_document_proposal;
 use folio_agent::infrastructure::threads::ThreadKind;
 use folio_authoring::workspace::{
-    DocumentLanguage, ProjectArchitecture, StylePreset,
+    DocumentLanguage, ProjectArchitecture, ProjectLayout, StylePreset,
 };
 use folio_settings::i18n::LocalizedMessage;
 use folio_settings::i18n::locales::keys;
-use gpui_kit::gpui::{Context, PathPromptOptions, Window};
+use gpui_kit::component::input::InputState;
+use gpui_kit::component::tree::TreeState;
+use gpui_kit::gpui::{AppContext as _, Context, Entity, PathPromptOptions, Window};
+use std::path::PathBuf;
 
 use crate::agent::panel::AgentChatEntry;
 use crate::shell::{FolioShell, HomeSection};
 
 use super::{slugify_prompt_project, unique_project_dir_name};
+
+/// State for the Home document-proposal wizard.
+pub(crate) struct ProposalState {
+    pub(crate) prompt_text: String,
+    pub(crate) preset_id: String,
+    pub(crate) layout: ProjectLayout,
+    pub(crate) language: DocumentLanguage,
+    pub(crate) name_input: Entity<InputState>,
+    pub(crate) parent_dir: PathBuf,
+    pub(crate) style_detected: bool,
+    pub(crate) language_detected: bool,
+    pub(crate) missing_style: Option<String>,
+    pub(crate) error: Option<String>,
+    pub(crate) preview_tree: Entity<TreeState>,
+}
+
+impl ProposalState {
+    pub(crate) fn new(
+        name_input: Entity<InputState>,
+        cx: &mut gpui_kit::gpui::App,
+    ) -> Self {
+        Self {
+            prompt_text: String::new(),
+            preset_id: "default".to_owned(),
+            layout: ProjectLayout::default(),
+            language: DocumentLanguage::default(),
+            name_input,
+            parent_dir: dirs::document_dir()
+                .or_else(dirs::home_dir)
+                .unwrap_or_else(|| PathBuf::from(".")),
+            style_detected: false,
+            language_detected: false,
+            missing_style: None,
+            error: None,
+            preview_tree: cx.new(|cx| TreeState::new(cx)),
+        }
+    }
+}
 
 impl FolioShell {
     pub(crate) fn open_document_proposal(
@@ -28,16 +69,16 @@ impl FolioShell {
             .collect();
         let parsed = parse_document_proposal(&prompt, &style_pairs);
 
-        self.proposal_prompt_text = prompt.clone();
-        self.proposal_layout = self.new_project_layout;
-        self.proposal_error = None;
+        self.proposal.prompt_text = prompt.clone();
+        self.proposal.layout = self.new_project_layout;
+        self.proposal.error = None;
 
         if let Some(matched_id) = parsed.matched_style_id {
-            self.proposal_preset_id = matched_id;
-            self.proposal_style_detected = true;
-            self.proposal_missing_style = None;
+            self.proposal.preset_id = matched_id;
+            self.proposal.style_detected = true;
+            self.proposal.missing_style = None;
         } else {
-            self.proposal_preset_id = if self
+            self.proposal.preset_id = if self
                 .available_style_packs
                 .iter()
                 .any(|p| p.id == self.new_project_preset_id)
@@ -48,26 +89,26 @@ impl FolioShell {
                     .first()
                     .map_or_else(|| "default".to_owned(), |p| p.id.clone())
             };
-            self.proposal_style_detected = false;
-            self.proposal_missing_style = parsed.missing_requested_style;
+            self.proposal.style_detected = false;
+            self.proposal.missing_style = parsed.missing_requested_style;
         }
 
         if let Some(lang_code) = parsed.detected_language {
-            self.proposal_language = if lang_code == "en" {
+            self.proposal.language = if lang_code == "en" {
                 DocumentLanguage::En
             } else {
                 DocumentLanguage::Es
             };
-            self.proposal_language_detected = true;
+            self.proposal.language_detected = true;
         } else {
-            self.proposal_language = self.default_document_language();
-            self.proposal_language_detected = false;
+            self.proposal.language = self.default_document_language();
+            self.proposal.language_detected = false;
         }
 
-        self.proposal_parent_dir = self.new_project_parent_dir.clone();
+        self.proposal.parent_dir = self.new_project_parent_dir.clone();
         let suggested_name =
-            unique_project_dir_name(&self.proposal_parent_dir, &slugify_prompt_project(&prompt));
-        self.proposal_name_input.update(cx, |state, cx| {
+            unique_project_dir_name(&self.proposal.parent_dir, &slugify_prompt_project(&prompt));
+        self.proposal.name_input.update(cx, |state, cx| {
             state.set_value(suggested_name, window, cx);
         });
 
@@ -80,10 +121,10 @@ impl FolioShell {
         let labels = self.new_project_preview_labels();
         let items = crate::authoring::new_project_modal::build_new_project_preview_items(
             ProjectArchitecture::Hybrid,
-            self.proposal_layout,
+            self.proposal.layout,
             &labels,
         );
-        self.proposal_preview_tree.update(cx, |tree_state, cx| {
+        self.proposal.preview_tree.update(cx, |tree_state, cx| {
             tree_state.set_items(items, cx);
         });
     }
@@ -109,7 +150,7 @@ impl FolioShell {
                 return;
             };
             let _ = this.update(cx, |shell, cx| {
-                shell.proposal_parent_dir = path;
+                shell.proposal.parent_dir = path;
                 cx.notify();
             });
         })
@@ -161,11 +202,11 @@ impl FolioShell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let raw_name = self.proposal_name_input.read(cx).value().trim().to_owned();
+        let raw_name = self.proposal.name_input.read(cx).value().trim().to_owned();
         let project_name = if raw_name.is_empty() {
             unique_project_dir_name(
-                &self.proposal_parent_dir,
-                &slugify_prompt_project(&self.proposal_prompt_text),
+                &self.proposal.parent_dir,
+                &slugify_prompt_project(&self.proposal.prompt_text),
             )
         } else {
             raw_name
@@ -173,7 +214,7 @@ impl FolioShell {
         let preset = self
             .available_style_packs
             .iter()
-            .find(|p| p.id == self.proposal_preset_id)
+            .find(|p| p.id == self.proposal.preset_id)
             .or_else(|| self.available_style_packs.first())
             .cloned()
             .unwrap_or_else(|| StylePreset {
@@ -185,19 +226,19 @@ impl FolioShell {
             });
 
         match folio_authoring::workspace::scaffold_preset_project(
-            &self.proposal_parent_dir,
+            &self.proposal.parent_dir,
             &project_name,
             &preset,
-            self.proposal_language,
-            self.proposal_layout,
+            self.proposal.language,
+            self.proposal.layout,
             true,
         ) {
             Ok(result) => {
                 self.new_project_preset_id = preset.id.clone();
-                self.new_project_layout = self.proposal_layout;
-                self.new_project_parent_dir = self.proposal_parent_dir.clone();
-                self.proposal_error = None;
-                let prompt_to_send = self.proposal_prompt_text.clone();
+                self.new_project_layout = self.proposal.layout;
+                self.new_project_parent_dir = self.proposal.parent_dir.clone();
+                self.proposal.error = None;
+                let prompt_to_send = self.proposal.prompt_text.clone();
 
                 self.load_workspace(&result.root, window, cx);
                 self.open_document_path(&result.entry_file, window, cx);
@@ -231,7 +272,7 @@ impl FolioShell {
                 cx.notify();
             }
             Err(err) => {
-                self.proposal_error = Some(err.to_string());
+                self.proposal.error = Some(err.to_string());
                 cx.notify();
             }
         }

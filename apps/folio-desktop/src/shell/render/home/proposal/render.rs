@@ -19,12 +19,12 @@ impl FolioShell {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let connected_agent = self.connected_proposal_agent_label();
-        let style_sub_key = if self.proposal_style_detected {
+        let style_sub_key = if self.proposal.style_detected {
             keys::PROPOSAL_STYLE_DETECTED
         } else {
             keys::PROPOSAL_STYLE_LAST_USED
         };
-        let lang_sub_key = if self.proposal_language_detected {
+        let lang_sub_key = if self.proposal.language_detected {
             keys::PROPOSAL_LANGUAGE_DETECTED
         } else {
             keys::PROPOSAL_LANGUAGE_FOLIO
@@ -32,9 +32,9 @@ impl FolioShell {
 
         let missing_style_reveal = motion::reveal_presence(
             "proposal-missing-style-reveal",
-            self.proposal_missing_style.is_some(),
+            self.proposal.missing_style.is_some(),
             |_cx| {
-                let missing = self.proposal_missing_style.clone().unwrap_or_default();
+                let missing = self.proposal.missing_style.clone().unwrap_or_default();
                 let msg = self.t(
                     &LocalizedMessage::new(keys::PROPOSAL_STYLE_MISSING_ALERT)
                         .with_arg("style", missing),
@@ -46,9 +46,9 @@ impl FolioShell {
         );
         let err_reveal = motion::reveal_presence(
             "proposal-err-reveal",
-            self.proposal_error.is_some(),
+            self.proposal.error.is_some(),
             |_| {
-                let err = self.proposal_error.clone().unwrap_or_default();
+                let err = self.proposal.error.clone().unwrap_or_default();
                 Alert::error("proposal-err-alert", err).into_any_element()
             },
             window,
@@ -144,7 +144,7 @@ impl FolioShell {
                                                 keys::PROPOSAL_CHANGE,
                                             )))
                                             .on_click(cx.listener(|this, _, window, cx| {
-                                                let draft = this.proposal_prompt_text.clone();
+                                                let draft = this.proposal.prompt_text.clone();
                                                 this.agent_prompt_input.update(cx, |state, cx| {
                                                     state.set_value(draft, window, cx);
                                                 });
@@ -157,7 +157,7 @@ impl FolioShell {
                                 div()
                                     .text_sm()
                                     .text_color(cx.theme().foreground)
-                                    .child(self.proposal_prompt_text.clone()),
+                                    .child(self.proposal.prompt_text.clone()),
                             ),
                     )
                     .children(missing_style_reveal)
@@ -206,7 +206,7 @@ impl FolioShell {
                                                 |(ix, preset)| {
                                                     let pid = preset.id.clone();
                                                     let selected =
-                                                        self.proposal_preset_id == preset.id;
+                                                        self.proposal.preset_id == preset.id;
                                                     let btn = Button::new(("proposal-style", ix))
                                                         .small();
                                                     let btn = if selected {
@@ -216,8 +216,8 @@ impl FolioShell {
                                                     };
                                                     btn.label(preset.label.clone()).on_click(
                                                         cx.listener(move |this, _, _, cx| {
-                                                            this.proposal_preset_id = pid.clone();
-                                                            this.proposal_style_detected = false;
+                                                            this.proposal.preset_id = pid.clone();
+                                                            this.proposal.style_detected = false;
                                                             cx.notify();
                                                         }),
                                                     )
@@ -252,7 +252,7 @@ impl FolioShell {
                                                     .text_xs()
                                                     .text_color(cx.theme().muted_foreground)
                                                     .child(self.t(&LocalizedMessage::new(
-                                                        match self.proposal_layout {
+                                                        match self.proposal.layout {
                                                             ProjectLayout::Academic => {
                                                                 keys::CONVERT_LAYOUT_ACADEMIC_DESC
                                                             }
@@ -267,7 +267,7 @@ impl FolioShell {
                                         div().flex_1().h_flex().gap_2().children(
                                             ProjectLayout::ALL.into_iter().enumerate().map(
                                                 |(ix, layout)| {
-                                                    let selected = self.proposal_layout == layout;
+                                                    let selected = self.proposal.layout == layout;
                                                     let label_key = match layout {
                                                         ProjectLayout::Academic => {
                                                             keys::CONVERT_LAYOUT_ACADEMIC
@@ -288,7 +288,7 @@ impl FolioShell {
                                                     )
                                                     .on_click(cx.listener(
                                                         move |this, _, _, cx| {
-                                                            this.proposal_layout = layout;
+                                                            this.proposal.layout = layout;
                                                             this.sync_proposal_preview_tree(cx);
                                                             cx.notify();
                                                         },
@@ -335,7 +335,7 @@ impl FolioShell {
                                             .gap_2()
                                             .child({
                                                 let btn = Button::new("proposal-lang-es").small();
-                                                let btn = if self.proposal_language
+                                                let btn = if self.proposal.language
                                                     == DocumentLanguage::Es
                                                 {
                                                     btn.primary()
@@ -346,14 +346,14 @@ impl FolioShell {
                                                     keys::CONVERT_DOC_LANG_ES,
                                                 )))
                                                 .on_click(cx.listener(|this, _, _, cx| {
-                                                    this.proposal_language = DocumentLanguage::Es;
-                                                    this.proposal_language_detected = false;
+                                                    this.proposal.language = DocumentLanguage::Es;
+                                                    this.proposal.language_detected = false;
                                                     cx.notify();
                                                 }))
                                             })
                                             .child({
                                                 let btn = Button::new("proposal-lang-en").small();
-                                                let btn = if self.proposal_language
+                                                let btn = if self.proposal.language
                                                     == DocumentLanguage::En
                                                 {
                                                     btn.primary()
@@ -364,8 +364,8 @@ impl FolioShell {
                                                     keys::CONVERT_DOC_LANG_EN,
                                                 )))
                                                 .on_click(cx.listener(|this, _, _, cx| {
-                                                    this.proposal_language = DocumentLanguage::En;
-                                                    this.proposal_language_detected = false;
+                                                    this.proposal.language = DocumentLanguage::En;
+                                                    this.proposal.language_detected = false;
                                                     cx.notify();
                                                 }))
                                             }),
@@ -405,7 +405,7 @@ impl FolioShell {
                                         div()
                                             .flex_1()
                                             .min_w_0()
-                                            .child(Input::new(&self.proposal_name_input).small()),
+                                            .child(Input::new(&self.proposal.name_input).small()),
                                     ),
                             )
                             .child(div().w_full().h(px(1.0)).bg(cx.theme().border))
@@ -472,7 +472,7 @@ impl FolioShell {
                                                             .text_xs()
                                                             .text_color(cx.theme().foreground)
                                                             .child(
-                                                                self.proposal_parent_dir
+                                                                self.proposal.parent_dir
                                                                     .display()
                                                                     .to_string(),
                                                             ),
@@ -570,7 +570,7 @@ impl FolioShell {
                             .small()
                             .label(self.t(&LocalizedMessage::new(keys::PROPOSAL_NO_AI_CONNECT)))
                             .on_click(cx.listener(|this, _, window, cx| {
-                                let draft = this.proposal_prompt_text.clone();
+                                let draft = this.proposal.prompt_text.clone();
                                 this.agent_prompt_input.update(cx, |state, cx| {
                                     state.set_value(draft, window, cx);
                                 });
@@ -597,7 +597,7 @@ impl FolioShell {
             .flex_shrink_0()
             .child(
                 crate::authoring::new_project_modal::render_project_structure_tree_box(
-                    &self.proposal_preview_tree,
+                    &self.proposal.preview_tree,
                     "proposal-tree-row",
                     self.t(&LocalizedMessage::new(keys::CONVERT_LAYOUT_LABEL)),
                     self.t(&LocalizedMessage::new(keys::PROJECT_NEW_PREVIEW_HINT)),
