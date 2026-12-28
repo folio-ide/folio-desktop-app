@@ -284,7 +284,10 @@ impl FolioShell {
                         ws.buffer(&id)
                             .map(folio_authoring::workspace::DocumentBuffer::text)
                             .or_else(|| {
-                                std::fs::read_to_string(ws.root().join(&e.relative_path)).ok()
+                                folio_authoring::workspace::read_workspace_doc_text(
+                                    ws.root(),
+                                    &e.relative_path,
+                                )
                             })
                     })
                     .map(|txt| txt.split_whitespace().count())

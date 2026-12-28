@@ -31,13 +31,15 @@ impl FolioShell {
             };
         };
         let root = ws.root();
-        let bib_entries = std::fs::read_to_string(root.join("references.bib")).map_or(0, |txt| {
-            txt.lines()
-                .filter(|l| l.trim_start().starts_with('@'))
-                .count()
-        });
+        let bib_entries =
+            folio_authoring::workspace::read_workspace_doc_text(root, Path::new("references.bib"))
+                .map_or(0, |txt| {
+                    txt.lines()
+                        .filter(|l| l.trim_start().starts_with('@'))
+                        .count()
+                });
         let assets = crate::authoring::views::editor_area::scan_workspace_assets(root).len();
-        let diagrams = count_diagram_files(root);
+        let diagrams = folio_authoring::workspace::scan_diagrams_dir(root).1.len();
         IdeProjectCounts {
             bib_entries,
             assets,
@@ -448,25 +450,4 @@ fn render_ide_nav_row(
                         .child(n.to_string())
                 })),
         )
-}
-
-fn count_diagram_files(root: &Path) -> usize {
-    let diagrams_dir = root.join("assets").join("diagrams");
-    std::fs::read_dir(&diagrams_dir).map_or(0, |entries| {
-        entries
-            .flatten()
-            .filter(|e| {
-                let p = e.path();
-                p.is_file()
-                    && p.extension()
-                        .and_then(|s| s.to_str())
-                        .is_some_and(|ext| {
-                            matches!(
-                                ext.to_ascii_lowercase().as_str(),
-                                "svg" | "png" | "drawio" | "jpg" | "jpeg" | "webp"
-                            )
-                        })
-            })
-            .count()
-    })
 }

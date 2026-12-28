@@ -182,8 +182,10 @@ pub(super) fn render_composer_chips_row(
             let play_cb = Rc::clone(voice_play_rc);
             let path_play = path.clone();
             let is_playing = state.playing_audio_path.as_ref() == Some(path);
-            let duration_secs =
-                std::fs::metadata(path).map_or(0, |m| m.len().saturating_sub(44) / 32_000);
+            let duration_secs = folio_authoring::workspace::file_size_bytes(path)
+                .unwrap_or(0)
+                .saturating_sub(44)
+                / 32_000;
             let d_mins = duration_secs / 60;
             let d_secs = duration_secs % 60;
             let tick = if is_playing { state.voice_anim_tick } else { 0 };

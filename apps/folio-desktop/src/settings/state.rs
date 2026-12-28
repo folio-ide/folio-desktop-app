@@ -185,7 +185,7 @@ impl FolioShell {
         if !path.exists() {
             let _ = self.config.save_global();
         }
-        let Ok(text) = std::fs::read_to_string(&path) else {
+        let Some(text) = folio_authoring::workspace::read_file_text(&path) else {
             return;
         };
         self.settings_open = false;

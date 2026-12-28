@@ -13,8 +13,8 @@ mod watcher;
 
 pub use assets::{
     AssetCatalogItem, compute_asset_usages, count_dir_entries, delete_asset_file,
-    ensure_diagrams_dir, file_size_bytes, import_asset_file, read_diagram_bytes, read_file_bytes,
-    read_file_text, read_workspace_doc_text, remove_dir_tree, save_diagram_asset,
+    ensure_diagrams_dir, ensure_dir_exists, file_size_bytes, import_asset_file, read_diagram_bytes,
+    read_file_bytes, read_file_text, read_workspace_doc_text, remove_dir_tree, save_diagram_asset,
     scan_diagrams_dir, scan_workspace_assets, unique_asset_dest_path, write_file_bytes,
     write_temp_diagram_preview, write_workspace_doc_text,
 };

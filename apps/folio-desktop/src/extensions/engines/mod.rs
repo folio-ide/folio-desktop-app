@@ -359,20 +359,8 @@ fn shell_retrigger_preview(shell: &mut FolioShell, cx: &mut Context<FolioShell>)
 }
 
 fn ensure_default_fonts_installed() -> bool {
-    let fonts_dir = folio_extensions::infrastructure::font_registry::folio_fonts_dir();
-    if std::fs::create_dir_all(&fonts_dir).is_err() {
-        return false;
-    }
-    let has_fonts = std::fs::read_dir(&fonts_dir).is_ok_and(|entries| {
-        entries.flatten().any(|e| {
-            e.path()
-                .extension()
-                .and_then(|ext| ext.to_str())
-                .is_some_and(|ext| {
-                    ext.eq_ignore_ascii_case("ttf") || ext.eq_ignore_ascii_case("otf")
-                })
-        })
-    });
+    let has_fonts =
+        folio_extensions::infrastructure::font_registry::ensure_fonts_dir_and_check_installed();
     if has_fonts {
         return false;
     }

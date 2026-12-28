@@ -244,6 +244,15 @@ pub fn remove_dir_tree(path: &Path) {
     let _ = std::fs::remove_dir_all(path);
 }
 
+/// Ensures a directory exists on disk, creating parent directories if needed.
+///
+/// # Errors
+///
+/// Returns an [`std::io::Error`] if directory creation fails.
+pub fn ensure_dir_exists(path: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(path)
+}
+
 /// Counts direct entries inside a directory (`0` if unreadable).
 #[must_use]
 pub fn count_dir_entries(path: &Path) -> usize {
