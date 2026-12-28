@@ -402,7 +402,7 @@ impl FolioShell {
             }
             AppControlCommand::GetAppGuide { topic } => {
                 let installed_lsps: Vec<String> = self
-                    .installed_lsp_names
+                    .lsp.installed_names
                     .iter()
                     .cloned()
                     .collect();

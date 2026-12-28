@@ -13,8 +13,66 @@ use gpui_kit::component::{Sizable as _, WindowExt as _};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::notification::{Notification, NotificationType};
 use gpui_kit::gpui::{Anchor, ClickEvent, Context, ElementId, IntoElement as _, Window};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
+
+/// State for Language Server Protocol registry, installed servers, and live LSP sessions.
+pub(crate) struct LspState {
+    pub(crate) registry: Vec<LspRegistryPackage>,
+    pub(crate) installed_names: BTreeSet<String>,
+    pub(crate) installed_versions: BTreeMap<String, String>,
+    pub(crate) filter_input: gpui_kit::gpui::Entity<gpui_kit::component::input::InputState>,
+    pub(crate) filter: String,
+    pub(crate) _filter_sub: gpui_kit::gpui::Subscription,
+    pub(crate) only_installed: Option<bool>,
+    pub(crate) registry_status: Option<String>,
+    pub(crate) refreshing: bool,
+    pub(crate) installing_names: BTreeSet<String>,
+    pub(crate) install_progress: HashMap<String, (f32, String)>,
+    pub(crate) recent_reactions: HashMap<String, (bool, Option<String>, std::time::Instant)>,
+    pub(crate) anim_task: Option<gpui_kit::gpui::Task<()>>,
+    pub(crate) prompted_suggestions: BTreeSet<String>,
+    pub(crate) clients: HashMap<String, LspClientHandle>,
+    pub(crate) event_tx: std::sync::mpsc::Sender<LspEvent>,
+    pub(crate) event_rx: std::sync::mpsc::Receiver<LspEvent>,
+    pub(crate) diagnostics:
+        HashMap<PathBuf, Vec<(String, folio_intelligence::infrastructure::lsp::LspDiagnosticItem)>>,
+    pub(crate) doc_versions: HashMap<PathBuf, i32>,
+}
+
+impl LspState {
+    pub(crate) fn new(
+        registry: Vec<LspRegistryPackage>,
+        installed_names: BTreeSet<String>,
+        installed_versions: BTreeMap<String, String>,
+        filter_input: gpui_kit::gpui::Entity<gpui_kit::component::input::InputState>,
+        filter_sub: gpui_kit::gpui::Subscription,
+        event_tx: std::sync::mpsc::Sender<LspEvent>,
+        event_rx: std::sync::mpsc::Receiver<LspEvent>,
+    ) -> Self {
+        Self {
+            registry,
+            installed_names,
+            installed_versions,
+            filter_input,
+            filter: String::new(),
+            _filter_sub: filter_sub,
+            only_installed: None,
+            registry_status: None,
+            refreshing: false,
+            installing_names: BTreeSet::new(),
+            install_progress: HashMap::new(),
+            recent_reactions: HashMap::new(),
+            anim_task: None,
+            prompted_suggestions: BTreeSet::new(),
+            clients: HashMap::new(),
+            event_tx,
+            event_rx,
+            diagnostics: HashMap::new(),
+            doc_versions: HashMap::new(),
+        }
+    }
+}
 
 impl FolioShell {
     pub(crate) fn toggle_diagnostics(
@@ -81,10 +139,10 @@ impl FolioShell {
     }
 
     pub(crate) fn ensure_lsp_animation_ticker(&mut self, cx: &mut Context<Self>) {
-        if self.lsp_anim_task.is_some() {
+        if self.lsp.anim_task.is_some() {
             return;
         }
-        self.lsp_anim_task = Some(cx.spawn(async move |this, cx| {
+        self.lsp.anim_task = Some(cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor()
                     .timer(std::time::Duration::from_millis(80))
@@ -93,7 +151,7 @@ impl FolioShell {
                     .update(cx, |shell, cx| {
                         let now = std::time::Instant::now();
                         shell
-                            .lsp_recent_reactions
+                            .lsp.recent_reactions
                             .retain(|_, (_, _, ts)| now.duration_since(*ts).as_millis() < 2400);
                         shell
                             .acp_recent_reactions
@@ -101,13 +159,13 @@ impl FolioShell {
                         shell
                             .icon_theme_recent_reactions
                             .retain(|_, (_, _, ts)| now.duration_since(*ts).as_millis() < 2400);
-                        let active = !shell.lsp_recent_reactions.is_empty()
+                        let active = !shell.lsp.recent_reactions.is_empty()
                             || !shell.acp_recent_reactions.is_empty()
                             || !shell.icon_theme_recent_reactions.is_empty();
                         if active {
                             cx.notify();
                         } else {
-                            shell.lsp_anim_task = None;
+                            shell.lsp.anim_task = None;
                         }
                         active
                     })
@@ -120,11 +178,11 @@ impl FolioShell {
     }
 
     pub(crate) fn refresh_lsp_registry(&mut self, cx: &mut Context<Self>) {
-        if self.lsp_refreshing {
+        if self.lsp.refreshing {
             return;
         }
-        self.lsp_refreshing = true;
-        self.lsp_registry_status = Some("Fetching mason-registry…".to_owned());
+        self.lsp.refreshing = true;
+        self.lsp.registry_status = Some("Fetching mason-registry…".to_owned());
         self.ensure_lsp_animation_ticker(cx);
         cx.notify();
         cx.spawn(async move |this, cx| {
@@ -133,17 +191,17 @@ impl FolioShell {
                 .spawn(async move { fetch_lsp_registry() })
                 .await;
             let _ = this.update(cx, |shell, cx| {
-                shell.lsp_refreshing = false;
+                shell.lsp.refreshing = false;
                 match res {
                     Ok(pkgs) => {
-                        shell.installed_lsp_names = discover_installed_lsp_names(&pkgs);
-                        shell.installed_lsp_versions = discover_installed_lsp_versions();
-                        shell.lsp_registry_status =
+                        shell.lsp.installed_names = discover_installed_lsp_names(&pkgs);
+                        shell.lsp.installed_versions = discover_installed_lsp_versions();
+                        shell.lsp.registry_status =
                             Some(format!("Loaded {} language servers", pkgs.len()));
-                        shell.lsp_registry = pkgs;
+                        shell.lsp.registry = pkgs;
                     }
                     Err(err) => {
-                        shell.lsp_registry_status = Some(err.to_string());
+                        shell.lsp.registry_status = Some(err.to_string());
                     }
                 }
                 cx.notify();
@@ -154,14 +212,14 @@ impl FolioShell {
 
     pub(crate) fn install_lsp_server(&mut self, pkg: LspRegistryPackage, cx: &mut Context<Self>) {
         let name = pkg.name.clone();
-        if self.installing_lsp_names.contains(&name) {
+        if self.lsp.installing_names.contains(&name) {
             return;
         }
         match pkg.check_compatibility() {
             LspCompatibility::Supported => {}
             LspCompatibility::UnsupportedPlatform { reason } => {
-                self.lsp_registry_status = Some(format!("{name}: {reason}"));
-                self.lsp_recent_reactions
+                self.lsp.registry_status = Some(format!("{name}: {reason}"));
+                self.lsp.recent_reactions
                     .insert(name, (false, Some(reason), std::time::Instant::now()));
                 self.ensure_lsp_animation_ticker(cx);
                 cx.notify();
@@ -169,18 +227,18 @@ impl FolioShell {
             }
             LspCompatibility::MissingTool { tool } => {
                 let reason = format!("Requires `{tool}` on PATH");
-                self.lsp_registry_status = Some(format!("{name}: {reason}"));
-                self.lsp_recent_reactions
+                self.lsp.registry_status = Some(format!("{name}: {reason}"));
+                self.lsp.recent_reactions
                     .insert(name, (false, Some(reason), std::time::Instant::now()));
                 self.ensure_lsp_animation_ticker(cx);
                 cx.notify();
                 return;
             }
         }
-        self.installing_lsp_names.insert(name.clone());
-        self.lsp_install_progress
+        self.lsp.installing_names.insert(name.clone());
+        self.lsp.install_progress
             .insert(name.clone(), (15.0, format!("Downloading {name}…")));
-        self.lsp_registry_status = Some(format!("Installing {name}…"));
+        self.lsp.registry_status = Some(format!("Installing {name}…"));
         self.ensure_lsp_animation_ticker(cx);
         cx.notify();
 
@@ -196,11 +254,11 @@ impl FolioShell {
                     .await;
                 let keep_going = this
                     .update(cx, |shell, cx| {
-                        if !shell.installing_lsp_names.contains(&name_tick) {
+                        if !shell.lsp.installing_names.contains(&name_tick) {
                             return false;
                         }
                         shell
-                            .lsp_install_progress
+                            .lsp.install_progress
                             .insert(name_tick.clone(), (pct, label));
                         cx.notify();
                         true
@@ -219,24 +277,24 @@ impl FolioShell {
                 .spawn(async move { install_lsp_package(&pkg) })
                 .await;
             let _ = this.update(cx, |shell, cx| {
-                shell.installing_lsp_names.remove(&name);
-                shell.lsp_install_progress.remove(&name);
+                shell.lsp.installing_names.remove(&name);
+                shell.lsp.install_progress.remove(&name);
                 match res {
                     Ok(_) => {
-                        shell.installed_lsp_names =
-                            discover_installed_lsp_names(&shell.lsp_registry);
-                        shell.installed_lsp_versions = discover_installed_lsp_versions();
-                        shell.lsp_registry_status = Some(format!("Installed {name}"));
+                        shell.lsp.installed_names =
+                            discover_installed_lsp_names(&shell.lsp.registry);
+                        shell.lsp.installed_versions = discover_installed_lsp_versions();
+                        shell.lsp.registry_status = Some(format!("Installed {name}"));
                         shell
-                            .lsp_recent_reactions
+                            .lsp.recent_reactions
                             .insert(name, (true, None, std::time::Instant::now()));
                         shell.attach_lsp_to_open_editors(cx);
                     }
                     Err(err) => {
                         let msg = err.to_string();
-                        shell.lsp_registry_status = Some(format!("Failed {name}: {msg}"));
+                        shell.lsp.registry_status = Some(format!("Failed {name}: {msg}"));
                         shell
-                            .lsp_recent_reactions
+                            .lsp.recent_reactions
                             .insert(name, (false, Some(msg), std::time::Instant::now()));
                     }
                 }
@@ -248,19 +306,19 @@ impl FolioShell {
     }
 
     pub(crate) fn uninstall_lsp_server(&mut self, name: &str, cx: &mut Context<Self>) {
-        self.lsp_clients.remove(name);
+        self.lsp.clients.remove(name);
         if let Err(err) = uninstall_lsp_package(name) {
             let msg = err.to_string();
-            self.lsp_registry_status = Some(msg.clone());
-            self.lsp_recent_reactions.insert(
+            self.lsp.registry_status = Some(msg.clone());
+            self.lsp.recent_reactions.insert(
                 name.to_owned(),
                 (false, Some(msg), std::time::Instant::now()),
             );
         } else {
-            self.installed_lsp_names.remove(name);
-            self.installed_lsp_versions.remove(name);
-            self.lsp_registry_status = Some(format!("Removed {name}"));
-            self.lsp_recent_reactions.insert(
+            self.lsp.installed_names.remove(name);
+            self.lsp.installed_versions.remove(name);
+            self.lsp.registry_status = Some(format!("Removed {name}"));
+            self.lsp.recent_reactions.insert(
                 name.to_owned(),
                 (true, Some("Removed".to_owned()), std::time::Instant::now()),
             );
@@ -292,7 +350,7 @@ impl FolioShell {
 
     pub(crate) fn drain_lsp_events(&mut self, cx: &mut Context<Self>) {
         let mut updated_paths: Vec<PathBuf> = Vec::new();
-        while let Ok(ev) = self.lsp_event_rx.try_recv() {
+        while let Ok(ev) = self.lsp.event_rx.try_recv() {
             match ev {
                 LspEvent::Diagnostics {
                     server,
@@ -300,9 +358,9 @@ impl FolioShell {
                     items,
                 } => {
                     if items.is_empty() {
-                        self.lsp_diagnostics.remove(&path);
+                        self.lsp.diagnostics.remove(&path);
                     } else {
-                        self.lsp_diagnostics.insert(
+                        self.lsp.diagnostics.insert(
                             path.clone(),
                             items.into_iter().map(|i| (server.clone(), i)).collect(),
                         );
@@ -334,7 +392,7 @@ impl FolioShell {
             .map(folio_authoring::workspace::Workspace::root);
         unify_diagnostics(
             &self.diagnostics,
-            &self.lsp_diagnostics,
+            &self.lsp.diagnostics,
             ws_root,
             |doc_id| texts.get(doc_id).map_or("", String::as_str),
             |msg| self.t(msg),
@@ -383,25 +441,25 @@ impl FolioShell {
             return;
         }
         let Some(pkg) = candidates.iter().find_map(|name| {
-            self.lsp_registry
+            self.lsp.registry
                 .iter()
-                .find(|p| p.name == *name && self.installed_lsp_names.contains(&p.name))
+                .find(|p| p.name == *name && self.lsp.installed_names.contains(&p.name))
                 .cloned()
         }) else {
             return;
         };
         let server_name = pkg.name.clone();
-        if !self.lsp_clients.contains_key(&server_name)
+        if !self.lsp.clients.contains_key(&server_name)
             && let Some(cmd) = resolve_lsp_command(&pkg)
         {
-            let handle = LspClientHandle::spawn(cmd, &ws_root, self.lsp_event_tx.clone());
-            self.lsp_clients.insert(server_name.clone(), handle);
+            let handle = LspClientHandle::spawn(cmd, &ws_root, self.lsp.event_tx.clone());
+            self.lsp.clients.insert(server_name.clone(), handle);
         }
-        let Some(client) = self.lsp_clients.get(&server_name).cloned() else {
+        let Some(client) = self.lsp.clients.get(&server_name).cloned() else {
             return;
         };
         let path_owned = abs_path.to_path_buf();
-        let entry = self.lsp_doc_versions.entry(path_owned.clone()).or_insert(0);
+        let entry = self.lsp.doc_versions.entry(path_owned.clone()).or_insert(0);
         if *entry == 0 {
             *entry = 1;
             client.did_open(path_owned.clone(), ext.to_owned(), text.to_owned());
@@ -458,7 +516,7 @@ impl FolioShell {
         else {
             return;
         };
-        if self.prompted_lsp_suggestions.contains(&ext)
+        if self.lsp.prompted_suggestions.contains(&ext)
             || self
                 .config
                 .general
@@ -474,13 +532,13 @@ impl FolioShell {
             return;
         }
         if candidates.iter().any(|name| {
-            self.installed_lsp_names.contains(*name) || self.installing_lsp_names.contains(*name)
+            self.lsp.installed_names.contains(*name) || self.lsp.installing_names.contains(*name)
         }) {
             return;
         }
 
         let Some(pkg) = candidates.iter().find_map(|name| {
-            self.lsp_registry
+            self.lsp.registry
                 .iter()
                 .find(|p| p.name == *name)
                 .cloned()
@@ -488,7 +546,7 @@ impl FolioShell {
             return;
         };
 
-        self.prompted_lsp_suggestions.insert(ext.clone());
+        self.lsp.prompted_suggestions.insert(ext.clone());
 
         let shell_for_install = cx.weak_entity();
         let shell_for_ignore = cx.weak_entity();

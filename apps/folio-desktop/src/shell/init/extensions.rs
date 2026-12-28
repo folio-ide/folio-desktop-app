@@ -80,7 +80,7 @@ impl ExtensionsBootstrap {
         let installed_lsp_versions = discover_installed_lsp_versions();
         let (lsp_filter_input, lsp_filter_sub) =
             bind_filter_input("Search language servers…", window, cx, |this, val| {
-                this.lsp_filter = val;
+                this.lsp.filter = val;
             });
 
         let engine_catalog = load_cached_engine_catalog();

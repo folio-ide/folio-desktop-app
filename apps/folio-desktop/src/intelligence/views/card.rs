@@ -22,16 +22,16 @@ impl FolioShell {
         pkg: &LspRegistryPackage,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let is_installed = self.installed_lsp_names.contains(&pkg.name);
-        let installed_ver = self.installed_lsp_versions.get(&pkg.name);
+        let is_installed = self.lsp.installed_names.contains(&pkg.name);
+        let installed_ver = self.lsp.installed_versions.get(&pkg.name);
         let latest_ver = pkg.version();
         let update_available = match (installed_ver, latest_ver.as_deref()) {
             (Some(inst), Some(lat)) => !lat.is_empty() && inst != lat,
             _ => false,
         };
-        let is_installing = self.installing_lsp_names.contains(&pkg.name);
+        let is_installing = self.lsp.installing_names.contains(&pkg.name);
         let compat = pkg.check_compatibility();
-        let reaction = self.lsp_recent_reactions.get(&pkg.name);
+        let reaction = self.lsp.recent_reactions.get(&pkg.name);
 
         let (border_color, card_bg) = if is_installing {
             (
@@ -349,7 +349,7 @@ impl FolioShell {
 
         if is_installing {
             let (pct, stage) = self
-                .lsp_install_progress
+                .lsp.install_progress
                 .get(&pkg.name)
                 .cloned()
                 .unwrap_or_else(|| (15.0, format!("Installing {}…", pkg.name)));

@@ -19,13 +19,13 @@ use gpui_kit::gpui::{
 impl FolioShell {
     #[expect(clippy::too_many_lines)]
     pub(crate) fn render_languages_lsp_settings(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let needle = self.lsp_filter.trim().to_ascii_lowercase();
-        let total = self.lsp_registry.len();
-        let installed_count = self.installed_lsp_names.len();
+        let needle = self.lsp.filter.trim().to_ascii_lowercase();
+        let total = self.lsp.registry.len();
+        let installed_count = self.lsp.installed_names.len();
 
         let mut list = div().w_full().v_flex().gap_2();
         if total == 0 {
-            if self.lsp_refreshing {
+            if self.lsp.refreshing {
                 for _ in 0..4 {
                     list = list.child(
                         div()
@@ -67,11 +67,11 @@ impl FolioShell {
             }
         } else {
             for (idx, pkg) in self
-                .lsp_registry
+                .lsp.registry
                 .iter()
                 .filter(|pkg| {
-                    let is_inst = self.installed_lsp_names.contains(&pkg.name);
-                    if let Some(only) = self.lsp_only_installed
+                    let is_inst = self.lsp.installed_names.contains(&pkg.name);
+                    if let Some(only) = self.lsp.only_installed
                         && is_inst != only
                     {
                         return false;
@@ -91,7 +91,7 @@ impl FolioShell {
             }
         }
 
-        let refresh_btn = if self.lsp_refreshing {
+        let refresh_btn = if self.lsp.refreshing {
             Button::new("lsp-registry-refresh")
                 .outline()
                 .xsmall()
@@ -128,8 +128,8 @@ impl FolioShell {
                     )
                     .child(refresh_btn),
             )
-            .children(self.lsp_registry_status.as_ref().map(|msg| {
-                let is_busy = self.lsp_refreshing || !self.installing_lsp_names.is_empty();
+            .children(self.lsp.registry_status.as_ref().map(|msg| {
+                let is_busy = self.lsp.refreshing || !self.lsp.installing_names.is_empty();
                 div()
                     .h_flex()
                     .items_center()
@@ -193,7 +193,7 @@ impl FolioShell {
                                         .label(format!("Reset ignored ({count})"))
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.config.general.ignored_lsp_suggestions.clear();
-                                            this.prompted_lsp_suggestions.clear();
+                                            this.lsp.prompted_suggestions.clear();
                                             this.persist_config();
                                             cx.notify();
                                         }))
@@ -217,15 +217,15 @@ impl FolioShell {
                     .h_flex()
                     .items_center()
                     .gap_2()
-                    .child(div().flex_1().child(Input::new(&self.lsp_filter_input)))
+                    .child(div().flex_1().child(Input::new(&self.lsp.filter_input)))
                     .child(
                         Button::new("lsp-filter-all")
                             .outline()
                             .xsmall()
-                            .selected(self.lsp_only_installed.is_none())
+                            .selected(self.lsp.only_installed.is_none())
                             .label("All")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.lsp_only_installed = None;
+                                this.lsp.only_installed = None;
                                 cx.notify();
                             })),
                     )
@@ -233,10 +233,10 @@ impl FolioShell {
                         Button::new("lsp-filter-installed")
                             .outline()
                             .xsmall()
-                            .selected(self.lsp_only_installed == Some(true))
+                            .selected(self.lsp.only_installed == Some(true))
                             .label("Installed")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.lsp_only_installed = Some(true);
+                                this.lsp.only_installed = Some(true);
                                 cx.notify();
                             })),
                     )
@@ -244,10 +244,10 @@ impl FolioShell {
                         Button::new("lsp-filter-missing")
                             .outline()
                             .xsmall()
-                            .selected(self.lsp_only_installed == Some(false))
+                            .selected(self.lsp.only_installed == Some(false))
                             .label("Not Installed")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.lsp_only_installed = Some(false);
+                                this.lsp.only_installed = Some(false);
                                 cx.notify();
                             })),
                     ),

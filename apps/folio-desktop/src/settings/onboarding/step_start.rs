@@ -84,7 +84,7 @@ impl FolioShell {
             })
             .count();
         let installed_acps = self.agent_panel.installed_acp_ids.len();
-        let installed_lsps = self.installed_lsp_names.len();
+        let installed_lsps = self.lsp.installed_names.len();
         let installed_skills = self.agent_panel.skills.len();
         let theme_name = self
             .config

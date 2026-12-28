@@ -17,8 +17,6 @@ use folio_extensions::infrastructure::icon_theme_registry::{
     InstalledIconThemeVariant, LoadedIconTheme, ZedIconThemeExtension,
 };
 use folio_extensions::infrastructure::theme_registry::ZedThemeExtension;
-use folio_extensions::infrastructure::lsp_registry::LspRegistryPackage;
-use folio_intelligence::infrastructure::lsp::{LspClientHandle, LspDiagnosticItem, LspEvent};
 use folio_kernel::{Diagnostic, DocumentId};
 use folio_settings::config::{
     AutoSaveMode, DockSide, FolioConfig,
@@ -138,20 +136,7 @@ pub struct FolioShell {
     pub(crate) app_mcp: Option<folio_agent::infrastructure::app_mcp::AppMcpServerHandle>,
     pub(crate) acp_registry_filter_input: Entity<InputState>,
     pub(crate) _acp_filter_sub: Subscription,
-    pub(crate) lsp_registry: Vec<LspRegistryPackage>,
-    pub(crate) installed_lsp_names: BTreeSet<String>,
-    pub(crate) installed_lsp_versions: std::collections::BTreeMap<String, String>,
-    pub(crate) lsp_filter_input: Entity<InputState>,
-    pub(crate) lsp_filter: String,
-    pub(crate) _lsp_filter_sub: Subscription,
-    pub(crate) lsp_only_installed: Option<bool>,
-    pub(crate) lsp_registry_status: Option<String>,
-    pub(crate) lsp_refreshing: bool,
-    pub(crate) installing_lsp_names: BTreeSet<String>,
-    pub(crate) lsp_install_progress: HashMap<String, (f32, String)>,
-    pub(crate) lsp_recent_reactions: HashMap<String, (bool, Option<String>, std::time::Instant)>,
-    pub(crate) lsp_anim_task: Option<Task<()>>,
-    pub(crate) prompted_lsp_suggestions: BTreeSet<String>,
+    pub(crate) lsp: crate::intelligence::LspState,
     pub(crate) engine_catalog: Vec<EngineRegistryPackage>,
     pub(crate) engine_resolved_cache: HashMap<String, Option<ResolvedEngineToolchain>>,
     pub(crate) engine_installed_versions_cache: HashMap<String, Vec<EngineToolchainManifest>>,
@@ -223,11 +208,6 @@ pub struct FolioShell {
     pub(crate) edit_prediction_generation: u64,
     pub(crate) edit_prediction_task: Option<Task<()>>,
     pub(crate) edit_prediction_discovered_models: Vec<String>,
-    pub(crate) lsp_clients: HashMap<String, LspClientHandle>,
-    pub(crate) lsp_event_tx: std::sync::mpsc::Sender<LspEvent>,
-    pub(crate) lsp_event_rx: std::sync::mpsc::Receiver<LspEvent>,
-    pub(crate) lsp_diagnostics: HashMap<PathBuf, Vec<(String, LspDiagnosticItem)>>,
-    pub(crate) lsp_doc_versions: HashMap<PathBuf, i32>,
     pub(crate) acp_mcp_name_input: Entity<InputState>,
     pub(crate) acp_mcp_target_input: Entity<InputState>,
     pub(crate) custom_cli_name_input: Entity<InputState>,

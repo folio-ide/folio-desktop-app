@@ -5,3 +5,5 @@ pub(crate) mod diagnostics_panel;
 pub(crate) mod lsp_editor;
 pub(crate) mod state;
 pub(crate) mod views;
+
+pub(crate) use state::LspState;
