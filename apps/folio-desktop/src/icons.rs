@@ -23,7 +23,8 @@ fn svg_uses_current_color(disk_path: &PathBuf) -> bool {
     {
         return cached;
     }
-    let uses = std::fs::read_to_string(disk_path).is_ok_and(|s| s.contains("currentColor"));
+    let uses = folio_authoring::workspace::read_file_text(disk_path)
+        .is_some_and(|s| s.contains("currentColor"));
     if let Ok(mut guard) = cache.lock() {
         guard.insert(disk_path.clone(), uses);
     }
@@ -114,7 +115,7 @@ impl AssetSource for FolioAssets {
                 resolve_icon_theme_disk_path(path)
             };
             let loaded = disk_path
-                .and_then(|p| std::fs::read(&p).ok())
+                .and_then(|p| folio_authoring::workspace::read_file_bytes(&p))
                 .map(Cow::Owned);
             if let Ok(mut guard) = cache.lock() {
                 guard.insert(path.to_owned(), loaded.clone());
