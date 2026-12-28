@@ -20,14 +20,14 @@ impl FolioShell {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let active_tab = self
-            .bottom_terminals
-            .get(self.active_bottom_terminal)
+            .terminal.tabs
+            .get(self.terminal.active_tab)
             .cloned()?;
         let has_split = !active_tab.splits.is_empty();
 
         let mut tabs_row = div().h_flex().items_center().gap_1().overflow_hidden();
-        for (idx, tab) in self.bottom_terminals.iter().enumerate() {
-            let is_active = idx == self.active_bottom_terminal;
+        for (idx, tab) in self.terminal.tabs.iter().enumerate() {
+            let is_active = idx == self.terminal.active_tab;
             let tab_id = tab.id.clone();
             tabs_row = tabs_row.child(
                 div()
@@ -52,8 +52,8 @@ impl FolioShell {
                     .cursor_pointer()
                     .hover(|s| s.bg(cx.theme().secondary.opacity(0.4)))
                     .on_click(cx.listener(move |this, _, window, cx| {
-                        this.active_bottom_terminal = idx;
-                        if let Some(session) = this.pty_sessions.get(&tab_id) {
+                        this.terminal.active_tab = idx;
+                        if let Some(session) = this.terminal.pty_sessions.get(&tab_id) {
                             session.focus_handle.focus(window, cx);
                         }
                         cx.notify();
@@ -121,7 +121,7 @@ impl FolioShell {
                             .xsmall()
                             .label("^C")
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                if let Some(s) = this.pty_sessions.get_mut(&active_id_ctrlc) {
+                                if let Some(s) = this.terminal.pty_sessions.get_mut(&active_id_ctrlc) {
                                     s.write_bytes(b"\x03");
                                     cx.notify();
                                 }
@@ -168,14 +168,14 @@ impl FolioShell {
                         Button::new("bottom-term-zoom-btn")
                             .ghost()
                             .xsmall()
-                            .selected(self.terminal_zoomed)
-                            .icon(if self.terminal_zoomed {
+                            .selected(self.terminal.zoomed)
+                            .icon(if self.terminal.zoomed {
                                 LucideIcon::Minimize2
                             } else {
                                 LucideIcon::Maximize2
                             })
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.terminal_zoomed = !this.terminal_zoomed;
+                                this.terminal.zoomed = !this.terminal.zoomed;
                                 cx.notify();
                             })),
                     )
@@ -185,8 +185,8 @@ impl FolioShell {
                             .xsmall()
                             .icon(LucideIcon::X)
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.terminal_open = false;
-                                this.terminal_zoomed = false;
+                                this.terminal.open = false;
+                                this.terminal.zoomed = false;
                                 cx.notify();
                             })),
                     ),
@@ -249,7 +249,7 @@ impl FolioShell {
             font_weight: self.config.terminal.font_weight,
         };
 
-        self.pty_sessions.get(session_id).map(|session| {
+        self.terminal.pty_sessions.get(session_id).map(|session| {
             session
                 .render(
                     window,
@@ -259,13 +259,13 @@ impl FolioShell {
                         this.restart_pty_session(&tid_restart, win, cx);
                     },
                     move |this: &mut Self, _, cx| {
-                        if let Some(s) = this.pty_sessions.get_mut(&tid_ctrl_c) {
+                        if let Some(s) = this.terminal.pty_sessions.get_mut(&tid_ctrl_c) {
                             s.write_bytes(b"\x03");
                             cx.notify();
                         }
                     },
                     move |this: &mut Self, event, _, cx| {
-                        if let Some(s) = this.pty_sessions.get_mut(&tid_key)
+                        if let Some(s) = this.terminal.pty_sessions.get_mut(&tid_key)
                             && s.handle_key_down(event, cx)
                         {
                             cx.stop_propagation();
@@ -273,27 +273,27 @@ impl FolioShell {
                         }
                     },
                     move |this: &mut Self, event, win, cx| {
-                        if let Some(s) = this.pty_sessions.get_mut(&tid_down) {
+                        if let Some(s) = this.terminal.pty_sessions.get_mut(&tid_down) {
                             s.focus_handle.focus(win, cx);
                             s.start_selection(event);
                             cx.notify();
                         }
                     },
                     move |this: &mut Self, event, _, cx| {
-                        if let Some(s) = this.pty_sessions.get_mut(&tid_move) {
+                        if let Some(s) = this.terminal.pty_sessions.get_mut(&tid_move) {
                             s.update_selection(event);
                             cx.notify();
                         }
                     },
                     move |this: &mut Self, _, _cx| {
-                        if let Some(s) = this.pty_sessions.get_mut(&tid_up) {
+                        if let Some(s) = this.terminal.pty_sessions.get_mut(&tid_up) {
                             s.end_selection();
                         }
                     },
                     move |this: &mut Self, event, _, cx| {
                         let delta_y: f32 = event.delta.pixel_delta(px(18.0)).y.into();
                         let lines = if delta_y > 0.0 { 3 } else { -3 };
-                        if let Some(s) = this.pty_sessions.get_mut(&tid_scroll) {
+                        if let Some(s) = this.terminal.pty_sessions.get_mut(&tid_scroll) {
                             s.scroll_by(lines);
                             cx.notify();
                         }

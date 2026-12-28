@@ -15,15 +15,26 @@ pub(crate) struct BottomTerminalTab {
     pub(crate) splits: Vec<String>,
 }
 
+/// State for the bottom terminal panel, tabs, and active PTY sessions.
+#[derive(Default)]
+pub(crate) struct TerminalState {
+    pub(crate) open: bool,
+    pub(crate) zoomed: bool,
+    pub(crate) tabs: Vec<BottomTerminalTab>,
+    pub(crate) active_tab: usize,
+    pub(crate) next_seq: usize,
+    pub(crate) pty_sessions: std::collections::HashMap<String, PtyTerminalSession>,
+}
+
 impl FolioShell {
     pub(crate) fn toggle_terminal(&mut self, _: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
-        self.terminal_open = !self.terminal_open;
-        if self.terminal_open {
+        self.terminal.open = !self.terminal.open;
+        if self.terminal.open {
             self.diagnostics_open = false;
-            if self.bottom_terminals.is_empty() {
+            if self.terminal.tabs.is_empty() {
                 self.spawn_bottom_terminal_tab(Some(window), cx);
-            } else if let Some(tab) = self.bottom_terminals.get(self.active_bottom_terminal)
-                && let Some(session) = self.pty_sessions.get(&tab.id)
+            } else if let Some(tab) = self.terminal.tabs.get(self.terminal.active_tab)
+                && let Some(session) = self.terminal.pty_sessions.get(&tab.id)
             {
                 session.focus_handle.focus(window, cx);
             }
@@ -32,8 +43,8 @@ impl FolioShell {
     }
 
     pub(crate) fn spawn_bottom_terminal_tab(&mut self, window: Option<&mut Window>, cx: &mut Context<Self>) {
-        self.next_terminal_seq += 1;
-        let seq = self.next_terminal_seq;
+        self.terminal.next_seq += 1;
+        let seq = self.terminal.next_seq;
         let id = format!("__bottom_terminal_{seq}__");
         let title = format!("Terminal {seq}");
         let ws_root = self
@@ -42,13 +53,13 @@ impl FolioShell {
             .map(|ws| ws.root().to_path_buf())
             .unwrap_or_default();
         self.ensure_pty_session_for_thread(&id, &title, &ThreadKind::Terminal, ws_root, window, cx);
-        self.bottom_terminals.push(BottomTerminalTab {
+        self.terminal.tabs.push(BottomTerminalTab {
             id,
             title,
             splits: Vec::new(),
         });
-        self.active_bottom_terminal = self.bottom_terminals.len().saturating_sub(1);
-        self.terminal_open = true;
+        self.terminal.active_tab = self.terminal.tabs.len().saturating_sub(1);
+        self.terminal.open = true;
         self.diagnostics_open = false;
         cx.notify();
     }
@@ -59,19 +70,19 @@ impl FolioShell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.bottom_terminals.is_empty() {
+        if self.terminal.tabs.is_empty() {
             self.spawn_bottom_terminal_tab(Some(window), cx);
         } else {
-            self.terminal_open = true;
+            self.terminal.open = true;
             self.diagnostics_open = false;
-            if let Some(tab) = self.bottom_terminals.get(self.active_bottom_terminal)
-                && let Some(session) = self.pty_sessions.get(&tab.id)
+            if let Some(tab) = self.terminal.tabs.get(self.terminal.active_tab)
+                && let Some(session) = self.terminal.pty_sessions.get(&tab.id)
             {
                 session.focus_handle.focus(window, cx);
             }
         }
-        if let Some(tab) = self.bottom_terminals.get(self.active_bottom_terminal)
-            && let Some(session) = self.pty_sessions.get_mut(&tab.id)
+        if let Some(tab) = self.terminal.tabs.get(self.terminal.active_tab)
+            && let Some(session) = self.terminal.pty_sessions.get_mut(&tab.id)
         {
             let line = format!("{command}\n");
             session.write_bytes(line.as_bytes());
@@ -80,44 +91,44 @@ impl FolioShell {
     }
 
     pub(crate) fn close_bottom_terminal_tab(&mut self, idx: usize, cx: &mut Context<Self>) {
-        if idx >= self.bottom_terminals.len() {
+        if idx >= self.terminal.tabs.len() {
             return;
         }
-        let removed = self.bottom_terminals.remove(idx);
-        self.pty_sessions.remove(&removed.id);
+        let removed = self.terminal.tabs.remove(idx);
+        self.terminal.pty_sessions.remove(&removed.id);
         for split_id in removed.splits {
-            self.pty_sessions.remove(&split_id);
+            self.terminal.pty_sessions.remove(&split_id);
         }
-        if self.bottom_terminals.is_empty() {
-            self.active_bottom_terminal = 0;
-            self.terminal_open = false;
-            self.terminal_zoomed = false;
+        if self.terminal.tabs.is_empty() {
+            self.terminal.active_tab = 0;
+            self.terminal.open = false;
+            self.terminal.zoomed = false;
         } else {
-            self.active_bottom_terminal = self
-                .active_bottom_terminal
-                .min(self.bottom_terminals.len() - 1);
+            self.terminal.active_tab = self
+                .terminal.active_tab
+                .min(self.terminal.tabs.len() - 1);
         }
         cx.notify();
     }
 
     pub(crate) fn split_active_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(tab) = self
-            .bottom_terminals
-            .get(self.active_bottom_terminal)
+            .terminal.tabs
+            .get(self.terminal.active_tab)
             .cloned()
         else {
             return;
         };
         if tab.splits.len() >= 3 {
             for split_id in tab.splits {
-                self.pty_sessions.remove(&split_id);
+                self.terminal.pty_sessions.remove(&split_id);
             }
-            if let Some(entry) = self.bottom_terminals.get_mut(self.active_bottom_terminal) {
+            if let Some(entry) = self.terminal.tabs.get_mut(self.terminal.active_tab) {
                 entry.splits.clear();
             }
         } else {
-            self.next_terminal_seq += 1;
-            let split_id = format!("{}_split_{}", tab.id, self.next_terminal_seq);
+            self.terminal.next_seq += 1;
+            let split_id = format!("{}_split_{}", tab.id, self.terminal.next_seq);
             let split_title = format!("{} (Split)", tab.title);
             let ws_root = self
                 .workspace
@@ -132,7 +143,7 @@ impl FolioShell {
                 Some(window),
                 cx,
             );
-            if let Some(entry) = self.bottom_terminals.get_mut(self.active_bottom_terminal) {
+            if let Some(entry) = self.terminal.tabs.get_mut(self.terminal.active_tab) {
                 entry.splits.push(split_id);
             }
         }
@@ -140,8 +151,8 @@ impl FolioShell {
     }
 
     pub(crate) fn open_center_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.next_terminal_seq += 1;
-        let seq = self.next_terminal_seq;
+        self.terminal.next_seq += 1;
+        let seq = self.terminal.next_seq;
         let id = format!("__center_terminal_{seq}__");
         let title = format!("Terminal {seq}");
         let ws_root = self
@@ -237,7 +248,7 @@ impl FolioShell {
             }
         };
 
-        if !self.pty_sessions.contains_key(thread_id) {
+        if !self.terminal.pty_sessions.contains_key(thread_id) {
             let cwd = if ws_root.as_os_str().is_empty() {
                 std::env::current_dir()
                     .or_else(|_| dirs::home_dir().ok_or(()))
@@ -246,12 +257,12 @@ impl FolioShell {
                 ws_root
             };
             if let Ok(session) = PtyTerminalSession::spawn(thread_id, title, command, cwd, cx) {
-                self.pty_sessions.insert(thread_id.to_owned(), session);
+                self.terminal.pty_sessions.insert(thread_id.to_owned(), session);
             }
         }
 
         if let Some(window) = window
-            && let Some(session) = self.pty_sessions.get(thread_id)
+            && let Some(session) = self.terminal.pty_sessions.get(thread_id)
         {
             session.focus_handle.focus(window, cx);
         }
@@ -291,7 +302,7 @@ impl FolioShell {
             PtyTerminalSession::spawn(&thread_id, title, Some(command), cwd, cx)
         {
             session.focus_handle.focus(window, cx);
-            self.pty_sessions.insert(thread_id, session);
+            self.terminal.pty_sessions.insert(thread_id, session);
         }
         self.persist_active_agent_thread();
         cx.notify();
@@ -311,7 +322,7 @@ impl FolioShell {
                 .as_ref()
                 .map(|ws| ws.root().to_path_buf())
                 .unwrap_or_default();
-            self.pty_sessions.remove(thread_id);
+            self.terminal.pty_sessions.remove(thread_id);
             self.ensure_pty_session_for_thread(
                 thread_id,
                 "Terminal",
@@ -332,7 +343,7 @@ impl FolioShell {
         else {
             return;
         };
-        self.pty_sessions.remove(thread_id);
+        self.terminal.pty_sessions.remove(thread_id);
         self.ensure_pty_session_for_thread(
             &thread.id,
             &thread.title,

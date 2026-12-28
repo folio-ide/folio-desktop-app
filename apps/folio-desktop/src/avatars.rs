@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use gpui_kit::{Image, ImageFormat};
@@ -12,23 +12,13 @@ use sha2::{Digest as _, Sha256};
 /// Maximum accepted avatar image payload (2 MB).
 const MAX_AVATAR_BYTES: usize = 2 * 1024 * 1024;
 /// Network timeout when fetching remote author avatars.
-const AVATAR_HTTP_TIMEOUT: Duration = Duration::from_secs(5);
 /// Disk cache freshness TTL for remote images and avatars (7 days).
 const DISK_CACHE_TTL: Duration = Duration::from_secs(7 * 24 * 3600);
 /// Maximum number of cached files kept per image/avatar directory on disk.
 const MAX_DISK_CACHE_FILES: usize = 256;
 
 fn shared_http_client() -> Option<&'static reqwest::blocking::Client> {
-    static CLIENT: OnceLock<Option<reqwest::blocking::Client>> = OnceLock::new();
-    CLIENT
-        .get_or_init(|| {
-            reqwest::blocking::Client::builder()
-                .timeout(AVATAR_HTTP_TIMEOUT)
-                .user_agent("Folio/0.1")
-                .build()
-                .ok()
-        })
-        .as_ref()
+    folio_extensions::infrastructure::shared_http_client().ok()
 }
 
 fn read_fresh_cached_image(path: &Path) -> (Option<Arc<Image>>, bool) {

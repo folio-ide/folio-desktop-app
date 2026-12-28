@@ -19,13 +19,13 @@ use gpui_kit::gpui::{
 impl FolioShell {
     #[expect(clippy::too_many_lines)]
     pub(crate) fn render_icon_themes_settings(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let needle = self.icon_theme_filter.trim().to_ascii_lowercase();
-        let total = self.icon_theme_registry.len();
-        let installed_count = self.installed_icon_theme_ids.len();
+        let needle = self.icon_themes.filter.trim().to_ascii_lowercase();
+        let total = self.icon_themes.registry.len();
+        let installed_count = self.icon_themes.installed_ids.len();
 
         let mut list = div().w_full().v_flex().gap_2();
         if total == 0 {
-            if self.icon_theme_refreshing {
+            if self.icon_themes.refreshing {
                 for _ in 0..4 {
                     list = list.child(
                         div()
@@ -65,11 +65,11 @@ impl FolioShell {
             }
         } else {
             for (idx, ext) in self
-                .icon_theme_registry
+                .icon_themes.registry
                 .iter()
                 .filter(|ext| {
-                    let is_inst = self.installed_icon_theme_ids.contains(&ext.id);
-                    if let Some(only) = self.icon_theme_only_installed
+                    let is_inst = self.icon_themes.installed_ids.contains(&ext.id);
+                    if let Some(only) = self.icon_themes.only_installed
                         && is_inst != only
                     {
                         return false;
@@ -86,7 +86,7 @@ impl FolioShell {
             }
         }
 
-        let refresh_btn = if self.icon_theme_refreshing {
+        let refresh_btn = if self.icon_themes.refreshing {
             Button::new("icon-theme-refresh")
                 .outline()
                 .xsmall()
@@ -103,11 +103,11 @@ impl FolioShell {
                 }))
         };
 
-        let variants = &self.installed_icon_variants;
+        let variants = &self.icon_themes.installed_variants;
         let saved_ext = self.config.general.icon_theme.as_deref();
         let saved_variant = self.config.general.icon_theme_variant.as_deref();
         let active_resolved_name = self
-            .active_icon_theme
+            .icon_themes.active
             .as_ref()
             .map(|t| t.theme.name.as_str());
 
@@ -119,7 +119,7 @@ impl FolioShell {
 
         let is_default_saved = saved_ext.is_none();
         let is_default_preview = self
-            .pending_icon_theme_preview
+            .icon_themes.pending_preview
             .as_ref()
             .is_some_and(|(e, _)| e.is_none());
         variant_cards = variant_cards.child(
@@ -146,7 +146,7 @@ impl FolioShell {
                         .bg(cx.theme().accent.opacity(0.35))
                 })
                 .on_click(cx.listener(|this, _, _, cx| {
-                    this.pending_icon_theme_locked = true;
+                    this.icon_themes.pending_locked = true;
                     this.preview_icon_theme_live(None, None, cx);
                 }))
                 .h_flex()
@@ -198,7 +198,7 @@ impl FolioShell {
                     || (saved_variant.is_none()
                         && active_resolved_name == Some(var.name.as_str())));
             let is_preview = self
-                .pending_icon_theme_preview
+                .icon_themes.pending_preview
                 .as_ref()
                 .is_some_and(|(e, v)| {
                     e.as_deref() == Some(var.extension_id.as_str())
@@ -240,7 +240,7 @@ impl FolioShell {
                             .bg(cx.theme().accent.opacity(0.35))
                     })
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.pending_icon_theme_locked = true;
+                        this.icon_themes.pending_locked = true;
                         this.preview_icon_theme_live(Some(&click_ext), Some(&click_var), cx);
                     }))
                     .h_flex()
@@ -315,7 +315,7 @@ impl FolioShell {
                         variants.len()
                     )),
             )
-            .children(self.pending_icon_theme_preview.as_ref().map(|(e, v)| {
+            .children(self.icon_themes.pending_preview.as_ref().map(|(e, v)| {
                 let label = match (e.as_deref(), v.as_deref()) {
                     (_, Some(name)) => name.to_owned(),
                     (Some(id), None) => id.to_owned(),
@@ -398,9 +398,9 @@ impl FolioShell {
                             .child(refresh_btn),
                     ),
             )
-            .children(self.icon_theme_status.as_ref().map(|msg| {
+            .children(self.icon_themes.status.as_ref().map(|msg| {
                 let is_busy =
-                    self.icon_theme_refreshing || !self.installing_icon_theme_ids.is_empty();
+                    self.icon_themes.refreshing || !self.icon_themes.installing_ids.is_empty();
                 div()
                     .h_flex()
                     .items_center()
@@ -428,16 +428,16 @@ impl FolioShell {
                     .child(
                         div()
                             .flex_1()
-                            .child(Input::new(&self.icon_theme_filter_input)),
+                            .child(Input::new(&self.icon_themes.filter_input)),
                     )
                     .child(
                         Button::new("icon-theme-filter-all")
                             .outline()
                             .xsmall()
-                            .selected(self.icon_theme_only_installed.is_none())
+                            .selected(self.icon_themes.only_installed.is_none())
                             .label("All")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.icon_theme_only_installed = None;
+                                this.icon_themes.only_installed = None;
                                 cx.notify();
                             })),
                     )
@@ -445,10 +445,10 @@ impl FolioShell {
                         Button::new("icon-theme-filter-installed")
                             .outline()
                             .xsmall()
-                            .selected(self.icon_theme_only_installed == Some(true))
+                            .selected(self.icon_themes.only_installed == Some(true))
                             .label("Installed")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.icon_theme_only_installed = Some(true);
+                                this.icon_themes.only_installed = Some(true);
                                 cx.notify();
                             })),
                     )
@@ -456,10 +456,10 @@ impl FolioShell {
                         Button::new("icon-theme-filter-available")
                             .outline()
                             .xsmall()
-                            .selected(self.icon_theme_only_installed == Some(false))
+                            .selected(self.icon_themes.only_installed == Some(false))
                             .label("Not Installed")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.icon_theme_only_installed = Some(false);
+                                this.icon_themes.only_installed = Some(false);
                                 cx.notify();
                             })),
                     ),

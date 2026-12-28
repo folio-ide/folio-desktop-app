@@ -229,7 +229,7 @@ impl FolioShell {
                     .label("Open Themes Folder")
                     .on_click(cx.listener(|_, _, _, cx| {
                         let dir = user_themes_dir();
-                        let _ = std::fs::create_dir_all(&dir);
+                        let _ = folio_authoring::workspace::ensure_dir_exists(&dir);
                         cx.open_url(&folio_kernel::path_to_file_uri(&dir));
                     })),
             );

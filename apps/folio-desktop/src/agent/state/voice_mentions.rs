@@ -325,9 +325,13 @@ impl FolioShell {
                             gpui_kit::ImageFormat::Gif => "gif",
                             _ => "png",
                         };
-                        let path = std::env::temp_dir()
-                            .join(format!("folio-paste-{}-{idx}.{ext}", now_epoch_secs()));
-                        if std::fs::write(&path, img.bytes()).is_ok() {
+                        if let Some(path) =
+                            folio_authoring::workspace::save_temp_clipboard_image(
+                                img.bytes(),
+                                ext,
+                                idx,
+                            )
+                        {
                             self.agent_panel.attached_files.push(path);
                             attached_any = true;
                         }
@@ -402,116 +406,6 @@ pub(crate) fn build_simple_unified_diff(rel: &Path, before: &str, after: &str) -
     patch
 }
 
-#[cfg(target_os = "linux")]
 pub(crate) fn read_platform_clipboard_attachments() -> Vec<PathBuf> {
-    let mut out = Vec::new();
-    let types_out = std::process::Command::new("wl-paste")
-        .arg("--list-types")
-        .output();
-    if let Ok(list) = types_out
-        && list.status.success()
-    {
-        let types = String::from_utf8_lossy(&list.stdout);
-        for (mime, ext) in [
-            ("image/png", "png"),
-            ("image/jpeg", "jpg"),
-            ("image/webp", "webp"),
-            ("image/gif", "gif"),
-        ] {
-            if types.lines().any(|l| l.trim() == mime)
-                && let Ok(img) = std::process::Command::new("wl-paste")
-                    .args(["--no-newline", "--type", mime])
-                    .output()
-                && img.status.success()
-                && !img.stdout.is_empty()
-            {
-                let path =
-                    std::env::temp_dir().join(format!("folio-paste-{}.{ext}", now_epoch_secs()));
-                if std::fs::write(&path, &img.stdout).is_ok() {
-                    out.push(path);
-                    return out;
-                }
-            }
-        }
-        if types.lines().any(|l| l.trim() == "text/uri-list")
-            && let Ok(uris) = std::process::Command::new("wl-paste")
-                .args(["--no-newline", "--type", "text/uri-list"])
-                .output()
-            && uris.status.success()
-        {
-            for line in String::from_utf8_lossy(&uris.stdout).lines() {
-                let trimmed = line.trim();
-                if let Some(raw_path) = trimmed.strip_prefix("file://") {
-                    let path = PathBuf::from(raw_path);
-                    if path.is_file() {
-                        out.push(path);
-                    }
-                }
-            }
-            if !out.is_empty() {
-                return out;
-            }
-        }
-    }
-    // X11 fallback via xclip if Wayland wl-paste wasn't available.
-    for (mime, ext) in [("image/png", "png"), ("image/jpeg", "jpg")] {
-        if let Ok(img) = std::process::Command::new("xclip")
-            .args(["-selection", "clipboard", "-t", mime, "-o"])
-            .output()
-            && img.status.success()
-            && !img.stdout.is_empty()
-        {
-            let path = std::env::temp_dir().join(format!("folio-paste-{}.{ext}", now_epoch_secs()));
-            if std::fs::write(&path, &img.stdout).is_ok() {
-                out.push(path);
-                return out;
-            }
-        }
-    }
-    out
-}
-
-#[cfg(target_os = "windows")]
-pub(crate) fn read_platform_clipboard_attachments() -> Vec<PathBuf> {
-    use std::os::windows::process::CommandExt as _;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-
-    let mut out = Vec::new();
-    let img_path = std::env::temp_dir().join(format!("folio-paste-{}.png", now_epoch_secs()));
-    let escaped_img = img_path.to_string_lossy().replace('\'', "''");
-    let script = format!(
-        "Add-Type -AssemblyName System.Windows.Forms; \
-         if ([System.Windows.Forms.Clipboard]::ContainsImage()) {{ \
-           $img = [System.Windows.Forms.Clipboard]::GetImage(); \
-           $img.Save('{escaped_img}', [System.Drawing.Imaging.ImageFormat]::Png); \
-           Write-Output 'IMAGE'; \
-         }} elseif ([System.Windows.Forms.Clipboard]::ContainsFileDropList()) {{ \
-           foreach ($f in [System.Windows.Forms.Clipboard]::GetFileDropList()) {{ Write-Output $f }} \
-         }}"
-    );
-    if let Ok(output) = std::process::Command::new("powershell")
-        .args(["-NoProfile", "-STA", "-Command", &script])
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-        && output.status.success()
-    {
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        for line in stdout.lines().map(str::trim).filter(|l| !l.is_empty()) {
-            if line == "IMAGE" && img_path.is_file() {
-                out.push(img_path);
-                return out;
-            }
-            let p = PathBuf::from(line);
-            if p.is_file() {
-                out.push(p);
-            }
-        }
-    }
-    out
-}
-
-#[cfg(not(any(target_os = "linux", target_os = "windows")))]
-pub(crate) fn read_platform_clipboard_attachments() -> Vec<PathBuf> {
-    // macOS populates GPUI's native ClipboardEntry::Image / ExternalPaths directly.
-    Vec::new()
+    folio_authoring::workspace::read_platform_clipboard_attachments()
 }

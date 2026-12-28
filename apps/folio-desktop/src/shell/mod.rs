@@ -9,16 +9,6 @@ use folio_agent::infrastructure::acp::AcpSessionHandle;
 use folio_authoring::runtime::{FolioRuntimeHandle, RuntimeEvent};
 use folio_authoring::workspace::{TemplateRegistry, Workspace, WorkspaceWatcher};
 use folio_extensions::infrastructure::design_registry::DesignLibraryPackage;
-use folio_extensions::infrastructure::engine_registry::{
-    EngineInstallProgress, EngineRegistryPackage, EngineToolchainManifest,
-    ResolvedEngineToolchain,
-};
-use folio_extensions::infrastructure::icon_theme_registry::{
-    InstalledIconThemeVariant, LoadedIconTheme, ZedIconThemeExtension,
-};
-use folio_extensions::infrastructure::theme_registry::ZedThemeExtension;
-use folio_extensions::infrastructure::lsp_registry::LspRegistryPackage;
-use folio_intelligence::infrastructure::lsp::{LspClientHandle, LspDiagnosticItem, LspEvent};
 use folio_kernel::{Diagnostic, DocumentId};
 use folio_settings::config::{
     AutoSaveMode, DockSide, FolioConfig,
@@ -61,38 +51,13 @@ use crate::vcs::{ActiveDiff, CommitDiffStatus, GitChartKind, GitSidebarTab};
 
 #[path = "../settings/mod.rs"]
 pub(crate) mod settings;
+pub(crate) mod async_task;
+pub(crate) mod notifications;
+mod types;
+pub(crate) use types::{ExplorerPromptKind, HomeSection, SidebarMode};
 use settings::{FontPickerTarget, UiLocale};
 use crate::authoring::project_search::SearchMatch;
 use crate::shell::settings::views::{AppearanceSubSection, SettingsCategory};
-use crate::terminal::BottomTerminalTab;
-use crate::terminal::pty::PtyTerminalSession;
-
-/// Active view shown inside the left sidebar.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum SidebarMode {
-    Explorer,
-    Search,
-    SourceControl,
-}
-
-#[derive(Debug, Clone)]
-pub(crate) enum ExplorerPromptKind {
-    NewFile { parent_dir: PathBuf },
-    NewFolder { parent_dir: PathBuf },
-    Rename { target: PathBuf, is_dir: bool },
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(crate) enum HomeSection {
-    #[default]
-    Compose,
-    Projects,
-    NewProject,
-    ConvertFolder,
-    DocumentProposal,
-    Styles,
-    Agents,
-}
 
 #[expect(clippy::struct_excessive_bools)]
 pub struct FolioShell {
@@ -121,73 +86,20 @@ pub struct FolioShell {
     pub(crate) convert_folder_layout: folio_authoring::workspace::ProjectLayout,
     pub(crate) convert_folder_language: folio_authoring::workspace::DocumentLanguage,
     pub(crate) convert_folder_offline_files: Vec<PathBuf>,
-    pub(crate) proposal_prompt_text: String,
-    pub(crate) proposal_preset_id: String,
-    pub(crate) proposal_layout: folio_authoring::workspace::ProjectLayout,
-    pub(crate) proposal_language: folio_authoring::workspace::DocumentLanguage,
-    pub(crate) proposal_name_input: Entity<InputState>,
-    pub(crate) proposal_parent_dir: PathBuf,
-    pub(crate) proposal_style_detected: bool,
-    pub(crate) proposal_language_detected: bool,
-    pub(crate) proposal_missing_style: Option<String>,
-    pub(crate) proposal_error: Option<String>,
-    pub(crate) proposal_preview_tree: Entity<gpui_kit::component::tree::TreeState>,
-    pub(crate) terminal_open: bool,
-    pub(crate) terminal_zoomed: bool,
-    pub(crate) bottom_terminals: Vec<BottomTerminalTab>,
-    pub(crate) active_bottom_terminal: usize,
-    pub(crate) next_terminal_seq: usize,
+    pub(crate) proposal: crate::shell::render::home::proposal::ProposalState,
+    pub(crate) terminal: crate::terminal::TerminalState,
     pub(crate) pdf_studio: PdfStudioState,
-    pub(crate) doc_viewer_open: bool,
-    pub(crate) doc_viewer_rail_outline: bool,
-    pub(crate) doc_viewer_rail_width: std::rc::Rc<std::cell::Cell<f32>>,
-    pub(crate) doc_viewer_active_page: usize,
-    pub(crate) doc_viewer_zoom_pct: u16,
-    pub(crate) doc_viewer_scroll: gpui_kit::gpui::UniformListScrollHandle,
-    pub(crate) assets_catalog_open: bool,
-    pub(crate) bibliography_studio_open: bool,
-    pub(crate) bib_filter: crate::authoring::views::editor_area::BibFilter,
-    pub(crate) bib_search_input: Option<Entity<InputState>>,
-    pub(crate) assets_format_filter: crate::authoring::views::editor_area::AssetsFormatFilter,
-    pub(crate) assets_usage_filter: crate::authoring::views::editor_area::AssetsUsageFilter,
-    pub(crate) assets_filter_input: Entity<InputState>,
-    pub(crate) assets_filter: String,
-    pub(crate) _assets_filter_sub: Subscription,
-    pub(crate) assets_catalog_items: Vec<crate::authoring::views::editor_area::AssetCatalogItem>,
-    pub(crate) assets_usages_cache: HashMap<String, Vec<String>>,
+    pub(crate) doc_viewer: crate::authoring::views::editor_area::DocViewerState,
+    pub(crate) assets_catalog: crate::authoring::views::editor_area::AssetsCatalogState,
+    pub(crate) bibliography: crate::authoring::views::editor_area::BibliographyState,
     pub(crate) hovered_editor_image_preview:
         Option<(String, PathBuf, gpui_kit::gpui::Point<gpui_kit::gpui::Pixels>)>,
-    pub(crate) assets_thumb_cache: HashMap<PathBuf, Arc<gpui_kit::gpui::RenderImage>>,
-    pub(crate) assets_thumb_lru: std::collections::VecDeque<PathBuf>,
-    pub(crate) assets_thumb_loading: BTreeSet<PathBuf>,
-    pub(crate) assets_thumb_failed: BTreeSet<PathBuf>,
-    pub(crate) assets_image_cache: Entity<gpui_kit::gpui::RetainAllImageCache>,
-    pub(crate) assets_scroll: gpui_kit::gpui::UniformListScrollHandle,
-    pub(crate) diagrams_studio_open: bool,
-    pub(crate) diagrams_engine: crate::authoring::views::editor_area::DiagramKind,
-    pub(crate) diagrams_output_format: crate::authoring::views::editor_area::DiagramOutputFormat,
-    pub(crate) diagrams_source_input: Entity<EditorState>,
-    pub(crate) diagrams_filename_input: Entity<InputState>,
-    pub(crate) diagrams_preview_path: Option<PathBuf>,
-    pub(crate) diagrams_preview_dims: Option<(f32, f32)>,
-    pub(crate) diagrams_preview_bytes: Option<Vec<u8>>,
-    pub(crate) diagrams_zoom_pct: u16,
-    pub(crate) diagrams_right_tab: crate::authoring::views::editor_area::DiagramsRightTab,
-    pub(crate) diagrams_saved_preview_path: Option<PathBuf>,
-    pub(crate) diagrams_saved_preview_dims: Option<(f32, f32)>,
-    pub(crate) diagrams_saved_zoom_pct: u16,
+    pub(crate) diagrams: crate::authoring::views::editor_area::DiagramsStudioState,
     pub(crate) project_settings_open: bool,
-    pub(crate) project_files_items: Vec<crate::authoring::views::editor_area::ProjectOrderFileItem>,
-    pub(crate) project_files_dirty: bool,
-    pub(crate) project_files_highlight: Option<String>,
-    pub(crate) project_files_pending_note: Option<String>,
-    pub(crate) diagrams_rendering: bool,
-    pub(crate) diagrams_error: Option<String>,
-    pub(crate) diagrams_status_note: Option<String>,
+    pub(crate) project_files: crate::authoring::views::editor_area::ProjectFilesState,
     pub(crate) agent_panel: AgentPanelState,
     pub(crate) agent_scroller: Entity<gpui_kit::component::message_scroller::MessageScrollerState>,
     pub(crate) agent_scroller_sync: (String, usize, usize),
-    pub(crate) pty_sessions: HashMap<String, PtyTerminalSession>,
     pub(crate) acp_sessions: HashMap<String, AcpSessionHandle>,
     pub(crate) agent_prompt_input: Entity<TextareaState>,
     pub(crate) _agent_prompt_sub: Subscription,
@@ -206,73 +118,16 @@ pub struct FolioShell {
     pub(crate) app_mcp: Option<folio_agent::infrastructure::app_mcp::AppMcpServerHandle>,
     pub(crate) acp_registry_filter_input: Entity<InputState>,
     pub(crate) _acp_filter_sub: Subscription,
-    pub(crate) lsp_registry: Vec<LspRegistryPackage>,
-    pub(crate) installed_lsp_names: BTreeSet<String>,
-    pub(crate) installed_lsp_versions: std::collections::BTreeMap<String, String>,
-    pub(crate) lsp_filter_input: Entity<InputState>,
-    pub(crate) lsp_filter: String,
-    pub(crate) _lsp_filter_sub: Subscription,
-    pub(crate) lsp_only_installed: Option<bool>,
-    pub(crate) lsp_registry_status: Option<String>,
-    pub(crate) lsp_refreshing: bool,
-    pub(crate) installing_lsp_names: BTreeSet<String>,
-    pub(crate) lsp_install_progress: HashMap<String, (f32, String)>,
-    pub(crate) lsp_recent_reactions: HashMap<String, (bool, Option<String>, std::time::Instant)>,
-    pub(crate) lsp_anim_task: Option<Task<()>>,
-    pub(crate) prompted_lsp_suggestions: BTreeSet<String>,
-    pub(crate) engine_catalog: Vec<EngineRegistryPackage>,
-    pub(crate) engine_resolved_cache: HashMap<String, Option<ResolvedEngineToolchain>>,
-    pub(crate) engine_installed_versions_cache: HashMap<String, Vec<EngineToolchainManifest>>,
-    pub(crate) engine_filter_input: Entity<InputState>,
-    pub(crate) engine_filter: String,
-    pub(crate) _engine_filter_sub: Subscription,
-    pub(crate) engine_only_installed: Option<bool>,
-    pub(crate) engine_refreshing: bool,
-    pub(crate) engine_installing: BTreeSet<String>,
-    pub(crate) engine_install_progress: HashMap<String, EngineInstallProgress>,
-    pub(crate) engine_status: Option<String>,
-    pub(crate) active_engine_binaries: HashMap<String, Arc<RwLock<Option<PathBuf>>>>,
+    pub(crate) lsp: crate::intelligence::LspState,
+    pub(crate) engines: crate::extensions::engines::EngineRegistryState,
     pub(crate) active_workspace_root: Arc<RwLock<Option<PathBuf>>>,
-    pub(crate) icon_theme_registry: Vec<ZedIconThemeExtension>,
-    pub(crate) installed_icon_theme_ids: BTreeSet<String>,
-    pub(crate) installed_icon_variants: Vec<InstalledIconThemeVariant>,
-    pub(crate) active_icon_theme: Option<LoadedIconTheme>,
-    pub(crate) icon_theme_filter_input: Entity<InputState>,
-    pub(crate) icon_theme_filter: String,
-    pub(crate) _icon_theme_filter_sub: Subscription,
-    pub(crate) icon_theme_only_installed: Option<bool>,
-    pub(crate) icon_theme_refreshing: bool,
-    pub(crate) installing_icon_theme_ids: BTreeSet<String>,
-    pub(crate) icon_theme_recent_reactions: HashMap<String, (bool, Option<String>, std::time::Instant)>,
-    pub(crate) icon_theme_status: Option<String>,
-    pub(crate) pending_icon_theme_preview: Option<(Option<String>, Option<String>)>,
-    pub(crate) pending_icon_theme_locked: bool,
-    pub(crate) theme_registry: Vec<ZedThemeExtension>,
-    pub(crate) installed_theme_ids: BTreeSet<String>,
-    pub(crate) theme_filter_input: Entity<InputState>,
-    pub(crate) theme_filter: String,
-    pub(crate) _theme_filter_sub: Subscription,
-    pub(crate) theme_only_installed: Option<bool>,
-    pub(crate) theme_refreshing: bool,
-    pub(crate) installing_theme_ids: BTreeSet<String>,
-    pub(crate) theme_registry_status: Option<String>,
+    pub(crate) icon_themes: crate::extensions::state::IconThemeState,
+    pub(crate) themes: crate::extensions::state::ThemeRegistryState,
     pub(crate) design_catalog: Vec<DesignLibraryPackage>,
     pub(crate) design_refreshing: bool,
     pub(crate) design_filter_input: Entity<InputState>,
     pub(crate) _design_filter_sub: Subscription,
-    pub(crate) font_catalog: Vec<folio_extensions::infrastructure::font_registry::FontCatalogEntry>,
-    pub(crate) installed_font_ids: BTreeSet<String>,
-    pub(crate) installing_font_ids: BTreeSet<String>,
-    pub(crate) font_catalog_filter_input: Entity<InputState>,
-    pub(crate) font_catalog_filter: String,
-    pub(crate) _font_catalog_filter_sub: Subscription,
-    pub(crate) font_category_filter: Option<String>,
-    pub(crate) font_only_installed: Option<bool>,
-    pub(crate) font_catalog_refreshing: bool,
-    pub(crate) font_catalog_status: Option<String>,
-    pub(crate) selected_preview_font_id: Option<String>,
-    pub(crate) preview_loaded_font_ids: std::collections::HashSet<String>,
-    pub(crate) preview_loading_font_id: Option<String>,
+    pub(crate) fonts: crate::extensions::state::FontCatalogState,
     pub(crate) preview_zoom_pct: u16,
     pub(crate) markdown_engine_preview: bool,
     pub(crate) preview_zoom_input: Entity<InputState>,
@@ -286,16 +141,7 @@ pub struct FolioShell {
     pub(crate) preview_pdf_last_span: usize,
     pub(crate) preview_compile_generation: HashMap<DocumentId, u64>,
     pub(crate) preview_compile_tasks: HashMap<DocumentId, Task<()>>,
-    pub(crate) edit_prediction_suggestion: Option<folio_agent::infrastructure::edit_prediction::EditPredictionSuggestion>,
-    pub(crate) edit_prediction_loading: bool,
-    pub(crate) edit_prediction_generation: u64,
-    pub(crate) edit_prediction_task: Option<Task<()>>,
-    pub(crate) edit_prediction_discovered_models: Vec<String>,
-    pub(crate) lsp_clients: HashMap<String, LspClientHandle>,
-    pub(crate) lsp_event_tx: std::sync::mpsc::Sender<LspEvent>,
-    pub(crate) lsp_event_rx: std::sync::mpsc::Receiver<LspEvent>,
-    pub(crate) lsp_diagnostics: HashMap<PathBuf, Vec<(String, LspDiagnosticItem)>>,
-    pub(crate) lsp_doc_versions: HashMap<PathBuf, i32>,
+    pub(crate) edit_prediction: crate::authoring::state::EditPredictionState,
     pub(crate) acp_mcp_name_input: Entity<InputState>,
     pub(crate) acp_mcp_target_input: Entity<InputState>,
     pub(crate) custom_cli_name_input: Entity<InputState>,
@@ -450,7 +296,6 @@ pub struct FolioShell {
     pub(crate) pending_image_issue_toasts: std::collections::VecDeque<folio_kernel::Diagnostic>,
     pub(crate) notified_citation_keys: std::collections::HashSet<String>,
     pub(crate) pending_citation_toasts: std::collections::VecDeque<folio_kernel::Diagnostic>,
-    pub(crate) bib_backup_prompted: bool,
     pub(crate) home_agents_show_all: bool,
     pub(crate) pending_acp_progress_toasts:
         std::collections::VecDeque<folio_extensions::infrastructure::acp_registry::AcpRegistryAgent>,

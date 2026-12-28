@@ -201,3 +201,239 @@ pub fn agent_feed_sync_signature(state: &AgentPanelState) -> (String, usize, usi
     (thread_id, rows.len(), tail_sig)
 }
 
+
+use std::rc::Rc;
+use gpui_kit::base::StyledExt as _;
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::message_scroller::{MessageScroller, MessageScrollerState};
+use gpui_kit::component::Sizable as _;
+use gpui_kit::gpui::{Context, Entity, FontWeight, Hsla, IntoElement, ParentElement as _, Styled as _, div};
+use super::super::messages::{render_chat_entry, render_running_indicator};
+use super::super::threads_sidebar::{render_empty_agent_state, render_work_group};
+use super::super::types::{self};
+use super::acp_cards::{render_acp_auth_prompt_card, render_acp_connecting_card, render_acp_trust_prompt_card, render_provider_balance_error_card};
+
+pub fn render_agent_feed_scroller<V: 'static>(
+    state: &AgentPanelState,
+    scroller: &Entity<MessageScrollerState>,
+    active_model: &str,
+    bottom_fade: Hsla,
+    auth_texts: Option<&types::AcpAuthTexts>,
+    balance_texts: Option<&types::ProviderBalanceTexts>,
+    auth_acp_rc: &Rc<types::AgentArgCb<String>>,
+    login_term_rc: &Rc<types::AgentClickCb>,
+    cancel_acp_rc: &Rc<types::AgentClickCb>,
+    trust_acp_rc: &Rc<types::AgentClickCb>,
+    retry_provider_rc: &Rc<types::AgentClickCb>,
+    change_model_rc: &Rc<types::AgentClickCb>,
+    toggle_skill_rc: &Rc<types::AgentArgCb<String>>,
+    toggle_work_group_rc: &Rc<types::AgentArgCb<usize>>,
+    open_diff_rc: &Rc<types::AgentDiffCb>,
+    toggle_expand_rc: &Rc<types::AgentArgCb<usize>>,
+    copy_text_rc: &Rc<types::AgentArgCb<String>>,
+    respond_perm_rc: &Rc<types::AgentArgCb<bool>>,
+    _cx: &Context<V>,
+) -> impl IntoElement + use<V> {
+    let active_thread = state.current_thread();
+    let active_acp_id = active_thread.and_then(|t| match &t.kind {
+        ThreadKind::AcpAgent { id, .. } => Some(id.clone()),
+        _ => None,
+    });
+    let feed_rows = Rc::new(build_agent_feed_rows(state));
+    let assistant_label = active_thread
+        .and_then(|t| match &t.kind {
+            ThreadKind::AcpAgent { name, .. } => {
+                let model_from_cfg = t
+                    .acp_config_options
+                    .iter()
+                    .find(|o| o.id == "model" || o.category.as_deref() == Some("model"))
+                    .and_then(|o| {
+                        o.options
+                            .iter()
+                            .find(|v| v.value == o.current_value)
+                            .map(|v| v.name.clone())
+                    });
+                let model_from_list = t.acp_current_model.as_deref().and_then(|cur| {
+                    t.acp_models
+                        .iter()
+                        .find(|m| m.model_id == cur)
+                        .map(|m| m.name.clone())
+                });
+                Some(
+                    model_from_cfg
+                        .or(model_from_list)
+                        .or_else(|| t.acp_current_model.clone())
+                        .unwrap_or_else(|| name.clone()),
+                )
+            }
+            _ => None,
+        })
+        .unwrap_or_else(|| active_model.to_owned());
+
+    let rows_rc = Rc::clone(&feed_rows);
+    let auth_acp = Rc::clone(auth_acp_rc);
+    let login_term = Rc::clone(login_term_rc);
+    let cancel_acp = Rc::clone(cancel_acp_rc);
+    let trust_acp = Rc::clone(trust_acp_rc);
+    let retry_provider = Rc::clone(retry_provider_rc);
+    let change_model = Rc::clone(change_model_rc);
+    let toggle_skill = Rc::clone(toggle_skill_rc);
+    let toggle_work_group = Rc::clone(toggle_work_group_rc);
+    let open_diff = Rc::clone(open_diff_rc);
+    let toggle_expand = Rc::clone(toggle_expand_rc);
+    let copy_text = Rc::clone(copy_text_rc);
+    let respond_perm = Rc::clone(respond_perm_rc);
+    let pulse_tick = state.pulse_tick;
+
+    let auth_texts_owned = auth_texts.cloned();
+    let balance_texts_owned = balance_texts.cloned();
+    MessageScroller::new("agent-feed-scroller", scroller.clone(), move |row_idx, win, app| {
+        let Some(row) = rows_rc.get(row_idx) else {
+            return div().into_any_element();
+        };
+
+        let content = match row {
+            AgentFeedRow::AcpConnecting(title) => {
+                render_acp_connecting_card(title, Rc::clone(&cancel_acp), app)
+            }
+            AgentFeedRow::AcpAuthPrompt {
+                agent_name,
+                methods,
+            } => render_acp_auth_prompt_card(
+                agent_name,
+                methods,
+                auth_texts_owned.as_ref(),
+                Rc::clone(&login_term),
+                &auth_acp,
+                &cancel_acp,
+                app,
+            ),
+            AgentFeedRow::AcpTrustPrompt {
+                agent_name,
+                workspace_path,
+            } => render_acp_trust_prompt_card(
+                agent_name,
+                workspace_path,
+                Rc::clone(&trust_acp),
+                &cancel_acp,
+                app,
+            ),
+            AgentFeedRow::ProviderBalanceError {
+                provider_name,
+                reason,
+            } => render_provider_balance_error_card(
+                provider_name,
+                reason,
+                balance_texts_owned.as_ref(),
+                Rc::clone(&retry_provider),
+                Rc::clone(&change_model),
+                app,
+            ),
+            AgentFeedRow::EmptyAcpConnected(title) => div()
+                .w_full()
+                .py_2()
+                .text_xs()
+                .text_color(app.theme().muted_foreground)
+                .child(format!("Connected to {title} via ACP. Ready in workspace."))
+                .into_any_element(),
+            AgentFeedRow::EmptySkills(skills) => {
+                render_empty_agent_state(skills, &toggle_skill, app).into_any_element()
+            }
+            AgentFeedRow::WorkGroup {
+                group_start,
+                entries,
+                expanded,
+                running,
+                worked_secs,
+            } => render_work_group(
+                *group_start,
+                entries,
+                *expanded,
+                *running,
+                pulse_tick,
+                *worked_secs,
+                &toggle_work_group,
+                &open_diff,
+                &toggle_expand,
+                &copy_text,
+                win,
+                app,
+            ),
+            AgentFeedRow::Entry { idx, entry } => render_chat_entry(
+                *idx,
+                entry,
+                &assistant_label,
+                active_acp_id.as_deref(),
+                &open_diff,
+                &toggle_expand,
+                &copy_text,
+                app,
+            ),
+            AgentFeedRow::RunningIndicator {
+                pulse_tick,
+                started_epoch,
+            } => render_running_indicator(*pulse_tick, *started_epoch, None, app).into_any_element(),
+            AgentFeedRow::PendingPermission { command } => {
+                let allow_cb = Rc::clone(&respond_perm);
+                let deny_cb = Rc::clone(&respond_perm);
+                div()
+                    .w_full()
+                    .v_flex()
+                    .gap_2()
+                    .p_2p5()
+                    .rounded(app.theme().radius)
+                    .border_1()
+                    .border_color(app.theme().warning)
+                    .bg(app.theme().background)
+                    .child(
+                        div()
+                            .text_xs()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(app.theme().foreground)
+                            .child("Allow command execution?"),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(app.theme().muted_foreground)
+                            .child(command.clone()),
+                    )
+                    .child(
+                        div()
+                            .h_flex()
+                            .justify_end()
+                            .gap_1p5()
+                            .child(
+                                Button::new("agent-perm-deny")
+                                    .outline()
+                                    .xsmall()
+                                    .label("Deny")
+                                    .on_click(move |_, win, app| deny_cb(false, win, app)),
+                            )
+                            .child(
+                                Button::new("agent-perm-allow")
+                                    .primary()
+                                    .xsmall()
+                                    .label("Allow")
+                                    .on_click(move |_, win, app| allow_cb(true, win, app)),
+                            ),
+                    )
+                    .into_any_element()
+            }
+        };
+
+        div()
+            .w_full()
+            .px_3()
+            .py_1()
+            .child(content)
+            .into_any_element()
+    })
+    .size_full()
+    .scrollbar(true)
+    .jump_button(true)
+    .with_jump_button_label("Jump to latest")
+    .with_bottom_fade(bottom_fade)
+}
+

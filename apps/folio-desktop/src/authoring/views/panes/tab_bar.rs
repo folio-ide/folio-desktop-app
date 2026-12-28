@@ -47,13 +47,13 @@ impl FolioShell {
             let tab_icon_asset = if is_preview {
                 None
             } else {
-                self.active_icon_theme
+                self.icon_themes.active
                     .as_ref()
                     .and_then(|theme| theme.file_icon_asset(&file_name))
             };
             let is_terminal = tab.is_terminal();
             let display: SharedString = if is_terminal {
-                self.pty_sessions
+                self.terminal.pty_sessions
                     .get(doc_id.as_str())
                     .map_or_else(|| "Terminal".into(), |s| s.title.clone().into())
             } else if is_preview {

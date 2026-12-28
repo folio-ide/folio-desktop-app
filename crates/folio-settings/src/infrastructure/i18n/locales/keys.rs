@@ -1740,3 +1740,57 @@ pub const LOCAL_NO_TOOLS_USE_BTN: MessageKey = MessageKey::from_static("local.no
 /// Local models: pick another model button.
 pub const LOCAL_NO_TOOLS_OTHER_BTN: MessageKey =
     MessageKey::from_static("local.no_tools_other_btn");
+
+/// Generic compilation error heading.
+pub const IDE_COMPILATION_ERROR: MessageKey = MessageKey::from_static("ide.compilation_error");
+/// Generic copy button label.
+pub const IDE_COPY_LABEL: MessageKey = MessageKey::from_static("ide.copy");
+/// Tooltip for copying a PDF compilation error message.
+pub const IDE_PDF_COPY_ERROR_TIP: MessageKey = MessageKey::from_static("ide.pdf_copy_error_tip");
+/// Edit prediction loading indicator.
+pub const EDITOR_PREDICTION_LOADING: MessageKey =
+    MessageKey::from_static("editor.prediction_loading");
+/// Edit prediction card title.
+pub const EDITOR_PREDICTION_TITLE: MessageKey = MessageKey::from_static("editor.prediction_title");
+/// Edit prediction accept button label.
+pub const EDITOR_PREDICTION_ACCEPT: MessageKey =
+    MessageKey::from_static("editor.prediction_accept");
+/// PDF export notification title.
+pub const PDF_EXPORT_TITLE: MessageKey = MessageKey::from_static("pdf.export_title");
+/// PDF export notification open folder button.
+pub const PDF_EXPORT_FOLDER: MessageKey = MessageKey::from_static("pdf.export_folder");
+/// PDF export notification open file button.
+pub const PDF_EXPORT_OPEN: MessageKey = MessageKey::from_static("pdf.export_open");
+/// PDF export stage: preparing.
+pub const PDF_EXPORT_STAGE_PREPARING: MessageKey =
+    MessageKey::from_static("pdf.export_stage_preparing");
+/// PDF export stage: compiling.
+pub const PDF_EXPORT_STAGE_COMPILING: MessageKey =
+    MessageKey::from_static("pdf.export_stage_compiling");
+/// PDF export stage: writing.
+pub const PDF_EXPORT_STAGE_WRITING: MessageKey =
+    MessageKey::from_static("pdf.export_stage_writing");
+/// Project files section: front-matter.
+pub const PROJ_FILES_SECTION_FRONT_MATTER: MessageKey =
+    MessageKey::from_static("proj.files.section_front_matter");
+/// Project files section: chapters.
+pub const PROJ_FILES_SECTION_CHAPTERS: MessageKey =
+    MessageKey::from_static("proj.files.section_chapters");
+/// Project files section: content.
+pub const PROJ_FILES_SECTION_CONTENT: MessageKey =
+    MessageKey::from_static("proj.files.section_content");
+/// Project files section: markdown.
+pub const PROJ_FILES_SECTION_MARKDOWN: MessageKey =
+    MessageKey::from_static("proj.files.section_markdown");
+/// Project files section: typst.
+pub const PROJ_FILES_SECTION_TYPST: MessageKey =
+    MessageKey::from_static("proj.files.section_typst");
+/// Project files section: back-matter.
+pub const PROJ_FILES_SECTION_BACK_MATTER: MessageKey =
+    MessageKey::from_static("proj.files.section_back_matter");
+/// Project files section: annexes.
+pub const PROJ_FILES_SECTION_ANNEXES: MessageKey =
+    MessageKey::from_static("proj.files.section_annexes");
+/// Project files section: default documents.
+pub const PROJ_FILES_SECTION_DOCUMENTS: MessageKey =
+    MessageKey::from_static("proj.files.section_documents");

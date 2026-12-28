@@ -88,8 +88,8 @@ impl FolioShell {
         };
         self.trusted_workspaces.untrust(&ws_root);
         self.trusted_workspaces.save_default();
-        self.lsp_clients.clear();
-        self.lsp_doc_versions.clear();
+        self.lsp.clients.clear();
+        self.lsp.doc_versions.clear();
         self.trust_banner_dismissed = false;
         self.workspace_trust_modal_open = false;
         cx.notify();
@@ -98,8 +98,8 @@ impl FolioShell {
     pub(crate) fn clear_all_trusted_workspaces(&mut self, cx: &mut Context<Self>) {
         self.trusted_workspaces.clear();
         self.trusted_workspaces.save_default();
-        self.lsp_clients.clear();
-        self.lsp_doc_versions.clear();
+        self.lsp.clients.clear();
+        self.lsp.doc_versions.clear();
         self.trust_banner_dismissed = false;
         self.workspace_trust_modal_open = false;
         cx.notify();

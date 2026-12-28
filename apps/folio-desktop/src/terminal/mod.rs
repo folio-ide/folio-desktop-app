@@ -4,4 +4,4 @@ pub(crate) mod pty;
 pub(crate) mod state;
 pub(crate) mod views;
 
-pub(crate) use state::BottomTerminalTab;
+pub(crate) use state::TerminalState;

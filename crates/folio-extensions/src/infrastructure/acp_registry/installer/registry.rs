@@ -1,0 +1,303 @@
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use folio_kernel::DomainError;
+use super::super::models::{ACP_REGISTRY_URL, AcpCompatibility, AcpRegistryAgent, AcpRegistryManifest, AcpResolvedCommand};
+
+/// Returns Folio's local ACP registry directory (`~/.local/share/folio/acp-registry`).
+#[must_use]
+pub fn folio_acp_root() -> PathBuf {
+    dirs::data_local_dir()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("folio")
+        .join("acp-registry")
+}
+
+/// Returns Zed's ACP registry directory if present (`~/.local/share/zed/external_agents/registry`).
+#[must_use]
+pub fn zed_acp_root() -> PathBuf {
+    dirs::data_local_dir()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("zed")
+        .join("external_agents")
+        .join("registry")
+}
+
+/// Returns a locally cached SVG icon path for an ACP registry agent if available.
+#[must_use]
+pub fn acp_agent_icon_file(agent_id: &str) -> Option<PathBuf> {
+    let file_name = format!("{agent_id}.svg");
+    let folio_icon = folio_acp_root().join("icons").join(&file_name);
+    if folio_icon.is_file() {
+        return Some(folio_icon);
+    }
+    let zed_icon = zed_acp_root().join("icons").join(&file_name);
+    if zed_icon.is_file() {
+        return Some(zed_icon);
+    }
+    None
+}
+
+/// Downloads missing SVG icons for ACP registry agents into Folio's local cache in parallel.
+pub fn cache_acp_registry_icons(agents: &[AcpRegistryAgent]) {
+    let icons_dir = folio_acp_root().join("icons");
+    if std::fs::create_dir_all(&icons_dir).is_err() {
+        return;
+    }
+    let Ok(client) = crate::infrastructure::shared_http_client() else {
+        return;
+    };
+    let pending: Vec<(&str, &str)> = agents
+        .iter()
+        .filter(|agent| acp_agent_icon_file(&agent.id).is_none())
+        .filter_map(|agent| {
+            agent
+                .icon
+                .as_deref()
+                .filter(|u| u.starts_with("https://"))
+                .map(|url| (agent.id.as_str(), url))
+        })
+        .collect();
+    if pending.is_empty() {
+        return;
+    }
+    std::thread::scope(|scope| {
+        for (agent_id, url) in pending {
+            let icons_dir = &icons_dir;
+            scope.spawn(move || {
+                if let Ok(resp) = client.get(url).send()
+                    && resp.status().is_success()
+                    && let Ok(bytes) = resp.bytes()
+                {
+                    let _ = std::fs::write(icons_dir.join(format!("{agent_id}.svg")), &bytes);
+                }
+            });
+        }
+    });
+}
+
+/// Returns the current platform's ACP target key (e.g. `linux-x86_64`).
+#[must_use]
+pub const fn current_target_key() -> &'static str {
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    {
+        "linux-x86_64"
+    }
+    #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+    {
+        "linux-aarch64"
+    }
+    #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+    {
+        "darwin-x86_64"
+    }
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    {
+        "darwin-aarch64"
+    }
+    #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
+    {
+        "windows-x86_64"
+    }
+    #[cfg(all(target_os = "windows", target_arch = "aarch64"))]
+    {
+        "windows-aarch64"
+    }
+    #[cfg(not(any(
+        all(target_os = "linux", target_arch = "x86_64"),
+        all(target_os = "linux", target_arch = "aarch64"),
+        all(target_os = "macos", target_arch = "x86_64"),
+        all(target_os = "macos", target_arch = "aarch64"),
+        all(target_os = "windows", target_arch = "x86_64"),
+        all(target_os = "windows", target_arch = "aarch64")
+    )))]
+    {
+        "linux-x86_64"
+    }
+}
+
+/// Fetches the official ACP Registry manifest, caching locally and falling back to cached copies.
+///
+/// # Errors
+///
+/// Returns [`DomainError`] if both network fetch and local cached manifests fail.
+pub fn fetch_acp_registry() -> Result<AcpRegistryManifest, DomainError> {
+    let cache_path = folio_acp_root().join("registry.json");
+
+    if let Ok(body) = crate::infrastructure::fetch_text_with_etag(ACP_REGISTRY_URL, &cache_path)
+        && let Ok(manifest) = serde_json::from_str::<AcpRegistryManifest>(&body)
+    {
+        return Ok(manifest);
+    }
+
+    if let Ok(raw) = fs::read_to_string(&cache_path)
+        && let Ok(manifest) = serde_json::from_str::<AcpRegistryManifest>(&raw)
+    {
+        return Ok(manifest);
+    }
+
+    let zed_cache = zed_acp_root().join("registry.json");
+    if let Ok(raw) = fs::read_to_string(zed_cache)
+        && let Ok(manifest) = serde_json::from_str::<AcpRegistryManifest>(&raw)
+    {
+        return Ok(manifest);
+    }
+
+    Err(DomainError::Infrastructure(
+        "Unable to load ACP Registry (network unreachable and no local cache).".to_owned(),
+    ))
+}
+
+/// Returns the installed version string for `agent` if present in Folio or Zed's ACP cache.
+#[must_use]
+pub fn installed_acp_version(agent: &AcpRegistryAgent) -> Option<String> {
+    let target = current_target_key();
+    if let Some(bin) = agent.distribution.binary.get(target) {
+        let rel_cmd = bin.cmd.trim_start_matches("./");
+        let folio_agent_dir = folio_acp_root().join(&agent.id);
+        if folio_agent_dir.join(&agent.version).join(rel_cmd).is_file() {
+            return Some(agent.version.clone());
+        }
+        if let Some((ver, _)) = find_any_version_binary(&folio_agent_dir, rel_cmd) {
+            return Some(ver);
+        }
+        if let Some((ver, _)) = find_any_version_binary(&zed_acp_root().join(&agent.id), rel_cmd) {
+            return Some(ver);
+        }
+    }
+
+    let marker = folio_acp_root().join(&agent.id).join(".installed");
+    if marker.is_file()
+        && (agent.distribution.npx.is_some() || agent.distribution.uvx.is_some())
+    {
+        let ver = fs::read_to_string(&marker).ok()?.trim().to_owned();
+        return Some(if ver.is_empty() {
+            agent.version.clone()
+        } else {
+            ver
+        });
+    }
+
+    None
+}
+
+fn find_any_version_binary(agent_dir: &Path, rel_cmd: &str) -> Option<(String, PathBuf)> {
+    let entries = fs::read_dir(agent_dir).ok()?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            let candidate = path.join(rel_cmd);
+            if candidate.is_file()
+                && let Some(ver) = path.file_name().and_then(|s| s.to_str())
+            {
+                return Some((ver.to_owned(), candidate));
+            }
+        }
+    }
+    None
+}
+
+/// Resolves an already-installed command for `agent` (checking Folio's cache and Zed's cache).
+#[must_use]
+pub fn resolve_installed_acp_command(agent: &AcpRegistryAgent) -> Option<AcpResolvedCommand> {
+    let target = current_target_key();
+    if let Some(bin) = agent.distribution.binary.get(target) {
+        let rel_cmd = bin.cmd.trim_start_matches("./");
+        let folio_agent_dir = folio_acp_root().join(&agent.id);
+        let exact_bin = folio_agent_dir.join(&agent.version).join(rel_cmd);
+        if exact_bin.is_file() {
+            return Some(AcpResolvedCommand {
+                program: exact_bin,
+                args: bin.args.clone(),
+                env: BTreeMap::new(),
+            });
+        }
+        if let Some((_, candidate)) = find_any_version_binary(&folio_agent_dir, rel_cmd) {
+            return Some(AcpResolvedCommand {
+                program: candidate,
+                args: bin.args.clone(),
+                env: BTreeMap::new(),
+            });
+        }
+        if let Some((_, candidate)) =
+            find_any_version_binary(&zed_acp_root().join(&agent.id), rel_cmd)
+        {
+            return Some(AcpResolvedCommand {
+                program: candidate,
+                args: bin.args.clone(),
+                env: BTreeMap::new(),
+            });
+        }
+    }
+
+    let marker = folio_acp_root().join(&agent.id).join(".installed");
+    if marker.is_file() {
+        if let Some(npx) = &agent.distribution.npx {
+            let mut args = vec!["-y".to_owned(), npx.package.clone()];
+            args.extend(npx.args.clone());
+            return Some(AcpResolvedCommand {
+                program: PathBuf::from("npx"),
+                args,
+                env: npx.env.clone(),
+            });
+        }
+        if let Some(uvx) = &agent.distribution.uvx {
+            let mut args = vec![uvx.package.clone()];
+            args.extend(uvx.args.clone());
+            return Some(AcpResolvedCommand {
+                program: PathBuf::from("uvx"),
+                args,
+                env: uvx.env.clone(),
+            });
+        }
+    }
+
+    None
+}
+
+/// Summary of everything that will be installed for an ACP agent (package/binary + extra runtime).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AcpInstallRequirements {
+    /// Target platform binary or package identifier.
+    pub artifact: String,
+    /// Optional external runtime/tool required on PATH (e.g. `npx` / `Node.js` or `uvx` / `Python`).
+    pub extra_program: Option<String>,
+    /// Whether the extra runtime is already available on the host.
+    pub extra_program_available: bool,
+}
+
+/// Inspects an [`AcpRegistryAgent`] manifest to determine what will be installed and whether
+/// any additional program is required before starting installation.
+#[must_use]
+pub fn inspect_acp_install_requirements(agent: &AcpRegistryAgent) -> AcpInstallRequirements {
+    let target = current_target_key();
+    if agent.distribution.binary.contains_key(target) {
+        return AcpInstallRequirements {
+            artifact: format!("{} ({})", agent.name, agent.version),
+            extra_program: None,
+            extra_program_available: true,
+        };
+    }
+    if let Some(npx) = &agent.distribution.npx {
+        let has_npx = matches!(agent.check_compatibility(), AcpCompatibility::Supported);
+        return AcpInstallRequirements {
+            artifact: npx.package.clone(),
+            extra_program: Some("Node.js (npx)".to_owned()),
+            extra_program_available: has_npx,
+        };
+    }
+    if let Some(uvx) = &agent.distribution.uvx {
+        let has_uvx = matches!(agent.check_compatibility(), AcpCompatibility::Supported);
+        return AcpInstallRequirements {
+            artifact: uvx.package.clone(),
+            extra_program: Some("Python (uvx)".to_owned()),
+            extra_program_available: has_uvx,
+        };
+    }
+    AcpInstallRequirements {
+        artifact: agent.name.clone(),
+        extra_program: None,
+        extra_program_available: matches!(agent.check_compatibility(), AcpCompatibility::Supported),
+    }
+}
+

@@ -101,7 +101,7 @@ impl FolioShell {
             .find(&engine_id)
             .map(|t| t.title().to_owned())
             .or_else(|| {
-                self.engine_catalog
+                self.engines.catalog
                     .iter()
                     .find(|p| p.id == engine_id)
                     .map(|p| p.name.clone())
@@ -292,12 +292,12 @@ impl FolioShell {
         self.diagnostics.clear();
         self.preview = PreviewContent::Empty;
         self.status_error = None;
-        self.pty_sessions.retain(|k, _| {
+        self.terminal.pty_sessions.retain(|k, _| {
             !k.starts_with("__bottom_terminal_") && !k.starts_with("__center_terminal_")
         });
-        self.bottom_terminals.clear();
-        self.active_bottom_terminal = 0;
-        self.terminal_zoomed = false;
+        self.terminal.tabs.clear();
+        self.terminal.active_tab = 0;
+        self.terminal.zoomed = false;
         self.workspace_watcher = WorkspaceWatcher::watch(workspace.root()).ok();
         self.watcher_task = self.workspace_watcher.as_ref().map(|_| {
             cx.spawn(async move |this, cx| {
@@ -337,23 +337,20 @@ impl FolioShell {
         self.config.general.record_recent_workspace(workspace.root());
         let _ = self.config.save_global();
         self.agent_panel.attached_files.clear();
-        self.assets_catalog_items.clear();
-        self.assets_catalog_open = false;
-        self.doc_viewer_open = false;
-        self.diagrams_studio_open = false;
+        self.assets_catalog.items.clear();
+        self.assets_catalog.open = false;
+        self.doc_viewer.open = false;
+        self.diagrams.open = false;
         self.project_settings_open = false;
-        self.project_files_items.clear();
-        self.project_files_dirty = false;
-        self.project_files_highlight = None;
-        self.project_files_pending_note = None;
+        self.project_files.reset();
         self.pdf_studio.open = false;
-        self.diagrams_preview_path = None;
-        self.diagrams_preview_dims = None;
-        self.diagrams_preview_bytes = None;
-        self.diagrams_saved_preview_path = None;
-        self.diagrams_saved_preview_dims = None;
-        self.diagrams_error = None;
-        self.diagrams_status_note = None;
+        self.diagrams.preview_path = None;
+        self.diagrams.preview_dims = None;
+        self.diagrams.preview_bytes = None;
+        self.diagrams.saved_preview_path = None;
+        self.diagrams.saved_preview_dims = None;
+        self.diagrams.error = None;
+        self.diagrams.status_note = None;
         self.workspace = Some(workspace);
         self.sync_active_engine_paths();
         if let Some(ws) = &self.workspace {

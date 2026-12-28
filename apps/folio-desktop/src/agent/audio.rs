@@ -1,7 +1,7 @@
 //! Cross-platform native microphone recording (`cpal` + `hound`) and playback (`rodio`).
 
 use std::fs::File;
-use std::io::BufReader;
+use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -164,11 +164,11 @@ impl VoiceRecorderHandle {
             }),
             Ok(Err(err)) => {
                 let _ = worker.join();
-                let _ = std::fs::remove_file(&path);
+                let _ = folio_authoring::workspace::delete_asset_file(&path);
                 Err(err)
             }
             Err(_) => {
-                let _ = std::fs::remove_file(&path);
+                let _ = folio_authoring::workspace::delete_asset_file(&path);
                 Err("Audio recorder thread exited unexpectedly".to_owned())
             }
         }
@@ -195,7 +195,7 @@ impl VoiceRecorderHandle {
         if let Some(handle) = self.worker.take() {
             let _ = handle.join();
         }
-        let _ = std::fs::remove_file(&self.path);
+        let _ = folio_authoring::workspace::delete_asset_file(&self.path);
     }
 }
 
@@ -299,7 +299,8 @@ impl VoicePlayerHandle {
     /// # Errors
     /// Returns an error if the output stream or WAV decoder cannot be initialized.
     pub fn play(path: &Path) -> Result<Self, String> {
-        let file = File::open(path).map_err(|err| format!("Failed to open WAV: {err}"))?;
+        let bytes = folio_authoring::workspace::read_file_bytes(path)
+            .ok_or_else(|| format!("Failed to open WAV: {}", path.display()))?;
         let stop_flag = Arc::new(AtomicBool::new(false));
         let finished = Arc::new(AtomicBool::new(false));
         let stop_clone = Arc::clone(&stop_flag);
@@ -314,7 +315,7 @@ impl VoicePlayerHandle {
                 fin_clone.store(true, Ordering::Relaxed);
                 return;
             };
-            let Ok(source) = rodio::Decoder::new(BufReader::new(file)) else {
+            let Ok(source) = rodio::Decoder::new(Cursor::new(bytes)) else {
                 fin_clone.store(true, Ordering::Relaxed);
                 return;
             };

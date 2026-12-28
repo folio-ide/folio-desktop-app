@@ -75,16 +75,16 @@ impl FolioShell {
 
     fn render_onboarding_summary_bar(&self, cx: &mut Context<Self>) -> AnyElement {
         let installed_engines = self
-            .engine_catalog
+            .engines.catalog
             .iter()
             .filter(|p| {
-                self.engine_resolved_cache
+                self.engines.resolved_cache
                     .get(&p.id)
                     .is_some_and(Option::is_some)
             })
             .count();
         let installed_acps = self.agent_panel.installed_acp_ids.len();
-        let installed_lsps = self.installed_lsp_names.len();
+        let installed_lsps = self.lsp.installed_names.len();
         let installed_skills = self.agent_panel.skills.len();
         let theme_name = self
             .config

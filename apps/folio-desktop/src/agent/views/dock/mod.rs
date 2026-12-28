@@ -220,7 +220,7 @@ impl FolioShell {
                                         .xsmall()
                                         .label(back_lbl)
                                         .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.pty_sessions.remove(&term_id);
+                                            this.terminal.pty_sessions.remove(&term_id);
                                             if let Some(pos) = this
                                                 .agent_panel
                                                 .threads

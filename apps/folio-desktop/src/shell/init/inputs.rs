@@ -276,7 +276,7 @@ pub(super) fn init_agent_ui_inputs(
         });
     let (assets_filter_input, assets_filter_sub) =
         bind_filter_input("Filter images...", window, cx, |this, val| {
-            this.assets_filter = val;
+            this.assets_catalog.filter = val;
         });
     let (skills_sh_query_input, skills_sh_filter_sub) =
         bind_filter_input("Filter skills or search skills.sh…", window, cx, |this, val| {

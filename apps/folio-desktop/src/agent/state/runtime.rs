@@ -116,7 +116,7 @@ impl FolioShell {
         if let Some(handle) = self.acp_sessions.remove(id) {
             handle.abort();
         }
-        self.pty_sessions.remove(id);
+        self.terminal.pty_sessions.remove(id);
         self.agent_panel.threads.retain(|t| t.id != id);
         if self.agent_panel.threads.is_empty() {
             let ws_root = self
@@ -335,12 +335,8 @@ impl FolioShell {
         }
         if self.agent_panel.attach_git
             && let Some(ws) = &self.workspace
-            && let Ok(out) = std::process::Command::new("git")
-                .arg("diff")
-                .current_dir(ws.root())
-                .output()
+            && let Some(diff_text) = folio_authoring::workspace::git_diff_uncommitted(ws.root())
         {
-            let diff_text = String::from_utf8_lossy(&out.stdout);
             let excerpt: String = diff_text.chars().take(3500).collect();
             if !excerpt.trim().is_empty() {
                 sections.push(format!("### Attached @git diff\n```diff\n{excerpt}\n```"));

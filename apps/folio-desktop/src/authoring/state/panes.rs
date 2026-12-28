@@ -125,7 +125,7 @@ impl FolioShell {
         cx: &mut Context<Self>,
     ) {
         if tab.is_terminal() {
-            self.pty_sessions.remove(tab.document_id().as_str());
+            self.terminal.pty_sessions.remove(tab.document_id().as_str());
         }
         self.pane_tree.close_tab(pane_id, tab);
         self.sync_pane_editors(window, cx);
@@ -413,7 +413,7 @@ impl FolioShell {
             let Ok(Ok(Some(dest))) = rx.await else {
                 return;
             };
-            if let Err(err) = std::fs::write(&dest, text.as_bytes()) {
+            if let Err(err) = folio_authoring::workspace::write_file_bytes(&dest, text.as_bytes()) {
                 let _ = this.update(cx, |shell, cx| {
                     shell.pending_save_error_toast = Some((doc_id, err.to_string()));
                     cx.notify();

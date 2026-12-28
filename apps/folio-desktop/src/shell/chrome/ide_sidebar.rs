@@ -31,13 +31,15 @@ impl FolioShell {
             };
         };
         let root = ws.root();
-        let bib_entries = std::fs::read_to_string(root.join("references.bib")).map_or(0, |txt| {
-            txt.lines()
-                .filter(|l| l.trim_start().starts_with('@'))
-                .count()
-        });
+        let bib_entries =
+            folio_authoring::workspace::read_workspace_doc_text(root, Path::new("references.bib"))
+                .map_or(0, |txt| {
+                    txt.lines()
+                        .filter(|l| l.trim_start().starts_with('@'))
+                        .count()
+                });
         let assets = crate::authoring::views::editor_area::scan_workspace_assets(root).len();
-        let diagrams = count_diagram_files(root);
+        let diagrams = folio_authoring::workspace::scan_diagrams_dir(root).1.len();
         IdeProjectCounts {
             bib_entries,
             assets,
@@ -149,30 +151,30 @@ impl FolioShell {
             .unwrap_or_default();
         let in_bib = !self.settings_open
             && !self.project_settings_open
-            && !self.assets_catalog_open
-            && !self.diagrams_studio_open
-            && self.bibliography_studio_open;
+            && !self.assets_catalog.open
+            && !self.diagrams.open
+            && self.bibliography.open;
         let in_style = !self.settings_open
-            && !self.assets_catalog_open
-            && !self.diagrams_studio_open
-            && !self.bibliography_studio_open
+            && !self.assets_catalog.open
+            && !self.diagrams.open
+            && !self.bibliography.open
             && !self.project_settings_open
             && (self.pdf_studio.open || active_rel.ends_with("style.typ"));
         let in_proj_cfg = !self.settings_open
-            && !self.assets_catalog_open
-            && !self.diagrams_studio_open
-            && !self.bibliography_studio_open
+            && !self.assets_catalog.open
+            && !self.diagrams.open
+            && !self.bibliography.open
             && (self.project_settings_open
                 || active_rel == ".folio/config.toml"
                 || active_rel == "doc.toml");
         let in_doc = !self.settings_open
-            && !self.assets_catalog_open
-            && !self.diagrams_studio_open
-            && !self.bibliography_studio_open
+            && !self.assets_catalog.open
+            && !self.diagrams.open
+            && !self.bibliography.open
             && !self.project_settings_open
-            && self.doc_viewer_open;
-        let in_assets = !self.settings_open && !self.project_settings_open && self.assets_catalog_open;
-        let in_diagrams = !self.settings_open && !self.project_settings_open && self.diagrams_studio_open;
+            && self.doc_viewer.open;
+        let in_assets = !self.settings_open && !self.project_settings_open && self.assets_catalog.open;
+        let in_diagrams = !self.settings_open && !self.project_settings_open && self.diagrams.open;
 
         div()
             .w_full()
@@ -187,7 +189,7 @@ impl FolioShell {
                 cx.listener(|this, _, win, cx| {
                     this.settings_open = false;
                     this.sidebar_mode = super::SidebarMode::Explorer;
-                    if this.doc_viewer_open {
+                    if this.doc_viewer.open {
                         cx.notify();
                     } else {
                         this.open_document_viewer(win, cx);
@@ -236,7 +238,7 @@ impl FolioShell {
                 in_style,
                 cx.listener(|this, ev, win, cx| {
                     this.settings_open = false;
-                    this.doc_viewer_open = false;
+                    this.doc_viewer.open = false;
                     if this.pdf_studio.open {
                         cx.notify();
                     } else {
@@ -311,10 +313,10 @@ impl FolioShell {
             .is_some_and(|ws| ws.root().join(rel).exists());
         if exists {
             self.settings_open = false;
-            self.assets_catalog_open = false;
-            self.diagrams_studio_open = false;
-            self.bibliography_studio_open = false;
-            self.doc_viewer_open = false;
+            self.assets_catalog.open = false;
+            self.diagrams.open = false;
+            self.bibliography.open = false;
+            self.doc_viewer.open = false;
             self.pdf_studio.open = false;
             self.open_document_path(rel, window, cx);
         }
@@ -448,25 +450,4 @@ fn render_ide_nav_row(
                         .child(n.to_string())
                 })),
         )
-}
-
-fn count_diagram_files(root: &Path) -> usize {
-    let diagrams_dir = root.join("assets").join("diagrams");
-    std::fs::read_dir(&diagrams_dir).map_or(0, |entries| {
-        entries
-            .flatten()
-            .filter(|e| {
-                let p = e.path();
-                p.is_file()
-                    && p.extension()
-                        .and_then(|s| s.to_str())
-                        .is_some_and(|ext| {
-                            matches!(
-                                ext.to_ascii_lowercase().as_str(),
-                                "svg" | "png" | "drawio" | "jpg" | "jpeg" | "webp"
-                            )
-                        })
-            })
-            .count()
-    })
 }

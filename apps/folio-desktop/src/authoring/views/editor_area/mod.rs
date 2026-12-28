@@ -9,13 +9,13 @@ mod pdf_studio_host;
 mod project_settings;
 
 pub(crate) use self::assets_catalog::{
-    AssetCatalogItem, AssetsFormatFilter, AssetsUsageFilter, scan_workspace_assets,
+    AssetsCatalogState, scan_workspace_assets,
 };
-pub(crate) use self::bibliography_studio::BibFilter;
-pub(crate) use self::diagrams_studio::{DiagramKind, DiagramOutputFormat, DiagramsRightTab};
+pub(crate) use self::bibliography_studio::BibliographyState;
+pub(crate) use self::diagrams_studio::DiagramsStudioState;
+pub(crate) use self::document_viewer::DocViewerState;
 pub(crate) use self::project_settings::{
-    ProjectOrderFileItem, compare_by_part_and_name, describe_uncommitted_order_change,
-    is_orderable_doc_path,
+    ProjectFilesState, compare_by_part_and_name, describe_uncommitted_order_change,
 };
 use crate::authoring::pane_tree::PaneTab;
 use crate::authoring::preview::render_preview_pane;
@@ -46,10 +46,10 @@ impl FolioShell {
                 self.render_settings_view(cx),
             );
         }
-        if self.assets_catalog_open {
+        if self.assets_catalog.open {
             return self.render_assets_catalog(window, cx);
         }
-        if self.bibliography_studio_open {
+        if self.bibliography.open {
             return crate::shell::render::home::motion::section_fade_in(
                 "ide-view-bibliography",
                 self.render_bibliography_studio(window, cx),
@@ -58,10 +58,10 @@ impl FolioShell {
         if self.project_settings_open {
             return self.render_project_settings(window, cx);
         }
-        if self.diagrams_studio_open {
+        if self.diagrams.open {
             return self.render_diagrams_studio(window, cx);
         }
-        if self.doc_viewer_open {
+        if self.doc_viewer.open {
             return self.render_document_viewer(window, cx);
         }
         if self.pdf_studio.open {

@@ -408,10 +408,11 @@ pub fn init_theme_registry(
     cx: &mut App,
 ) {
     let dir = user_themes_dir();
-    if std::fs::create_dir_all(&dir).is_ok() {
-        let curated_path = dir.join("folio-curated.json");
-        let _ = std::fs::write(&curated_path, BUILTIN_THEMES_JSON);
-    }
+    let curated_path = dir.join("folio-curated.json");
+    let _ = folio_authoring::workspace::write_file_bytes(
+        &curated_path,
+        BUILTIN_THEMES_JSON.as_bytes(),
+    );
     let _ = ThemeRegistry::global_mut(cx).load_themes_from_str(BUILTIN_THEMES_JSON);
     let _ = ThemeRegistry::watch_dir(dir, cx, move |cx| {
         let _ = ThemeRegistry::global_mut(cx).load_themes_from_str(BUILTIN_THEMES_JSON);

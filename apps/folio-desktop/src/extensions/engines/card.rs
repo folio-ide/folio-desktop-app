@@ -27,14 +27,14 @@ impl FolioShell {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let resolved = self
-            .engine_resolved_cache
+            .engines.resolved_cache
             .get(&pkg.id)
             .and_then(|r| r.as_ref());
         let installed_versions = self
-            .engine_installed_versions_cache
+            .engines.installed_versions_cache
             .get(&pkg.id)
             .map_or(&[][..], Vec::as_slice);
-        let is_installing = self.engine_installing.contains(&pkg.id);
+        let is_installing = self.engines.installing.contains(&pkg.id);
         let latest_ver = pkg.releases.first().map(|r| r.version.clone());
 
         let (border_color, card_bg) = if is_installing {
@@ -197,7 +197,7 @@ impl FolioShell {
                             .items_center()
                             .gap_1p5()
                             .children(is_installing.then(|| {
-                                let prog = self.engine_install_progress.get(&pkg.id);
+                                let prog = self.engines.install_progress.get(&pkg.id);
                                 let (pct, indeterminate) = progress_metrics(prog);
                                 ProgressCircle::new(ElementId::Name(
                                     format!("engine-circle-{}", pkg.id).into(),
@@ -324,7 +324,7 @@ impl FolioShell {
             );
 
         if is_installing {
-            let prog = self.engine_install_progress.get(&pkg.id);
+            let prog = self.engines.install_progress.get(&pkg.id);
             let (pct, indeterminate) = progress_metrics(prog);
             let stage_label = format_install_progress(prog);
             card = card.child(

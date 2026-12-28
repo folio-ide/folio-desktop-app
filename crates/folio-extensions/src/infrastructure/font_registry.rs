@@ -263,6 +263,25 @@ pub fn list_installed_folio_fonts() -> BTreeSet<String> {
     out
 }
 
+/// Ensures `~/.folio/fonts` exists and returns whether it contains at least one `.ttf`/`.otf` file.
+#[must_use]
+pub fn ensure_fonts_dir_and_check_installed() -> bool {
+    let fonts_dir = folio_fonts_dir();
+    if fs::create_dir_all(&fonts_dir).is_err() {
+        return false;
+    }
+    fs::read_dir(&fonts_dir).is_ok_and(|entries| {
+        entries.flatten().any(|e| {
+            e.path()
+                .extension()
+                .and_then(|ext| ext.to_str())
+                .is_some_and(|ext| {
+                    ext.eq_ignore_ascii_case("ttf") || ext.eq_ignore_ascii_case("otf")
+                })
+        })
+    })
+}
+
 fn fetch_font_detail(font_id: &str) -> Result<serde_json::Value, DomainError> {
     let client = http_client(20)?;
     let url = format!("{FONTSOURCE_DETAIL_URL}/{font_id}");

@@ -116,6 +116,32 @@ pub fn design_preview_cache_path(engine: &str, pkg_id: &str, version: &str) -> P
         .join(format!("{pkg_id}-{version}.png"))
 }
 
+/// Loads a design package preview PNG from disk cache or downloads and caches it.
+#[must_use]
+pub fn load_design_preview_png(pkg: &DesignLibraryPackage) -> Option<Vec<u8>> {
+    let cache_path = design_preview_cache_path(&pkg.engine, &pkg.id, &pkg.version);
+    if let Ok(existing) = fs::read(&cache_path)
+        && !existing.is_empty()
+    {
+        return Some(existing);
+    }
+    if let Some(parent) = cache_path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    let client = super::shared_http_client().ok()?;
+    let resp = client.get(pkg.preview_url()).send().ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    let bytes = resp.bytes().ok()?;
+    if bytes.is_empty() {
+        return None;
+    }
+    let vec = bytes.to_vec();
+    let _ = fs::write(&cache_path, &vec);
+    Some(vec)
+}
+
 /// Loads previously cached Folio Designs entries from disk.
 #[must_use]
 pub fn load_cached_design_catalog() -> Vec<DesignLibraryPackage> {

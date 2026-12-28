@@ -80,7 +80,7 @@ impl ExtensionsBootstrap {
         let installed_lsp_versions = discover_installed_lsp_versions();
         let (lsp_filter_input, lsp_filter_sub) =
             bind_filter_input("Search language servers…", window, cx, |this, val| {
-                this.lsp_filter = val;
+                this.lsp.filter = val;
             });
 
         let engine_catalog = load_cached_engine_catalog();
@@ -99,7 +99,7 @@ impl ExtensionsBootstrap {
         }
         let (engine_filter_input, engine_filter_sub) =
             bind_filter_input("Search document engines…", window, cx, |this, val| {
-                this.engine_filter = val;
+                this.engines.filter = val;
             });
 
         let icon_theme_registry = load_cached_icon_theme_registry();
@@ -114,14 +114,14 @@ impl ExtensionsBootstrap {
         });
         let (icon_theme_filter_input, icon_theme_filter_sub) =
             bind_filter_input("Search icon themes…", window, cx, |this, val| {
-                this.icon_theme_filter = val;
+                this.icon_themes.filter = val;
             });
 
         let theme_registry = load_cached_theme_registry();
         let installed_theme_ids = discover_installed_theme_ids(&user_themes_dir());
         let (theme_filter_input, theme_filter_sub) =
             bind_filter_input("Search Zed themes…", window, cx, |this, val| {
-                this.theme_filter = val;
+                this.themes.filter = val;
             });
 
         let design_catalog = load_cached_design_catalog();
@@ -134,7 +134,7 @@ impl ExtensionsBootstrap {
         let installed_font_ids = list_installed_folio_fonts();
         let (font_catalog_filter_input, font_catalog_filter_sub) =
             bind_filter_input("Search Fontsource fonts…", window, cx, |this, val| {
-                this.font_catalog_filter = val;
+                this.fonts.filter = val;
             });
 
         Self {

@@ -2376,6 +2376,7 @@ dependencies = [
  "folio-settings",
  "fontdb 0.23.0",
  "hayro",
+ "imagesize",
  "merman",
  "notify 8.2.1",
  "plantuml-core",
@@ -2386,6 +2387,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
+ "toml 1.2.3+spec-1.1.0",
 ]
 
 [[package]]

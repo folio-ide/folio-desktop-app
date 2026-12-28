@@ -1,7 +1,7 @@
 mod compose;
 mod convert_folder;
 pub(crate) mod motion;
-mod proposal;
+pub(crate) mod proposal;
 mod sections;
 mod sidebar;
 pub(crate) mod snapshots;

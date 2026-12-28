@@ -4,6 +4,7 @@
 //! PDF Studio export, Git operations, and UI navigation over a local Streamable HTTP MCP
 //! endpoint (`http://127.0.0.1:<port>/mcp`) as well as directly to built-in Folio AI.
 
+pub mod runner;
 pub mod server;
 
 use serde::{Deserialize, Serialize};
