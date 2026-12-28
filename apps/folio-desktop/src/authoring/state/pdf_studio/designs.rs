@@ -6,9 +6,12 @@ use folio_authoring::typst::{
     apply_design_slot_in_style, discover_entry_typ, parse_active_design_libraries,
     prune_missing_preset_imports, toggle_design_library_in_style,
 };
+use folio_authoring::workspace::{
+    delete_asset_file, read_workspace_doc_text, write_workspace_doc_text,
+};
 use folio_extensions::infrastructure::design_registry::{
-    DesignLibraryPackage, design_preview_cache_path, download_design_preset_source,
-    download_design_sample_source, fetch_design_catalog, prepare_sample_for_insertion,
+    DesignLibraryPackage, download_design_preset_source, download_design_sample_source,
+    fetch_design_catalog, load_design_preview_png, prepare_sample_for_insertion,
 };
 use folio_kernel::DocumentId;
 use gpui_kit::gpui::{Context, Image, ImageFormat, Window};
@@ -68,8 +71,7 @@ impl FolioShell {
         let accent_hex = self.pdf_studio.config.accent_color.clone();
 
         if !enable {
-            let disk_path = ws_root.join(&style_rel);
-            let current = std::fs::read_to_string(&disk_path).unwrap_or_default();
+            let current = read_workspace_doc_text(&ws_root, &style_rel).unwrap_or_default();
             let updated = if pkg.is_slot() {
                 apply_design_slot_in_style(
                     &current,
@@ -84,10 +86,11 @@ impl FolioShell {
             } else {
                 toggle_design_library_in_style(&current, &pkg.id, "", false)
             };
-            let _ = std::fs::write(&disk_path, &updated);
-            let style_dir = disk_path.parent().unwrap_or(&ws_root);
+            let _ = write_workspace_doc_text(&ws_root, &style_rel, &updated);
+            let style_dir = ws_root.join(&style_rel);
+            let style_dir = style_dir.parent().unwrap_or(&ws_root);
             let ext = if pkg.engine == "latex" { "sty" } else { "typ" };
-            let _ = std::fs::remove_file(style_dir.join("presets").join(format!("{}.{ext}", pkg.id)));
+            let _ = delete_asset_file(&style_dir.join("presets").join(format!("{}.{ext}", pkg.id)));
             if let Some(ws) = &mut self.workspace {
                 let _ = ws.open_document(&style_rel);
             }
@@ -136,15 +139,19 @@ impl FolioShell {
         let disk_path = ws.root().join(style_rel);
         let style_dir = disk_path.parent().unwrap_or_else(|| ws.root());
         let presets_dir = style_dir.join("presets");
-        let _ = std::fs::create_dir_all(&presets_dir);
         let ext = if pkg.engine == "latex" { "sty" } else { "typ" };
-        if let Err(err) = std::fs::write(presets_dir.join(format!("{}.{ext}", pkg.id)), source) {
+        let preset_rel = style_rel
+            .parent()
+            .unwrap_or_else(|| Path::new(""))
+            .join("presets")
+            .join(format!("{}.{ext}", pkg.id));
+        if let Err(err) = write_workspace_doc_text(ws.root(), &preset_rel, source) {
             self.pdf_studio.error = Some(format!("Failed writing preset: {err}"));
             cx.notify();
             return;
         }
         if pkg.engine == "typst" {
-            let current = std::fs::read_to_string(&disk_path).unwrap_or_default();
+            let current = read_workspace_doc_text(ws.root(), style_rel).unwrap_or_default();
             let current = prune_missing_preset_imports(&current, style_dir);
             let (updated, replaced_prev) = if pkg.is_slot() {
                 apply_design_slot_in_style(
@@ -168,12 +175,9 @@ impl FolioShell {
                 )
             };
             if let Some(prev_id) = replaced_prev {
-                let _ = std::fs::remove_file(presets_dir.join(format!("{prev_id}.typ")));
+                let _ = delete_asset_file(&presets_dir.join(format!("{prev_id}.typ")));
             }
-            if let Some(parent) = disk_path.parent() {
-                let _ = std::fs::create_dir_all(parent);
-            }
-            if let Err(err) = std::fs::write(&disk_path, &updated) {
+            if let Err(err) = write_workspace_doc_text(ws.root(), style_rel, &updated) {
                 self.pdf_studio.error =
                     Some(format!("Failed updating {}: {err}", style_rel.display()));
                 cx.notify();
@@ -327,8 +331,7 @@ impl FolioShell {
             return;
         };
         let snippet = prepare_sample_for_insertion(raw_sample, &pkg.engine, rel_import);
-        let disk_path = ws.root().join(target_rel);
-        let mut updated = std::fs::read_to_string(&disk_path).unwrap_or_default();
+        let mut updated = read_workspace_doc_text(ws.root(), target_rel).unwrap_or_default();
         if !updated.ends_with('\n') && !updated.is_empty() {
             updated.push('\n');
         }
@@ -338,7 +341,7 @@ impl FolioShell {
         updated.push_str(&snippet);
         updated.push('\n');
 
-        if let Err(err) = std::fs::write(&disk_path, &updated) {
+        if let Err(err) = write_workspace_doc_text(ws.root(), target_rel, &updated) {
             self.pdf_studio.error =
                 Some(format!("Failed writing {}: {err}", target_rel.display()));
             cx.notify();
@@ -387,29 +390,4 @@ fn relative_posix_path(from_dir: &Path, to_file: &Path) -> String {
         out.push(comp.as_os_str().to_string_lossy().into_owned());
     }
     out.join("/")
-}
-
-fn load_design_preview_png(pkg: &DesignLibraryPackage) -> Option<Vec<u8>> {
-    let cache_path = design_preview_cache_path(&pkg.engine, &pkg.id, &pkg.version);
-    if let Ok(existing) = std::fs::read(&cache_path)
-        && !existing.is_empty()
-    {
-        return Some(existing);
-    }
-    if let Some(parent) = cache_path.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-
-    let client = folio_extensions::infrastructure::shared_http_client().ok()?;
-    let resp = client.get(pkg.preview_url()).send().ok()?;
-    if !resp.status().is_success() {
-        return None;
-    }
-    let bytes = resp.bytes().ok()?;
-    if bytes.is_empty() {
-        return None;
-    }
-    let vec = bytes.to_vec();
-    let _ = std::fs::write(&cache_path, &vec);
-    Some(vec)
 }

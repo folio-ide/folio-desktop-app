@@ -239,8 +239,10 @@ impl FolioShell {
                     Ok(typst_body) => {
                         let wrapped = if let Some(style_rel) =
                             discover_style_template(&ws_root, None)
-                            && let Ok(style_src) =
-                                std::fs::read_to_string(ws_root.join(&style_rel))
+                            && let Some(style_src) =
+                                folio_authoring::workspace::read_workspace_doc_text(
+                                    &ws_root, &style_rel,
+                                )
                         {
                             wrap_chapter_with_style(doc_rel, &typst_body, &style_rel, &style_src)
                         } else {
@@ -318,7 +320,10 @@ impl FolioShell {
                 Arc::new(build_typst_resolver(workspace, doc_dir));
             let compiled_snapshot = if pkg.id == "typst"
                 && let Some(style_rel) = discover_style_template(workspace.root(), None)
-                && let Ok(style_src) = std::fs::read_to_string(workspace.root().join(&style_rel))
+                && let Some(style_src) = folio_authoring::workspace::read_workspace_doc_text(
+                    workspace.root(),
+                    &style_rel,
+                )
             {
                 let doc_rel = snapshot
                     .path()

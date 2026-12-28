@@ -30,12 +30,16 @@ impl FolioShell {
             Self::build_pdf_studio_entries(ws, &manifest, style_template.as_ref());
 
         if let Some(rel) = style_template.as_deref() {
-            let disk_path = ws.root().join(rel);
-            if let Ok(src) = std::fs::read_to_string(&disk_path) {
+            if let Some(src) = folio_authoring::workspace::read_workspace_doc_text(ws.root(), rel) {
+                let disk_path = ws.root().join(rel);
                 let style_dir = disk_path.parent().unwrap_or_else(|| ws.root());
                 let pruned = prune_missing_preset_imports(&src, style_dir);
                 if pruned != src {
-                    let _ = std::fs::write(&disk_path, &pruned);
+                    let _ = folio_authoring::workspace::write_workspace_doc_text(
+                        ws.root(),
+                        rel,
+                        &pruned,
+                    );
                 }
             }
         }
@@ -64,7 +68,7 @@ impl FolioShell {
                 let id = DocumentId::from_path(rel);
                 ws.buffer(&id)
                     .map(folio_authoring::workspace::DocumentBuffer::text)
-                    .or_else(|| std::fs::read_to_string(ws.root().join(rel)).ok())
+                    .or_else(|| folio_authoring::workspace::read_workspace_doc_text(ws.root(), rel))
             })
             .map_or_else(StyleCapabilities::all, |src| inspect_style_typ(&src));
         self.pdf_studio.active_design_libs = style_template
@@ -73,7 +77,7 @@ impl FolioShell {
                 let id = DocumentId::from_path(rel);
                 ws.buffer(&id)
                     .map(folio_authoring::workspace::DocumentBuffer::text)
-                    .or_else(|| std::fs::read_to_string(ws.root().join(rel)).ok())
+                    .or_else(|| folio_authoring::workspace::read_workspace_doc_text(ws.root(), rel))
             })
             .map_or_else(std::collections::BTreeSet::new, |src| {
                 parse_active_design_libraries(&src)
@@ -137,8 +141,8 @@ impl FolioShell {
                     .to_string_lossy()
                     .to_ascii_lowercase()
                     .contains("template")
-                    || std::fs::read_to_string(ws.root().join(rel))
-                        .is_ok_and(|src| src.contains("$body$") || src.contains("$for(")))
+                    || folio_authoring::workspace::read_workspace_doc_text(ws.root(), rel)
+                        .is_some_and(|src| src.contains("$body$") || src.contains("$for(")))
         };
 
         by_path
@@ -158,7 +162,9 @@ impl FolioShell {
             let src = ws
                 .buffer(&entry_id)
                 .map(folio_authoring::workspace::DocumentBuffer::text)
-                .or_else(|| std::fs::read_to_string(ws.root().join(entry_rel)).ok())?;
+                .or_else(|| {
+                    folio_authoring::workspace::read_workspace_doc_text(ws.root(), entry_rel)
+                })?;
             Some(parse_entry_typ(&src, entry_rel))
         });
 
@@ -310,7 +316,9 @@ impl FolioShell {
             let style_src = ws
                 .buffer(&style_id)
                 .map(folio_authoring::workspace::DocumentBuffer::text)
-                .or_else(|| std::fs::read_to_string(ws.root().join(style_rel)).ok());
+                .or_else(|| {
+                    folio_authoring::workspace::read_workspace_doc_text(ws.root(), style_rel)
+                });
             if let Some(src) = style_src {
                 parse_style_typ(&src, &mut config);
             }
@@ -334,7 +342,9 @@ impl FolioShell {
                 if let Some(text) = ws
                     .buffer(&doc_id)
                     .map(folio_authoring::workspace::DocumentBuffer::text)
-                    .or_else(|| std::fs::read_to_string(ws.root().join(&rel)).ok())
+                    .or_else(|| {
+                        folio_authoring::workspace::read_workspace_doc_text(ws.root(), &rel)
+                    })
                 {
                     for pe in self.pane_editors.values() {
                         if pe.doc_id.as_ref() == Some(&doc_id) {
@@ -366,9 +376,6 @@ impl FolioShell {
         };
         let target_abs = ws.root().join(&target_rel);
         if !target_abs.exists() {
-            if let Some(parent) = target_abs.parent() {
-                let _ = std::fs::create_dir_all(parent);
-            }
             let title = ws.root().file_name().map_or_else(
                 || "Document".to_owned(),
                 |n| n.to_string_lossy().into_owned(),
@@ -376,7 +383,13 @@ impl FolioShell {
             let starter = format!(
                 "#set heading(numbering: \"1.\")\n\n= {title}\n\nStart writing your Typst document here.\n"
             );
-            if std::fs::write(&target_abs, starter).is_err() {
+            if folio_authoring::workspace::write_workspace_doc_text(
+                ws.root(),
+                &target_rel,
+                &starter,
+            )
+            .is_err()
+            {
                 return;
             }
         }
@@ -446,16 +459,21 @@ impl FolioShell {
         };
 
         if let Some(style_rel) = &self.pdf_studio.style_template {
-            let style_abs = ws.root().join(style_rel);
             let style_id = DocumentId::from_path(style_rel);
             let existing = ws
                 .buffer(&style_id)
                 .map(folio_authoring::workspace::DocumentBuffer::text)
-                .or_else(|| std::fs::read_to_string(&style_abs).ok());
+                .or_else(|| {
+                    folio_authoring::workspace::read_workspace_doc_text(ws.root(), style_rel)
+                });
             if let Some(src) = existing {
                 let updated = update_style_typ(&src, &self.pdf_studio.config);
                 if updated != src {
-                    let _ = std::fs::write(&style_abs, &updated);
+                    let _ = folio_authoring::workspace::write_workspace_doc_text(
+                        ws.root(),
+                        style_rel,
+                        &updated,
+                    );
                     if let Some(buffer) = ws.buffer_mut(&style_id) {
                         buffer.set_text(&updated);
                         buffer.mark_saved();
@@ -465,12 +483,13 @@ impl FolioShell {
         }
 
         if let Some(entry_rel) = &self.pdf_studio.entry_typ {
-            let entry_abs = ws.root().join(entry_rel);
             let entry_id = DocumentId::from_path(entry_rel);
             let existing = ws
                 .buffer(&entry_id)
                 .map(folio_authoring::workspace::DocumentBuffer::text)
-                .or_else(|| std::fs::read_to_string(&entry_abs).ok());
+                .or_else(|| {
+                    folio_authoring::workspace::read_workspace_doc_text(ws.root(), entry_rel)
+                });
             if let Some(src) = existing {
                 let mut ordered_includes = Vec::new();
                 let mut toc_position = 0usize;
@@ -496,7 +515,11 @@ impl FolioShell {
                     self.pdf_studio.config.page_break_between_files,
                 );
                 if updated != src {
-                    let _ = std::fs::write(&entry_abs, &updated);
+                    let _ = folio_authoring::workspace::write_workspace_doc_text(
+                        ws.root(),
+                        entry_rel,
+                        &updated,
+                    );
                     if let Some(buffer) = ws.buffer_mut(&entry_id) {
                         buffer.set_text(&updated);
                         buffer.mark_saved();
@@ -515,7 +538,9 @@ impl FolioShell {
             if let Some(content) = ws
                 .buffer(&doc_id)
                 .map(folio_authoring::workspace::DocumentBuffer::text)
-                .or_else(|| std::fs::read_to_string(ws.root().join(entry_rel)).ok())
+                .or_else(|| {
+                    folio_authoring::workspace::read_workspace_doc_text(ws.root(), entry_rel)
+                })
             {
                 return vec![BundleItem::File(BundleInputFile {
                     relative_path: entry_rel.clone(),
@@ -537,7 +562,10 @@ impl FolioShell {
                     .buffer(&doc_id)
                     .map(folio_authoring::workspace::DocumentBuffer::text)
                     .or_else(|| {
-                        std::fs::read_to_string(ws.root().join(&entry.relative_path)).ok()
+                        folio_authoring::workspace::read_workspace_doc_text(
+                            ws.root(),
+                            &entry.relative_path,
+                        )
                     })?;
                 Some(BundleItem::File(BundleInputFile {
                     relative_path: entry.relative_path.clone(),

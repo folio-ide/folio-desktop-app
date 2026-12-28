@@ -97,7 +97,8 @@ impl FolioShell {
                         unreachable!()
                     };
                     progress_bg.store(92, std::sync::atomic::Ordering::Relaxed);
-                    std::fs::write(&dest, bytes).map_err(|err| err.to_string())?;
+                    folio_authoring::workspace::write_file_bytes(&dest, &bytes)
+                        .map_err(|err| err.to_string())?;
                     progress_bg.store(100, std::sync::atomic::Ordering::Relaxed);
                     Ok::<(), String>(())
                 })

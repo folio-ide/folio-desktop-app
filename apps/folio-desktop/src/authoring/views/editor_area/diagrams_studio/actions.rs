@@ -84,13 +84,11 @@ impl FolioShell {
                             svg_to_png(&svg)?
                         }
                     };
-                    let stamp = std::time::SystemTime::now()
-                        .duration_since(std::time::UNIX_EPOCH)
-                        .map_or(0, |d| d.as_millis());
-                    let temp_path = std::env::temp_dir()
-                        .join(format!("folio-diagram-{}-{stamp}.{ext}", std::process::id()));
-                    std::fs::write(&temp_path, &bytes)
-                        .map_err(|e| format!("Failed writing preview file: {e}"))?;
+                    let temp_path = folio_authoring::workspace::write_temp_diagram_preview(
+                        &bytes,
+                        &ext,
+                    )
+                    .map_err(|e| format!("Failed writing preview file: {e}"))?;
                     let dims = detect_diagram_dimensions(&temp_path, &bytes, &ext);
                     Ok(DiagramRenderOutput {
                         path: temp_path,
@@ -201,16 +199,15 @@ impl FolioShell {
         cx: &mut Context<Self>,
     ) {
         if let Some(bin) = find_drawio_executable() {
-            let mut cmd = std::process::Command::new(bin);
-            if let Some(file) = target_file {
-                cmd.arg(file);
-            } else if let Some(ws) = self.workspace.as_ref() {
-                let dir = ws.root().join("assets").join("diagrams");
-                if dir.is_dir() {
-                    cmd.current_dir(dir);
-                }
-            }
-            if let Err(err) = cmd.spawn() {
+            let working_dir = self
+                .workspace
+                .as_ref()
+                .map(|ws| ws.root().join("assets").join("diagrams"));
+            if let Err(err) = folio_authoring::workspace::launch_executable(
+                &bin,
+                target_file.as_deref(),
+                working_dir.as_deref(),
+            ) {
                 self.diagrams.error = Some(format!("Failed launching draw.io: {err}"));
                 cx.notify();
             }

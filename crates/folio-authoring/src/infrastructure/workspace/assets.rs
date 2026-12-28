@@ -233,6 +233,50 @@ pub fn read_workspace_doc_text(ws_root: &Path, rel_path: &Path) -> Option<String
     std::fs::read_to_string(ws_root.join(rel_path)).ok()
 }
 
+/// Writes a workspace document's text to disk, creating parent directories if needed.
+///
+/// # Errors
+///
+/// Returns an [`std::io::Error`] if directory creation or writing fails.
+pub fn write_workspace_doc_text(
+    ws_root: &Path,
+    rel_path: &Path,
+    content: &str,
+) -> std::io::Result<()> {
+    let dest = ws_root.join(rel_path);
+    if let Some(parent) = dest.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(dest, content)
+}
+
+/// Writes binary bytes to an arbitrary path, creating parent directories if needed.
+///
+/// # Errors
+///
+/// Returns an [`std::io::Error`] if directory creation or writing fails.
+pub fn write_file_bytes(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(path, bytes)
+}
+
+/// Writes rendered diagram preview bytes to a temporary file and returns its path.
+///
+/// # Errors
+///
+/// Returns an [`std::io::Error`] if writing the temporary file fails.
+pub fn write_temp_diagram_preview(bytes: &[u8], ext: &str) -> std::io::Result<PathBuf> {
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis());
+    let temp_path =
+        std::env::temp_dir().join(format!("folio-diagram-{}-{stamp}.{ext}", std::process::id()));
+    std::fs::write(&temp_path, bytes)?;
+    Ok(temp_path)
+}
+
 /// Returns the byte length of a file on disk if accessible.
 #[must_use]
 pub fn file_size_bytes(path: &Path) -> Option<u64> {

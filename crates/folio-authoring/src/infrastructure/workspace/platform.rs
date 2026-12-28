@@ -35,6 +35,25 @@ pub fn open_external_url(url: &str) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Launches an external executable with an optional target file and working directory.
+///
+/// # Errors
+///
+/// Returns an [`std::io::Error`] if spawning the process fails.
+pub fn launch_executable(
+    bin: &Path,
+    target_file: Option<&Path>,
+    working_dir: Option<&Path>,
+) -> std::io::Result<()> {
+    let mut cmd = std::process::Command::new(bin);
+    if let Some(file) = target_file {
+        cmd.arg(file);
+    } else if let Some(dir) = working_dir.filter(|d| d.is_dir()) {
+        cmd.current_dir(dir);
+    }
+    cmd.spawn().map(|_| ())
+}
+
 /// Recursively copies a file or directory tree from `src` to `dst`.
 ///
 /// # Errors

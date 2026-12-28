@@ -64,7 +64,7 @@ impl FolioShell {
         let text = ws
             .buffer(&id)
             .map(folio_authoring::workspace::DocumentBuffer::text)
-            .or_else(|| std::fs::read_to_string(ws.root().join(&rel)).ok())?;
+            .or_else(|| folio_authoring::workspace::read_workspace_doc_text(ws.root(), &rel))?;
         let format = DocumentFormat::from_path(&rel);
         Some(DocumentSnapshot::new(id, rel, format, 0, text))
     }

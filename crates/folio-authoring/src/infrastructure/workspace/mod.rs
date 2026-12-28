@@ -15,6 +15,7 @@ pub use assets::{
     AssetCatalogItem, compute_asset_usages, delete_asset_file, ensure_diagrams_dir,
     file_size_bytes, import_asset_file, read_diagram_bytes, read_workspace_doc_text,
     save_diagram_asset, scan_diagrams_dir, scan_workspace_assets, unique_asset_dest_path,
+    write_file_bytes, write_temp_diagram_preview, write_workspace_doc_text,
 };
 pub use bibtex::{
     BibSourceRow, append_bib_entry_to_workspace, collect_bib_source_rows, create_empty_bib_file,
@@ -28,7 +29,9 @@ pub use manifest::{
     describe_uncommitted_order_change, find_duplicate_numbered_pair, is_orderable_doc_path,
     sync_manifest_on_create, sync_manifest_on_delete, sync_manifest_on_rename,
 };
-pub use platform::{copy_path_recursively, open_external_url, reveal_path_in_os};
+pub use platform::{
+    copy_path_recursively, launch_executable, open_external_url, reveal_path_in_os,
+};
 pub use scaffold::{
     DocumentLanguage, DualTemplate, DynamicTemplateFile, HybridTemplate, MarkdownTemplate,
     ProjectArchitecture, ProjectLayout, ProjectTemplate, ScaffoldError, ScaffoldResult,
