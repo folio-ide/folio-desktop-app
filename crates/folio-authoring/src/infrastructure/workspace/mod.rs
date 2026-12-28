@@ -31,7 +31,8 @@ pub use manifest::{
     sync_manifest_on_create, sync_manifest_on_delete, sync_manifest_on_rename,
 };
 pub use platform::{
-    copy_path_recursively, launch_executable, open_external_url, reveal_path_in_os,
+    copy_path_recursively, git_diff_uncommitted, launch_executable, open_external_url,
+    read_platform_clipboard_attachments, reveal_path_in_os, save_temp_clipboard_image,
 };
 pub use scaffold::{
     DocumentLanguage, DualTemplate, DynamicTemplateFile, HybridTemplate, MarkdownTemplate,

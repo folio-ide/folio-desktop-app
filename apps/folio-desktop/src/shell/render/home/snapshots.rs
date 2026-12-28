@@ -3,7 +3,6 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use serde::{Deserialize, Serialize};
 
@@ -124,13 +123,7 @@ fn find_first_dist_pdf(ws_root: &Path) -> Option<PathBuf> {
 }
 
 fn read_pdf_page_count(pdf_path: &Path) -> Option<usize> {
-    let out = Command::new("pdfinfo").arg(pdf_path).output().ok()?;
-    if !out.status.success() {
-        return None;
-    }
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    stdout.lines().find_map(|line| {
-        line.strip_prefix("Pages:")
-            .and_then(|rest| rest.trim().parse::<usize>().ok())
-    })
+    folio_authoring::engines::pdf_rasterizer::inspect_pdf_metadata(pdf_path)
+        .ok()
+        .map(|meta| meta.page_count)
 }

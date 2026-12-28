@@ -2,10 +2,9 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use base64::Engine as _;
-use folio_agent::infrastructure::app_mcp::{AppControlCommand, AppControlResult};
+use folio_agent::infrastructure::app_mcp::{AppControlCommand, AppControlResult, runner};
 use folio_authoring::typst::available_font_families;
 use folio_kernel::DocumentId;
 use folio_vcs::{GitCliProvider, VcsProvider as _};
@@ -349,61 +348,27 @@ impl FolioShell {
                         if pb.is_absolute() { pb } else { ws_root.join(pb) }
                     },
                 );
-                let status = Command::new("typst")
-                    .arg("compile")
-                    .arg("--root")
-                    .arg(&ws_root)
-                    .arg(ws_root.join(&entry))
-                    .arg(&out)
-                    .output()
-                    .map_err(|e| format!("Failed to invoke typst: {e}"))?;
-                if status.status.success() {
-                    Ok(AppControlResult::Text(format!(
-                        "Exported PDF to '{}'.",
-                        out.display()
-                    )))
-                } else {
-                    Err(String::from_utf8_lossy(&status.stderr).into_owned())
-                }
+                runner::compile_typst_to_pdf(&ws_root, Path::new(&entry), &out)?;
+                Ok(AppControlResult::Text(format!(
+                    "Exported PDF to '{}'.",
+                    out.display()
+                )))
             }
             AppControlCommand::GitStatus => {
                 let ws_root = self.active_git_root()?;
-                let out = Command::new("git")
-                    .arg("-C")
-                    .arg(&ws_root)
-                    .args(["status", "--short", "--branch"])
-                    .output()
-                    .map_err(|e| format!("git status failed: {e}"))?;
-                Ok(AppControlResult::Text(
-                    String::from_utf8_lossy(&out.stdout).into_owned(),
-                ))
+                Ok(AppControlResult::Text(runner::run_git_status(&ws_root)?))
             }
             AppControlCommand::GitDiff { path } => {
                 let ws_root = self.active_git_root()?;
-                let mut command = Command::new("git");
-                command.arg("-C").arg(&ws_root).arg("diff");
-                if let Some(p) = path {
-                    command.arg("--").arg(p);
-                }
-                let out = command
-                    .output()
-                    .map_err(|e| format!("git diff failed: {e}"))?;
-                Ok(AppControlResult::Text(
-                    String::from_utf8_lossy(&out.stdout).into_owned(),
-                ))
+                Ok(AppControlResult::Text(runner::run_git_diff(
+                    &ws_root,
+                    path.as_deref(),
+                )?))
             }
             AppControlCommand::GitCheckoutBranch { branch, create } => {
                 let ws_root = self.active_git_root()?;
                 if create.unwrap_or(false) {
-                    let out = Command::new("git")
-                        .arg("-C")
-                        .arg(&ws_root)
-                        .args(["checkout", "-b", &branch])
-                        .output()
-                        .map_err(|e| format!("git checkout -b failed: {e}"))?;
-                    if !out.status.success() {
-                        return Err(String::from_utf8_lossy(&out.stderr).into_owned());
-                    }
+                    runner::run_git_checkout_new_branch(&ws_root, &branch)?;
                     self.home_project_branches = GitCliProvider::new()
                         .list_branches(&ws_root)
                         .unwrap_or_default();
@@ -475,21 +440,11 @@ impl FolioShell {
             }
             AppControlCommand::RunInTerminal { command } => {
                 let ws_root = self.active_git_root()?;
-                #[cfg(windows)]
-                let out = Command::new("cmd")
-                    .args(["/C", &command])
-                    .current_dir(&ws_root)
-                    .output();
-                #[cfg(not(windows))]
-                let out = Command::new("sh")
-                    .args(["-lc", &command])
-                    .current_dir(&ws_root)
-                    .output();
-                let out = out.map_err(|e| format!("Failed to run command: {e}"))?;
+                let out = runner::run_shell_command(&ws_root, &command)?;
                 Ok(AppControlResult::Json(json!({
-                    "exit_code": out.status.code(),
-                    "stdout": String::from_utf8_lossy(&out.stdout),
-                    "stderr": String::from_utf8_lossy(&out.stderr),
+                    "exit_code": out.exit_code,
+                    "stdout": out.stdout,
+                    "stderr": out.stderr,
                 })))
             }
         }

@@ -335,12 +335,8 @@ impl FolioShell {
         }
         if self.agent_panel.attach_git
             && let Some(ws) = &self.workspace
-            && let Ok(out) = std::process::Command::new("git")
-                .arg("diff")
-                .current_dir(ws.root())
-                .output()
+            && let Some(diff_text) = folio_authoring::workspace::git_diff_uncommitted(ws.root())
         {
-            let diff_text = String::from_utf8_lossy(&out.stdout);
             let excerpt: String = diff_text.chars().take(3500).collect();
             if !excerpt.trim().is_empty() {
                 sections.push(format!("### Attached @git diff\n```diff\n{excerpt}\n```"));
