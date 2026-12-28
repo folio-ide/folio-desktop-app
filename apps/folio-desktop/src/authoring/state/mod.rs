@@ -20,6 +20,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 mod edit_prediction;
+pub(crate) use edit_prediction::EditPredictionState;
 mod panes;
 mod pdf_studio;
 mod preview;

@@ -157,10 +157,10 @@ impl FolioShell {
         cx: &mut Context<Self>,
     ) -> Option<gpui_kit::AnyElement> {
         let suggestion = self
-            .edit_prediction_suggestion
+            .edit_prediction.suggestion
             .as_ref()
             .filter(|s| s.file_path == doc_id.as_str());
-        if !self.edit_prediction_loading && suggestion.is_none() {
+        if !self.edit_prediction.loading && suggestion.is_none() {
             return None;
         }
         let body = if let Some(sug) = suggestion {
@@ -410,7 +410,7 @@ impl FolioShell {
                                                     cx.stop_propagation();
                                                     return;
                                                 }
-                                                if this.edit_prediction_suggestion.is_some() {
+                                                if this.edit_prediction.suggestion.is_some() {
                                                     if ev.keystroke.key.eq_ignore_ascii_case("tab")
                                                         && !ev.keystroke.modifiers.shift
                                                         && !ev.keystroke.modifiers.control

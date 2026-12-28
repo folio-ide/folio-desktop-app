@@ -9,12 +9,59 @@ use std::time::Duration;
 
 use crate::shell::FolioShell;
 use folio_extensions::infrastructure::engine_registry::{
-    EngineInstallProgress, ResolvedEngineToolchain, fetch_engine_catalog,
-    fetch_engine_releases_for_repo, install_engine_toolchain_with_progress,
-    list_installed_engine_versions, resolve_active_engine, uninstall_engine_toolchain,
+    EngineInstallProgress, EngineRegistryPackage, EngineToolchainManifest,
+    ResolvedEngineToolchain, fetch_engine_catalog, fetch_engine_releases_for_repo,
+    install_engine_toolchain_with_progress, list_installed_engine_versions,
+    resolve_active_engine, uninstall_engine_toolchain,
 };
 use folio_settings::config::EngineToolchainConfig;
-use gpui_kit::gpui::{Context, PathPromptOptions};
+use gpui_kit::gpui::{Context, Entity, PathPromptOptions, Subscription};
+use gpui_kit::component::input::InputState;
+use std::sync::RwLock;
+use std::collections::{BTreeSet, HashMap};
+use std::path::PathBuf;
+
+/// State for Document Engine registry, installed versions, and active toolchain binaries.
+pub(crate) struct EngineRegistryState {
+    pub(crate) catalog: Vec<EngineRegistryPackage>,
+    pub(crate) resolved_cache: HashMap<String, Option<ResolvedEngineToolchain>>,
+    pub(crate) installed_versions_cache: HashMap<String, Vec<EngineToolchainManifest>>,
+    pub(crate) filter_input: Entity<InputState>,
+    pub(crate) filter: String,
+    pub(crate) _filter_sub: Subscription,
+    pub(crate) only_installed: Option<bool>,
+    pub(crate) refreshing: bool,
+    pub(crate) installing: BTreeSet<String>,
+    pub(crate) install_progress: HashMap<String, EngineInstallProgress>,
+    pub(crate) status: Option<String>,
+    pub(crate) active_binaries: HashMap<String, Arc<RwLock<Option<PathBuf>>>>,
+}
+
+impl EngineRegistryState {
+    pub(crate) fn new(
+        catalog: Vec<EngineRegistryPackage>,
+        resolved_cache: HashMap<String, Option<ResolvedEngineToolchain>>,
+        installed_versions_cache: HashMap<String, Vec<EngineToolchainManifest>>,
+        filter_input: Entity<InputState>,
+        filter_sub: Subscription,
+        active_binaries: HashMap<String, Arc<RwLock<Option<PathBuf>>>>,
+    ) -> Self {
+        Self {
+            catalog,
+            resolved_cache,
+            installed_versions_cache,
+            filter_input,
+            filter: String::new(),
+            _filter_sub: filter_sub,
+            only_installed: None,
+            refreshing: false,
+            installing: BTreeSet::new(),
+            install_progress: HashMap::new(),
+            status: None,
+            active_binaries,
+        }
+    }
+}
 
 impl FolioShell {
     /// Resolves the active external toolchain for `engine_id` (no embedded fallback).
@@ -34,7 +81,7 @@ impl FolioShell {
         &self,
         engine_id: &str,
     ) -> std::sync::Arc<std::sync::RwLock<Option<std::path::PathBuf>>> {
-        self.active_engine_binaries
+        self.engines.active_binaries
             .get(engine_id)
             .cloned()
             .unwrap_or_else(|| std::sync::Arc::new(std::sync::RwLock::new(None)))
@@ -42,18 +89,18 @@ impl FolioShell {
 
     /// Synchronizes all shared dynamic binary slots, in-memory toolchain caches, and workspace root.
     pub(crate) fn sync_active_engine_paths(&mut self) {
-        self.engine_resolved_cache.clear();
-        self.engine_installed_versions_cache.clear();
-        for pkg in &self.engine_catalog {
+        self.engines.resolved_cache.clear();
+        self.engines.installed_versions_cache.clear();
+        for pkg in &self.engines.catalog {
             let resolved = self.resolved_engine(&pkg.id);
             let versions = list_installed_engine_versions(&pkg.id);
-            self.engine_resolved_cache.insert(pkg.id.clone(), resolved);
-            self.engine_installed_versions_cache
+            self.engines.resolved_cache.insert(pkg.id.clone(), resolved);
+            self.engines.installed_versions_cache
                 .insert(pkg.id.clone(), versions);
         }
-        for (engine_id, slot) in &self.active_engine_binaries {
+        for (engine_id, slot) in &self.engines.active_binaries {
             let resolved = self
-                .engine_resolved_cache
+                .engines.resolved_cache
                 .get(engine_id)
                 .and_then(|r| r.as_ref())
                 .map(|r| r.binary_path.clone())
@@ -70,13 +117,13 @@ impl FolioShell {
 
     /// Refreshes available engine releases from GitHub Releases in the background.
     pub(crate) fn refresh_engine_catalog(&mut self, cx: &mut Context<Self>) {
-        if self.engine_refreshing {
+        if self.engines.refreshing {
             return;
         }
         folio_extensions::infrastructure::engine_registry::invalidate_system_engine_cache();
         self.sync_active_engine_paths();
-        self.engine_refreshing = true;
-        self.engine_status = Some("Checking GitHub Releases for engines…".to_owned());
+        self.engines.refreshing = true;
+        self.engines.status = Some("Checking GitHub Releases for engines…".to_owned());
         cx.notify();
 
         let task = cx
@@ -86,10 +133,10 @@ impl FolioShell {
         cx.spawn(async move |this, cx| {
             let pkgs = task.await;
             let _ = this.update(cx, |shell, cx| {
-                shell.engine_catalog = pkgs;
+                shell.engines.catalog = pkgs;
                 shell.sync_active_engine_paths();
-                shell.engine_refreshing = false;
-                shell.engine_status = Some("Engine catalog updated.".to_owned());
+                shell.engines.refreshing = false;
+                shell.engines.status = Some("Engine catalog updated.".to_owned());
                 cx.notify();
             });
         })
@@ -103,17 +150,17 @@ impl FolioShell {
         preferred_version: Option<String>,
         cx: &mut Context<Self>,
     ) {
-        if self.engine_installing.contains(&engine_id) {
+        if self.engines.installing.contains(&engine_id) {
             return;
         }
-        self.engine_installing.insert(engine_id.clone());
-        self.engine_status = Some(format!("Installing {engine_id} toolchain…"));
+        self.engines.installing.insert(engine_id.clone());
+        self.engines.status = Some(format!("Installing {engine_id} toolchain…"));
         if self.home_section == crate::shell::HomeSection::NewProject {
             self.new_project_error = None;
         }
         cx.notify();
 
-        let cached_pkg = self.engine_catalog.iter().find(|p| p.id == engine_id);
+        let cached_pkg = self.engines.catalog.iter().find(|p| p.id == engine_id);
         let cached_repo = cached_pkg.map(|p| p.repo.clone());
         let cached_release = cached_pkg.and_then(|p| {
             if let Some(ver) = preferred_version.as_deref() {
@@ -186,7 +233,7 @@ impl FolioShell {
                 if let Some(prog) = latest {
                     let id_up = engine_id.clone();
                     let _ = this.update(cx, |shell, cx| {
-                        shell.engine_install_progress.insert(id_up, prog);
+                        shell.engines.install_progress.insert(id_up, prog);
                         cx.notify();
                     });
                 }
@@ -208,8 +255,8 @@ impl FolioShell {
         >,
         cx: &mut Context<Self>,
     ) {
-        self.engine_installing.remove(engine_id);
-        self.engine_install_progress.remove(engine_id);
+        self.engines.installing.remove(engine_id);
+        self.engines.install_progress.remove(engine_id);
         match result {
             Ok(manifest) => {
                 folio_extensions::infrastructure::engine_registry::invalidate_installed_engine_cache(
@@ -224,7 +271,7 @@ impl FolioShell {
                 entry.custom_binary = None;
                 self.persist_config();
                 self.sync_active_engine_paths();
-                self.engine_status = Some(format!(
+                self.engines.status = Some(format!(
                     "Installed {} {}",
                     manifest.engine_id, manifest.version
                 ));
@@ -238,7 +285,7 @@ impl FolioShell {
                 if self.home_section == crate::shell::HomeSection::NewProject {
                     self.new_project_error = Some(format!("Install failed ({engine_id}): {err}"));
                 }
-                self.engine_status = Some(msg);
+                self.engines.status = Some(msg);
             }
         }
         cx.notify();
@@ -251,7 +298,7 @@ impl FolioShell {
         cx: &mut Context<Self>,
     ) {
         if let Err(err) = uninstall_engine_toolchain(engine_id, version) {
-            self.engine_status = Some(format!("Remove failed: {err}"));
+            self.engines.status = Some(format!("Remove failed: {err}"));
             cx.notify();
             return;
         }
@@ -266,7 +313,7 @@ impl FolioShell {
         if self.pdf_studio.open {
             self.recompile_pdf_studio(cx);
         }
-        self.engine_status = Some(format!("Removed {engine_id} {version}."));
+        self.engines.status = Some(format!("Removed {engine_id} {version}."));
         cx.notify();
     }
 
@@ -302,7 +349,7 @@ impl FolioShell {
                 if shell.pdf_studio.open {
                     shell.recompile_pdf_studio(cx);
                 }
-                shell.engine_status = Some(format!(
+                shell.engines.status = Some(format!(
                     "Configured custom {engine_id} binary: {}",
                     path.display()
                 ));
@@ -322,7 +369,7 @@ impl FolioShell {
         if self.pdf_studio.open {
             shell_retrigger_preview(self, cx);
         }
-        self.engine_status = Some(format!("Cleared custom {engine_id} binary."));
+        self.engines.status = Some(format!("Cleared custom {engine_id} binary."));
         cx.notify();
     }
 

@@ -61,7 +61,7 @@ impl FolioShell {
             return;
         }
         let typst_bin = self
-            .active_engine_binaries
+            .engines.active_binaries
             .get("typst")
             .and_then(|rw| rw.read().ok().and_then(|g| g.clone()))
             .unwrap_or_else(|| PathBuf::from("typst"));

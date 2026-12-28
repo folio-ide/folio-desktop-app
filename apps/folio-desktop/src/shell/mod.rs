@@ -9,10 +9,6 @@ use folio_agent::infrastructure::acp::AcpSessionHandle;
 use folio_authoring::runtime::{FolioRuntimeHandle, RuntimeEvent};
 use folio_authoring::workspace::{TemplateRegistry, Workspace, WorkspaceWatcher};
 use folio_extensions::infrastructure::design_registry::DesignLibraryPackage;
-use folio_extensions::infrastructure::engine_registry::{
-    EngineInstallProgress, EngineRegistryPackage, EngineToolchainManifest,
-    ResolvedEngineToolchain,
-};
 use folio_extensions::infrastructure::icon_theme_registry::{
     InstalledIconThemeVariant, LoadedIconTheme, ZedIconThemeExtension,
 };
@@ -137,18 +133,7 @@ pub struct FolioShell {
     pub(crate) acp_registry_filter_input: Entity<InputState>,
     pub(crate) _acp_filter_sub: Subscription,
     pub(crate) lsp: crate::intelligence::LspState,
-    pub(crate) engine_catalog: Vec<EngineRegistryPackage>,
-    pub(crate) engine_resolved_cache: HashMap<String, Option<ResolvedEngineToolchain>>,
-    pub(crate) engine_installed_versions_cache: HashMap<String, Vec<EngineToolchainManifest>>,
-    pub(crate) engine_filter_input: Entity<InputState>,
-    pub(crate) engine_filter: String,
-    pub(crate) _engine_filter_sub: Subscription,
-    pub(crate) engine_only_installed: Option<bool>,
-    pub(crate) engine_refreshing: bool,
-    pub(crate) engine_installing: BTreeSet<String>,
-    pub(crate) engine_install_progress: HashMap<String, EngineInstallProgress>,
-    pub(crate) engine_status: Option<String>,
-    pub(crate) active_engine_binaries: HashMap<String, Arc<RwLock<Option<PathBuf>>>>,
+    pub(crate) engines: crate::extensions::engines::EngineRegistryState,
     pub(crate) active_workspace_root: Arc<RwLock<Option<PathBuf>>>,
     pub(crate) icon_theme_registry: Vec<ZedIconThemeExtension>,
     pub(crate) installed_icon_theme_ids: BTreeSet<String>,
@@ -203,11 +188,7 @@ pub struct FolioShell {
     pub(crate) preview_pdf_last_span: usize,
     pub(crate) preview_compile_generation: HashMap<DocumentId, u64>,
     pub(crate) preview_compile_tasks: HashMap<DocumentId, Task<()>>,
-    pub(crate) edit_prediction_suggestion: Option<folio_agent::infrastructure::edit_prediction::EditPredictionSuggestion>,
-    pub(crate) edit_prediction_loading: bool,
-    pub(crate) edit_prediction_generation: u64,
-    pub(crate) edit_prediction_task: Option<Task<()>>,
-    pub(crate) edit_prediction_discovered_models: Vec<String>,
+    pub(crate) edit_prediction: crate::authoring::state::EditPredictionState,
     pub(crate) acp_mcp_name_input: Entity<InputState>,
     pub(crate) acp_mcp_target_input: Entity<InputState>,
     pub(crate) custom_cli_name_input: Entity<InputState>,

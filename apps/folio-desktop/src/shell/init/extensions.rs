@@ -99,7 +99,7 @@ impl ExtensionsBootstrap {
         }
         let (engine_filter_input, engine_filter_sub) =
             bind_filter_input("Search document engines…", window, cx, |this, val| {
-                this.engine_filter = val;
+                this.engines.filter = val;
             });
 
         let icon_theme_registry = load_cached_icon_theme_registry();

@@ -9,7 +9,17 @@ use folio_agent::infrastructure::provider::{
     AgentProviderKind, ProviderRequestConfig, discover_provider_models,
 };
 use folio_kernel::DocumentId;
-use gpui_kit::gpui::{Context, Window};
+use gpui_kit::gpui::{Context, Task, Window};
+
+/// State for inline AI edit prediction in active editor panes.
+#[derive(Default)]
+pub(crate) struct EditPredictionState {
+    pub(crate) suggestion: Option<EditPredictionSuggestion>,
+    pub(crate) loading: bool,
+    pub(crate) generation: u64,
+    pub(crate) task: Option<Task<()>>,
+    pub(crate) discovered_models: Vec<String>,
+}
 
 impl FolioShell {
     /// Clears any pending suggestion and schedules a debounced edit prediction if enabled.
@@ -19,25 +29,25 @@ impl FolioShell {
         pane_id: PaneId,
         cx: &mut Context<Self>,
     ) {
-        self.edit_prediction_generation = self.edit_prediction_generation.wrapping_add(1);
-        self.edit_prediction_suggestion = None;
-        self.edit_prediction_loading = false;
-        self.edit_prediction_task = None;
+        self.edit_prediction.generation = self.edit_prediction.generation.wrapping_add(1);
+        self.edit_prediction.suggestion = None;
+        self.edit_prediction.loading = false;
+        self.edit_prediction.task = None;
 
         if !self.config.editor.edit_prediction_enabled {
             return;
         }
 
-        let generation = self.edit_prediction_generation;
+        let generation = self.edit_prediction.generation;
         let delay_ms = u64::from(self.config.editor.edit_prediction_delay_ms.clamp(150, 3000));
         let target_doc = doc_id.clone();
 
-        self.edit_prediction_task = Some(cx.spawn(async move |this, cx| {
+        self.edit_prediction.task = Some(cx.spawn(async move |this, cx| {
             cx.background_executor()
                 .timer(std::time::Duration::from_millis(delay_ms))
                 .await;
             let _ = this.update(cx, |shell, cx| {
-                if shell.edit_prediction_generation == generation {
+                if shell.edit_prediction.generation == generation {
                     shell.request_edit_prediction_now(&target_doc, pane_id, generation, cx);
                 }
             });
@@ -52,16 +62,16 @@ impl FolioShell {
         let Some(pane_id) = self.pane_tree.focused() else {
             return;
         };
-        self.edit_prediction_generation = self.edit_prediction_generation.wrapping_add(1);
-        let generation = self.edit_prediction_generation;
-        self.edit_prediction_suggestion = None;
-        self.edit_prediction_task = None;
+        self.edit_prediction.generation = self.edit_prediction.generation.wrapping_add(1);
+        let generation = self.edit_prediction.generation;
+        self.edit_prediction.suggestion = None;
+        self.edit_prediction.task = None;
         self.request_edit_prediction_now(&doc_id, pane_id, generation, cx);
     }
 
     pub(crate) fn refresh_edit_prediction_models(&mut self, cx: &mut Context<Self>) {
         if self.configured_agent_providers().is_empty() {
-            self.edit_prediction_discovered_models.clear();
+            self.edit_prediction.discovered_models.clear();
             cx.notify();
             return;
         }
@@ -77,7 +87,7 @@ impl FolioShell {
                 .await;
             if let Ok(Ok(models)) = result {
                 let _ = this.update(cx, |shell, cx| {
-                    shell.edit_prediction_discovered_models = models;
+                    shell.edit_prediction.discovered_models = models;
                     cx.notify();
                 });
             }
@@ -153,7 +163,7 @@ impl FolioShell {
         let cfg = self.resolve_edit_prediction_provider();
         let target_doc = doc_id.clone();
 
-        self.edit_prediction_loading = true;
+        self.edit_prediction.loading = true;
         cx.notify();
 
         let (tx, rx) = std::sync::mpsc::channel();
@@ -168,10 +178,10 @@ impl FolioShell {
                 .await;
             if let Ok(outcome) = res {
                 let _ = this.update(cx, |shell, cx| {
-                    if shell.edit_prediction_generation != generation {
+                    if shell.edit_prediction.generation != generation {
                         return;
                     }
-                    shell.edit_prediction_loading = false;
+                    shell.edit_prediction.loading = false;
                     let still_same_rev = shell
                         .workspace
                         .as_ref()
@@ -182,7 +192,7 @@ impl FolioShell {
                         return;
                     }
                     if let Ok(Some(suggestion)) = outcome {
-                        shell.edit_prediction_suggestion = Some(suggestion);
+                        shell.edit_prediction.suggestion = Some(suggestion);
                     }
                     cx.notify();
                 });
@@ -198,12 +208,12 @@ impl FolioShell {
         cx: &mut Context<Self>,
     ) -> bool {
         let Some(suggestion): Option<EditPredictionSuggestion> =
-            self.edit_prediction_suggestion.take()
+            self.edit_prediction.suggestion.take()
         else {
             return false;
         };
-        self.edit_prediction_loading = false;
-        self.edit_prediction_generation = self.edit_prediction_generation.wrapping_add(1);
+        self.edit_prediction.loading = false;
+        self.edit_prediction.generation = self.edit_prediction.generation.wrapping_add(1);
 
         let Some(pane_id) = self.pane_tree.focused() else {
             return false;
@@ -221,12 +231,12 @@ impl FolioShell {
 
     /// Dismisses the active edit prediction without modifying the document.
     pub(crate) fn dismiss_edit_prediction(&mut self, cx: &mut Context<Self>) -> bool {
-        if self.edit_prediction_suggestion.is_none() && !self.edit_prediction_loading {
+        if self.edit_prediction.suggestion.is_none() && !self.edit_prediction.loading {
             return false;
         }
-        self.edit_prediction_suggestion = None;
-        self.edit_prediction_loading = false;
-        self.edit_prediction_generation = self.edit_prediction_generation.wrapping_add(1);
+        self.edit_prediction.suggestion = None;
+        self.edit_prediction.loading = false;
+        self.edit_prediction.generation = self.edit_prediction.generation.wrapping_add(1);
         cx.notify();
         true
     }

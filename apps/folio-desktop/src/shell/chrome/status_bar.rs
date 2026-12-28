@@ -115,8 +115,8 @@ impl FolioShell {
                         this.config.editor.edit_prediction_enabled =
                             !this.config.editor.edit_prediction_enabled;
                         if !this.config.editor.edit_prediction_enabled {
-                            this.edit_prediction_suggestion = None;
-                            this.edit_prediction_loading = false;
+                            this.edit_prediction.suggestion = None;
+                            this.edit_prediction.loading = false;
                         }
                         this.persist_config();
                         cx.notify();

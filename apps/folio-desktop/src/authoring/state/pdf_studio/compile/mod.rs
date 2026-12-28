@@ -20,7 +20,7 @@ use super::super::build_typst_resolver;
 
 impl FolioShell {
     fn resolve_pdf_studio_engine(&self) -> Result<(String, Arc<dyn DocumentEngine>, bool), String> {
-        let pkg = find_engine_for_extension(&self.engine_catalog, "typ")
+        let pkg = find_engine_for_extension(&self.engines.catalog, "typ")
             .ok_or_else(|| "Typst engine is not registered in the engine catalog.".to_owned())?;
         if self.resolved_engine(&pkg.id).is_none() {
             return Err(

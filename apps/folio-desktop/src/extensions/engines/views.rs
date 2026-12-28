@@ -21,26 +21,26 @@ impl FolioShell {
     /// matching the LSP & ACP registry card layout.
     #[expect(clippy::too_many_lines)]
     pub(crate) fn render_engines_settings(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let total = self.engine_catalog.len();
+        let total = self.engines.catalog.len();
         let installed_count = self
-            .engine_catalog
+            .engines.catalog
             .iter()
             .filter(|p| {
-                self.engine_resolved_cache
+                self.engines.resolved_cache
                     .get(&p.id)
                     .is_some_and(Option::is_some)
             })
             .count();
-        let needle = self.engine_filter.trim().to_ascii_lowercase();
+        let needle = self.engines.filter.trim().to_ascii_lowercase();
         let filtered: Vec<&EngineRegistryPackage> = self
-            .engine_catalog
+            .engines.catalog
             .iter()
             .filter(|pkg| {
                 let is_installed = self
-                    .engine_resolved_cache
+                    .engines.resolved_cache
                     .get(&pkg.id)
                     .is_some_and(Option::is_some);
-                let matches_tab = match self.engine_only_installed {
+                let matches_tab = match self.engines.only_installed {
                     None => true,
                     Some(want) => is_installed == want,
                 };
@@ -58,7 +58,7 @@ impl FolioShell {
             .take(50)
             .collect();
 
-        let refresh_btn = if self.engine_refreshing {
+        let refresh_btn = if self.engines.refreshing {
             Button::new("engines-refresh-catalog")
                 .outline()
                 .xsmall()
@@ -76,7 +76,7 @@ impl FolioShell {
         };
 
         let mut list = div().w_full().v_flex().gap_2();
-        if self.engine_refreshing && self.engine_catalog.iter().all(|p| p.releases.is_empty()) {
+        if self.engines.refreshing && self.engines.catalog.iter().all(|p| p.releases.is_empty()) {
             for i in 0..4 {
                 list = list.child(
                     div()
@@ -156,8 +156,8 @@ impl FolioShell {
                     )
                     .child(refresh_btn),
             )
-            .children(self.engine_status.as_ref().map(|msg| {
-                let is_busy = self.engine_refreshing || !self.engine_installing.is_empty();
+            .children(self.engines.status.as_ref().map(|msg| {
+                let is_busy = self.engines.refreshing || !self.engines.installing.is_empty();
                 div()
                     .h_flex()
                     .items_center()
@@ -182,15 +182,15 @@ impl FolioShell {
                     .h_flex()
                     .items_center()
                     .gap_2()
-                    .child(div().flex_1().child(Input::new(&self.engine_filter_input)))
+                    .child(div().flex_1().child(Input::new(&self.engines.filter_input)))
                     .child(
                         Button::new("engine-filter-all")
                             .outline()
                             .xsmall()
-                            .selected(self.engine_only_installed.is_none())
+                            .selected(self.engines.only_installed.is_none())
                             .label("All")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.engine_only_installed = None;
+                                this.engines.only_installed = None;
                                 cx.notify();
                             })),
                     )
@@ -198,10 +198,10 @@ impl FolioShell {
                         Button::new("engine-filter-installed")
                             .outline()
                             .xsmall()
-                            .selected(self.engine_only_installed == Some(true))
+                            .selected(self.engines.only_installed == Some(true))
                             .label("Installed")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.engine_only_installed = Some(true);
+                                this.engines.only_installed = Some(true);
                                 cx.notify();
                             })),
                     )
@@ -209,10 +209,10 @@ impl FolioShell {
                         Button::new("engine-filter-missing")
                             .outline()
                             .xsmall()
-                            .selected(self.engine_only_installed == Some(false))
+                            .selected(self.engines.only_installed == Some(false))
                             .label("Not Installed")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.engine_only_installed = Some(false);
+                                this.engines.only_installed = Some(false);
                                 cx.notify();
                             })),
                     ),

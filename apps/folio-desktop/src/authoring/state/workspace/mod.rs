@@ -101,7 +101,7 @@ impl FolioShell {
             .find(&engine_id)
             .map(|t| t.title().to_owned())
             .or_else(|| {
-                self.engine_catalog
+                self.engines.catalog
                     .iter()
                     .find(|p| p.id == engine_id)
                     .map(|p| p.name.clone())

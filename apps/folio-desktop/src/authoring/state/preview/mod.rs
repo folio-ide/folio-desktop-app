@@ -200,7 +200,7 @@ impl FolioShell {
                     }
                     return;
                 };
-                let Some(typst_pkg) = find_engine_for_extension(&self.engine_catalog, "typ").cloned() else {
+                let Some(typst_pkg) = find_engine_for_extension(&self.engines.catalog, "typ").cloned() else {
                     return;
                 };
                 if self.resolved_engine("typst").is_none() {
@@ -292,7 +292,7 @@ impl FolioShell {
             .extension()
             .and_then(|e| e.to_str())
             .unwrap_or_default();
-        if let Some(pkg) = find_engine_for_extension(&self.engine_catalog, ext).cloned() {
+        if let Some(pkg) = find_engine_for_extension(&self.engines.catalog, ext).cloned() {
             if self.resolved_engine(&pkg.id).is_none() {
                 let missing = PreviewContent::MissingEngine {
                     engine_id: pkg.id,

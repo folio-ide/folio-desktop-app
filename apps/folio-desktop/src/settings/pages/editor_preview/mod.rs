@@ -206,8 +206,8 @@ impl FolioShell {
                                         if val {
                                             this.refresh_edit_prediction_models(cx);
                                         } else {
-                                            this.edit_prediction_suggestion = None;
-                                            this.edit_prediction_loading = false;
+                                            this.edit_prediction.suggestion = None;
+                                            this.edit_prediction.loading = false;
                                         }
                                     },
                                 )
@@ -268,7 +268,7 @@ impl FolioShell {
                                                 Some(val.to_string())
                                             };
                                         this.config.editor.edit_prediction_model = None;
-                                        this.edit_prediction_discovered_models.clear();
+                                        this.edit_prediction.discovered_models.clear();
                                         this.refresh_edit_prediction_models(cx);
                                     },
                                 )
@@ -288,12 +288,12 @@ impl FolioShell {
                                             )]
                                         } else {
                                             let models = if self
-                                                .edit_prediction_discovered_models
+                                                .edit_prediction.discovered_models
                                                 .is_empty()
                                             {
                                                 &self.agent_panel.discovered_models
                                             } else {
-                                                &self.edit_prediction_discovered_models
+                                                &self.edit_prediction.discovered_models
                                             };
                                             let mut opts = vec![(
                                                 SharedString::from(""),

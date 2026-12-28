@@ -75,10 +75,10 @@ impl FolioShell {
 
     fn render_onboarding_summary_bar(&self, cx: &mut Context<Self>) -> AnyElement {
         let installed_engines = self
-            .engine_catalog
+            .engines.catalog
             .iter()
             .filter(|p| {
-                self.engine_resolved_cache
+                self.engines.resolved_cache
                     .get(&p.id)
                     .is_some_and(Option::is_some)
             })
