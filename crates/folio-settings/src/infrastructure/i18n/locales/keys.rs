@@ -1789,6 +1789,28 @@ pub const IDE_CHARTS_APPLY_JSON_BTN: MessageKey =
 pub const IDE_CHARTS_SAVED_NOTE: MessageKey = MessageKey::from_static("ide.charts.saved_note");
 /// Charts Studio empty gallery hint.
 pub const IDE_CHARTS_EMPTY_SAVED: MessageKey = MessageKey::from_static("ide.charts.empty_saved");
+/// Charts Studio catalog heading.
+pub const IDE_CHARTS_CATALOG_TITLE: MessageKey =
+    MessageKey::from_static("ide.charts.catalog_title");
+/// Charts Studio catalog subtitle.
+pub const IDE_CHARTS_CATALOG_SUB: MessageKey = MessageKey::from_static("ide.charts.catalog_sub");
+/// Charts Studio back to catalog button label.
+pub const IDE_CHARTS_BACK_CATALOG: MessageKey =
+    MessageKey::from_static("ide.charts.back_catalog");
+/// Charts Studio visual data table heading.
+pub const IDE_CHARTS_DATA_TABLE: MessageKey = MessageKey::from_static("ide.charts.data_table");
+/// Charts Studio add category/column button.
+pub const IDE_CHARTS_ADD_CATEGORY: MessageKey =
+    MessageKey::from_static("ide.charts.add_category");
+/// Charts Studio add series button.
+pub const IDE_CHARTS_ADD_SERIES: MessageKey = MessageKey::from_static("ide.charts.add_series");
+/// Charts Studio add row button.
+pub const IDE_CHARTS_ADD_ROW: MessageKey = MessageKey::from_static("ide.charts.add_row");
+/// Charts Studio style & options heading.
+pub const IDE_CHARTS_STYLE_LABEL: MessageKey = MessageKey::from_static("ide.charts.style_label");
+/// Charts Studio series colors heading.
+pub const IDE_CHARTS_COLORS_LABEL: MessageKey =
+    MessageKey::from_static("ide.charts.colors_label");
 /// Warning notification title when some diagrams failed during export.
 pub const PDF_EXPORT_DIAGRAMS_WARN_TITLE: MessageKey =
     MessageKey::from_static("pdf.export_diagrams_warn_title");

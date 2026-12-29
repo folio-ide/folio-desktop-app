@@ -61,11 +61,14 @@ pub(super) struct AgentUiInputs {
     pub custom_cli_cmd_input: Entity<InputState>,
     pub diagrams_source_input: Entity<EditorState>,
     pub diagrams_filename_input: Entity<InputState>,
-    pub charts_json_input: Entity<EditorState>,
     pub charts_filename_input: Entity<InputState>,
     pub charts_title_input: Entity<InputState>,
+    pub charts_subtitle_input: Entity<InputState>,
+    pub charts_x_label_input: Entity<InputState>,
+    pub charts_y_label_input: Entity<InputState>,
     pub charts_width_input: Entity<InputState>,
     pub charts_height_input: Entity<InputState>,
+    pub charts_meta_subs: Vec<Subscription>,
 }
 
 /// Creates an `InputState` with `placeholder` and binds `InputEvent::Change` to `setter`.
@@ -287,6 +290,12 @@ pub(super) fn init_agent_ui_inputs(
         bind_filter_input("Filter skills or search skills.sh…", window, cx, |this, val| {
             this.skills_sh_filter = val;
         });
+    let charts_title_input = cx.new(|cx| InputState::new(window, cx).placeholder("Title"));
+    let charts_subtitle_input = cx.new(|cx| InputState::new(window, cx).placeholder("Subtitle"));
+    let charts_x_label_input = cx.new(|cx| InputState::new(window, cx).placeholder("X axis"));
+    let charts_y_label_input = cx.new(|cx| InputState::new(window, cx).placeholder("Y axis"));
+    let charts_width_input = cx.new(|cx| InputState::new(window, cx).default_value("760"));
+    let charts_height_input = cx.new(|cx| InputState::new(window, cx).default_value("440"));
 
     AgentUiInputs {
         agent_prompt_input,
@@ -326,20 +335,63 @@ pub(super) fn init_agent_ui_inputs(
                 .placeholder("diagram")
                 .default_value("diagram")
         }),
-        charts_json_input: cx.new(|cx| {
-            let default_json = folio_authoring::charts::ChartSpec::default()
-                .to_pretty_json()
-                .unwrap_or_default();
-            EditorState::new(window, cx).default_value(&default_json)
-        }),
         charts_filename_input: cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder("chart")
                 .default_value("chart")
         }),
-        charts_title_input: cx.new(|cx| InputState::new(window, cx).default_value("Bar Chart")),
-        charts_width_input: cx.new(|cx| InputState::new(window, cx).default_value("760")),
-        charts_height_input: cx.new(|cx| InputState::new(window, cx).default_value("440")),
+        charts_title_input: charts_title_input.clone(),
+        charts_subtitle_input: charts_subtitle_input.clone(),
+        charts_x_label_input: charts_x_label_input.clone(),
+        charts_y_label_input: charts_y_label_input.clone(),
+        charts_width_input: charts_width_input.clone(),
+        charts_height_input: charts_height_input.clone(),
+        charts_meta_subs: vec![
+            cx.subscribe(&charts_title_input, |this, inp, ev: &InputEvent, cx| {
+                if matches!(ev, InputEvent::Change) && !this.charts.syncing_inputs {
+                    this.charts.spec.title = inp.read(cx).value().to_string();
+                    this.render_chart_preview(cx);
+                }
+            }),
+            cx.subscribe(&charts_subtitle_input, |this, inp, ev: &InputEvent, cx| {
+                if matches!(ev, InputEvent::Change) && !this.charts.syncing_inputs {
+                    this.charts.spec.subtitle = inp.read(cx).value().to_string();
+                    this.render_chart_preview(cx);
+                }
+            }),
+            cx.subscribe(&charts_x_label_input, |this, inp, ev: &InputEvent, cx| {
+                if matches!(ev, InputEvent::Change) && !this.charts.syncing_inputs {
+                    this.charts.spec.x_label = inp.read(cx).value().to_string();
+                    this.render_chart_preview(cx);
+                }
+            }),
+            cx.subscribe(&charts_y_label_input, |this, inp, ev: &InputEvent, cx| {
+                if matches!(ev, InputEvent::Change) && !this.charts.syncing_inputs {
+                    this.charts.spec.y_label = inp.read(cx).value().to_string();
+                    this.render_chart_preview(cx);
+                }
+            }),
+            cx.subscribe(&charts_width_input, |this, inp, ev: &InputEvent, cx| {
+                if matches!(ev, InputEvent::Change)
+                    && !this.charts.syncing_inputs
+                    && let Ok(w) = inp.read(cx).value().trim().parse::<u32>()
+                    && (240..=4096).contains(&w)
+                {
+                    this.charts.spec.width_px = w;
+                    this.render_chart_preview(cx);
+                }
+            }),
+            cx.subscribe(&charts_height_input, |this, inp, ev: &InputEvent, cx| {
+                if matches!(ev, InputEvent::Change)
+                    && !this.charts.syncing_inputs
+                    && let Ok(h) = inp.read(cx).value().trim().parse::<u32>()
+                    && (180..=4096).contains(&h)
+                {
+                    this.charts.spec.height_px = h;
+                    this.render_chart_preview(cx);
+                }
+            }),
+        ],
     }
 }
 

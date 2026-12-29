@@ -1,4 +1,4 @@
-use super::ChartsRightTab;
+use super::{ChartsRightTab, ChartsViewMode};
 use crate::shell::FolioShell;
 use folio_authoring::charts::{ChartKind, ChartOutputFormat, ChartThemePreset, scan_chart_bundles};
 use folio_settings::i18n::LocalizedMessage;
@@ -6,11 +6,11 @@ use folio_settings::i18n::locales::keys;
 use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::base::{Disableable as _, StyledExt as _};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::{Editor, Input};
+use gpui_kit::component::input::Input;
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::tag::Tag;
-use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
+use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::gpui::{
     AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, ObjectFit,
     ParentElement as _, SharedString, Styled as _, StyledImage as _, div, img, px,
@@ -35,28 +35,25 @@ impl FolioShell {
                 div()
                     .h_flex()
                     .items_center()
-                    .gap_2p5()
+                    .gap_2()
                     .child(
-                        Icon::new(LucideIcon::ChartBar)
-                            .small()
-                            .text_color(cx.theme().primary),
+                        Button::new("charts-back-catalog")
+                            .outline()
+                            .xsmall()
+                            .icon(LucideIcon::ArrowLeft)
+                            .label(self.t(&LocalizedMessage::new(keys::IDE_CHARTS_BACK_CATALOG)))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.ensure_chart_catalog_thumbs();
+                                this.charts.view_mode = ChartsViewMode::Catalog;
+                                cx.notify();
+                            })),
                     )
                     .child(
                         div()
-                            .v_flex()
-                            .child(
-                                div()
-                                    .text_sm()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(cx.theme().foreground)
-                                    .child(self.t(&LocalizedMessage::new(keys::IDE_CHARTS_TITLE))),
-                            )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(cx.theme().muted_foreground)
-                                    .child(self.t(&LocalizedMessage::new(keys::IDE_CHARTS_SUBTITLE))),
-                            ),
+                            .text_sm()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(cx.theme().foreground)
+                            .child(self.charts.spec.kind.label()),
                     ),
             )
             .child(
@@ -135,32 +132,43 @@ impl FolioShell {
     #[expect(clippy::too_many_lines)]
     pub(super) fn render_charts_inspector_pane(&self, cx: &mut Context<Self>) -> AnyElement {
         let spec = &self.charts.spec;
+        let show_axes = matches!(
+            spec.kind,
+            ChartKind::Bar | ChartKind::Line | ChartKind::Area | ChartKind::Candlestick
+        );
+
         div()
+            .id("charts-inspector-scroll")
             .size_full()
             .v_flex()
             .overflow_y_scrollbar()
-            .p_3()
-            .gap_3()
+            .p_3p5()
+            .gap_3p5()
             .border_r_1()
             .border_color(cx.theme().border)
+            // 1. Titles & Axis Labels
             .child(
                 div()
-                    .w_full()
-                    .flex()
-                    .flex_wrap()
+                    .v_flex()
                     .gap_1p5()
-                    .children(ChartKind::ALL.iter().copied().enumerate().map(|(i, kind)| {
-                        let active = spec.kind == kind;
-                        Button::new(("charts-kind", i))
-                            .outline()
-                            .xsmall()
-                            .when(active, |b| b.primary())
-                            .label(kind.label())
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.select_chart_kind(kind, window, cx);
-                            }))
-                    })),
+                    .child(
+                        div()
+                            .h_flex()
+                            .gap_2()
+                            .child(div().flex_1().child(Input::new(&self.charts.title_input).xsmall()))
+                            .child(div().flex_1().child(Input::new(&self.charts.subtitle_input).xsmall())),
+                    )
+                    .when(show_axes, |d| {
+                        d.child(
+                            div()
+                                .h_flex()
+                                .gap_2()
+                                .child(div().flex_1().child(Input::new(&self.charts.x_label_input).xsmall()))
+                                .child(div().flex_1().child(Input::new(&self.charts.y_label_input).xsmall())),
+                        )
+                    }),
             )
+            // 2. Per-Chart Independent Theme
             .child(
                 div()
                     .v_flex()
@@ -180,19 +188,21 @@ impl FolioShell {
                             .gap_1p5()
                             .children(ChartThemePreset::ALL.iter().copied().enumerate().map(
                                 |(i, preset)| {
-                                    let active = spec.theme == preset;
+                                    let active =
+                                        spec.theme == preset && spec.custom_palette.is_none();
                                     Button::new(("charts-theme", i))
                                         .outline()
                                         .xsmall()
                                         .when(active, |b| b.primary())
                                         .label(preset.label())
-                                        .on_click(cx.listener(move |this, _, window, cx| {
-                                            this.select_chart_theme(preset, window, cx);
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            this.select_chart_theme(preset, cx);
                                         }))
                                 },
                             )),
                     ),
             )
+            // 3. Export Size & Scale
             .child(
                 div()
                     .v_flex()
@@ -209,10 +219,9 @@ impl FolioShell {
                             .h_flex()
                             .items_center()
                             .gap_2()
-                            .child(div().flex_1().child(Input::new(&self.charts.title_input).xsmall()))
-                            .child(div().w(px(72.0)).child(Input::new(&self.charts.width_input).xsmall()))
+                            .child(div().w(px(76.0)).child(Input::new(&self.charts.width_input).xsmall()))
                             .child(div().text_xs().text_color(cx.theme().muted_foreground).child("×"))
-                            .child(div().w(px(72.0)).child(Input::new(&self.charts.height_input).xsmall()))
+                            .child(div().w(px(76.0)).child(Input::new(&self.charts.height_input).xsmall()))
                             .children([1.0_f32, 2.0, 3.0].into_iter().enumerate().map(|(i, s)| {
                                 let active = (self.charts.export_scale - s).abs() < 0.05;
                                 Button::new(("charts-scale", i))
@@ -227,81 +236,101 @@ impl FolioShell {
                             })),
                     ),
             )
+            // 4. Visual Style & Toggles
             .child(
                 div()
-                    .w_full()
-                    .flex()
-                    .flex_wrap()
+                    .v_flex()
                     .gap_1p5()
-                    .child(self.render_chart_toggle_btn("grid", "Grid", spec.show_grid, cx.listener(|this, _, w, cx| {
-                        this.charts.spec.show_grid = !this.charts.spec.show_grid;
-                        this.sync_chart_inputs_from_spec(w, cx);
-                        this.render_chart_preview(cx);
-                    })))
-                    .child(self.render_chart_toggle_btn("legend", "Legend", spec.show_legend, cx.listener(|this, _, w, cx| {
-                        this.charts.spec.show_legend = !this.charts.spec.show_legend;
-                        this.sync_chart_inputs_from_spec(w, cx);
-                        this.render_chart_preview(cx);
-                    })))
-                    .child(self.render_chart_toggle_btn("values", "Values", spec.show_values, cx.listener(|this, _, w, cx| {
-                        this.charts.spec.show_values = !this.charts.spec.show_values;
-                        this.sync_chart_inputs_from_spec(w, cx);
-                        this.render_chart_preview(cx);
-                    })))
-                    .child(self.render_chart_toggle_btn("smooth", "Smooth", spec.smooth, cx.listener(|this, _, w, cx| {
-                        this.charts.spec.smooth = !this.charts.spec.smooth;
-                        this.sync_chart_inputs_from_spec(w, cx);
-                        this.render_chart_preview(cx);
-                    })))
-                    .child(self.render_chart_toggle_btn("stacked", "Stacked", spec.stacked, cx.listener(|this, _, w, cx| {
-                        this.charts.spec.stacked = !this.charts.spec.stacked;
-                        this.sync_chart_inputs_from_spec(w, cx);
-                        this.render_chart_preview(cx);
-                    })))
-                    .child(self.render_chart_toggle_btn("donut", "Donut", spec.donut, cx.listener(|this, _, w, cx| {
-                        this.charts.spec.donut = !this.charts.spec.donut;
-                        this.sync_chart_inputs_from_spec(w, cx);
-                        this.render_chart_preview(cx);
-                    })))
-                    .child(self.render_chart_toggle_btn("trans", "Transparent", spec.transparent_bg, cx.listener(|this, _, w, cx| {
-                        this.charts.spec.transparent_bg = !this.charts.spec.transparent_bg;
-                        this.sync_chart_inputs_from_spec(w, cx);
-                        this.render_chart_preview(cx);
-                    }))),
-            )
-            .child(
-                div()
-                    .h_flex()
-                    .items_center()
-                    .justify_between()
                     .child(
                         div()
                             .text_xs()
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(cx.theme().muted_foreground)
-                            .child(self.t(&LocalizedMessage::new(keys::IDE_CHARTS_DATA_LABEL))),
+                            .child(self.t(&LocalizedMessage::new(keys::IDE_CHARTS_STYLE_LABEL))),
                     )
                     .child(
-                        Button::new("charts-apply-json-btn")
-                            .primary()
-                            .xsmall()
-                            .icon(LucideIcon::Play)
-                            .label(self.t(&LocalizedMessage::new(keys::IDE_CHARTS_APPLY_JSON_BTN)))
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.apply_chart_controls_and_json(window, cx);
-                            })),
+                        div()
+                            .w_full()
+                            .flex()
+                            .flex_wrap()
+                            .gap_1p5()
+                            .child(self.render_chart_toggle_btn(
+                                "grid",
+                                "Grid",
+                                spec.show_grid,
+                                cx.listener(|this, _, _, cx| {
+                                    this.charts.spec.show_grid = !this.charts.spec.show_grid;
+                                    this.render_chart_preview(cx);
+                                }),
+                            ))
+                            .child(self.render_chart_toggle_btn(
+                                "legend",
+                                "Legend",
+                                spec.show_legend,
+                                cx.listener(|this, _, _, cx| {
+                                    this.charts.spec.show_legend = !this.charts.spec.show_legend;
+                                    this.render_chart_preview(cx);
+                                }),
+                            ))
+                            .child(self.render_chart_toggle_btn(
+                                "values",
+                                "Values",
+                                spec.show_values,
+                                cx.listener(|this, _, _, cx| {
+                                    this.charts.spec.show_values = !this.charts.spec.show_values;
+                                    this.render_chart_preview(cx);
+                                }),
+                            ))
+                            .when(
+                                matches!(spec.kind, ChartKind::Line | ChartKind::Area),
+                                |d| {
+                                    d.child(self.render_chart_toggle_btn(
+                                        "smooth",
+                                        "Smooth",
+                                        spec.smooth,
+                                        cx.listener(|this, _, _, cx| {
+                                            this.charts.spec.smooth = !this.charts.spec.smooth;
+                                            this.render_chart_preview(cx);
+                                        }),
+                                    ))
+                                },
+                            )
+                            .when(spec.kind == ChartKind::Bar, |d| {
+                                d.child(self.render_chart_toggle_btn(
+                                    "stacked",
+                                    "Stacked",
+                                    spec.stacked,
+                                    cx.listener(|this, _, _, cx| {
+                                        this.charts.spec.stacked = !this.charts.spec.stacked;
+                                        this.render_chart_preview(cx);
+                                    }),
+                                ))
+                            })
+                            .when(spec.kind == ChartKind::Pie, |d| {
+                                d.child(self.render_chart_toggle_btn(
+                                    "donut",
+                                    "Donut",
+                                    spec.donut,
+                                    cx.listener(|this, _, _, cx| {
+                                        this.charts.spec.donut = !this.charts.spec.donut;
+                                        this.render_chart_preview(cx);
+                                    }),
+                                ))
+                            })
+                            .child(self.render_chart_toggle_btn(
+                                "trans",
+                                "Transparent",
+                                spec.transparent_bg,
+                                cx.listener(|this, _, _, cx| {
+                                    this.charts.spec.transparent_bg =
+                                        !this.charts.spec.transparent_bg;
+                                    this.render_chart_preview(cx);
+                                }),
+                            )),
                     ),
             )
-            .child(
-                div()
-                    .flex_1()
-                    .min_h(px(220.0))
-                    .rounded(cx.theme().radius)
-                    .border_1()
-                    .border_color(cx.theme().border)
-                    .overflow_hidden()
-                    .child(Editor::new(&self.charts.json_input).size_full()),
-            )
+            // 5. Visual No-Code Data Table
+            .child(self.render_chart_data_editor(cx))
             .children(self.charts.status_note.as_ref().map(|note| {
                 div()
                     .text_xs()

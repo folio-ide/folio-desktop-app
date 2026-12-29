@@ -1,9 +1,9 @@
-use super::ChartsRightTab;
+use super::{ChartCatalogPreset, ChartsRightTab, ChartsViewMode};
 use crate::authoring::views::editor_area::diagrams_studio::svg::sanitize_diagram_stem;
 use crate::shell::FolioShell;
 use folio_authoring::charts::{
-    ChartBundleEntry, ChartKind, ChartOutputFormat, ChartSpec, ChartThemePreset,
-    delete_chart_bundle, render_chart_png, render_chart_svg, save_chart_bundle,
+    ChartBundleEntry, ChartOutputFormat, ChartSpec, ChartThemePreset, delete_chart_bundle,
+    render_chart_png, render_chart_svg, save_chart_bundle,
 };
 use folio_authoring::workspace::{read_file_text, write_file_bytes, write_temp_diagram_preview};
 use folio_settings::i18n::LocalizedMessage;
@@ -11,8 +11,8 @@ use folio_settings::i18n::locales::keys;
 use gpui_kit::gpui::{Context, Window};
 
 impl FolioShell {
-    /// Opens the Charts Studio view and renders the active chart preview.
-    pub(crate) fn open_charts_studio(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Opens the Charts Studio plot catalog (or resumes the active chart view).
+    pub(crate) fn open_charts_studio(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
         self.charts.open = true;
         self.diagrams.open = false;
         self.bibliography.open = false;
@@ -24,9 +24,33 @@ impl FolioShell {
         self.app_menu_open = false;
         self.active_diff = None;
         self.selected_commit = None;
-        self.sync_chart_inputs_from_spec(window, cx);
-        self.render_chart_preview(cx);
+        self.ensure_chart_catalog_thumbs();
         cx.notify();
+    }
+
+    pub(super) fn open_chart_from_preset(
+        &mut self,
+        preset: &ChartCatalogPreset,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let mut next = ChartSpec::sample(preset.kind);
+        next.title = preset.title.to_owned();
+        next.stacked = preset.stacked;
+        next.donut = preset.donut;
+        next.theme = self.charts.spec.theme;
+        next.width_px = self.charts.spec.width_px;
+        next.height_px = self.charts.spec.height_px;
+        next.transparent_bg = self.charts.spec.transparent_bg;
+        self.charts.spec = next;
+        self.charts.filename_input.update(cx, |st, cx| {
+            st.set_value(preset.id, window, cx);
+        });
+        self.charts.view_mode = ChartsViewMode::Editor;
+        self.charts.right_tab = ChartsRightTab::Preview;
+        self.sync_chart_inputs_from_spec(window, cx);
+        self.rebuild_chart_data_inputs(window, cx);
+        self.render_chart_preview(cx);
     }
 
     pub(super) fn sync_chart_inputs_from_spec(
@@ -34,14 +58,22 @@ impl FolioShell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Ok(pretty) = self.charts.spec.to_pretty_json() {
-            self.charts.json_input.update(cx, |st, cx| {
-                st.set_value(&pretty, window, cx);
-            });
-        }
+        self.charts.syncing_inputs = true;
         let title = self.charts.spec.title.clone();
         self.charts.title_input.update(cx, |st, cx| {
             st.set_value(&title, window, cx);
+        });
+        let subtitle = self.charts.spec.subtitle.clone();
+        self.charts.subtitle_input.update(cx, |st, cx| {
+            st.set_value(&subtitle, window, cx);
+        });
+        let x_label = self.charts.spec.x_label.clone();
+        self.charts.x_label_input.update(cx, |st, cx| {
+            st.set_value(&x_label, window, cx);
+        });
+        let y_label = self.charts.spec.y_label.clone();
+        self.charts.y_label_input.update(cx, |st, cx| {
+            st.set_value(&y_label, window, cx);
         });
         let w = self.charts.spec.width_px.to_string();
         self.charts.width_input.update(cx, |st, cx| {
@@ -51,9 +83,10 @@ impl FolioShell {
         self.charts.height_input.update(cx, |st, cx| {
             st.set_value(&h, window, cx);
         });
+        self.charts.syncing_inputs = false;
     }
 
-    pub(super) fn render_chart_preview(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn render_chart_preview(&mut self, cx: &mut Context<Self>) {
         match render_chart_svg(&self.charts.spec) {
             Ok(svg) => {
                 let bytes = svg.into_bytes();
@@ -75,64 +108,14 @@ impl FolioShell {
         cx.notify();
     }
 
-    pub(super) fn select_chart_kind(
-        &mut self,
-        kind: ChartKind,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let theme = self.charts.spec.theme;
-        let width_px = self.charts.spec.width_px;
-        let height_px = self.charts.spec.height_px;
-        let transparent_bg = self.charts.spec.transparent_bg;
-        let mut next = ChartSpec::sample(kind);
-        next.theme = theme;
-        next.width_px = width_px;
-        next.height_px = height_px;
-        next.transparent_bg = transparent_bg;
-        self.charts.spec = next;
-        self.sync_chart_inputs_from_spec(window, cx);
-        self.render_chart_preview(cx);
-    }
-
     pub(super) fn select_chart_theme(
         &mut self,
         theme: ChartThemePreset,
-        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         self.charts.spec.theme = theme;
-        self.sync_chart_inputs_from_spec(window, cx);
+        self.charts.spec.custom_palette = None;
         self.render_chart_preview(cx);
-    }
-
-    pub(super) fn apply_chart_controls_and_json(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let raw_json = self.charts.json_input.read(cx).value().to_string();
-        match ChartSpec::from_json(&raw_json) {
-            Ok(mut parsed) => {
-                let title = self.charts.title_input.read(cx).value().trim().to_owned();
-                if !title.is_empty() {
-                    parsed.title = title;
-                }
-                if let Ok(w) = self.charts.width_input.read(cx).value().trim().parse::<u32>() {
-                    parsed.width_px = w.clamp(240, 4096);
-                }
-                if let Ok(h) = self.charts.height_input.read(cx).value().trim().parse::<u32>() {
-                    parsed.height_px = h.clamp(180, 4096);
-                }
-                self.charts.spec = parsed;
-                self.sync_chart_inputs_from_spec(window, cx);
-                self.render_chart_preview(cx);
-            }
-            Err(err) => {
-                self.charts.error = Some(err);
-                cx.notify();
-            }
-        }
     }
 
     pub(super) fn save_chart_to_assets(&mut self, cx: &mut Context<Self>) {
@@ -237,8 +220,10 @@ impl FolioShell {
             self.charts.filename_input.update(cx, |st, cx| {
                 st.set_value(&entry.name, window, cx);
             });
-            self.sync_chart_inputs_from_spec(window, cx);
+            self.charts.view_mode = ChartsViewMode::Editor;
             self.charts.right_tab = ChartsRightTab::Preview;
+            self.sync_chart_inputs_from_spec(window, cx);
+            self.rebuild_chart_data_inputs(window, cx);
             self.render_chart_preview(cx);
         }
     }
