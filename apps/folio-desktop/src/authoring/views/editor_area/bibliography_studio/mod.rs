@@ -55,6 +55,7 @@ impl FolioShell {
         self.project_settings_open = false;
         self.assets_catalog.open = false;
         self.diagrams.open = false;
+        self.charts.open = false;
         self.doc_viewer.open = false;
         self.bibliography.open = true;
         if self.bibliography.search_input.is_none() {

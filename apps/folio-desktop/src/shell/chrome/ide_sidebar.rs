@@ -19,6 +19,7 @@ pub(super) struct IdeProjectCounts {
     pub bib_entries: usize,
     pub assets: usize,
     pub diagrams: usize,
+    pub charts: usize,
 }
 
 impl FolioShell {
@@ -28,6 +29,7 @@ impl FolioShell {
                 bib_entries: 0,
                 assets: 0,
                 diagrams: 0,
+                charts: 0,
             };
         };
         let root = ws.root();
@@ -40,10 +42,12 @@ impl FolioShell {
                 });
         let assets = crate::authoring::views::editor_area::scan_workspace_assets(root).len();
         let diagrams = folio_authoring::workspace::scan_diagram_bundles(root).1.len();
+        let charts = folio_authoring::charts::scan_chart_bundles(root).1.len();
         IdeProjectCounts {
             bib_entries,
             assets,
             diagrams,
+            charts,
         }
     }
 
@@ -227,6 +231,24 @@ impl FolioShell {
                 in_diagrams,
                 cx.listener(|this, _, _, cx| {
                     this.open_diagrams_studio(cx);
+                }),
+                cx,
+            ))
+            .child(render_ide_nav_row(
+                "ide-nav-charts",
+                Icon::new(LucideIcon::ChartBar),
+                self.t(&LocalizedMessage::new(keys::IDE_NAV_CHARTS)),
+                (counts.charts > 0).then_some(counts.charts),
+                self.charts.open
+                    && !self.settings_open
+                    && !self.assets_catalog.open
+                    && !self.bibliography.open
+                    && !self.project_settings_open
+                    && !self.diagrams.open
+                    && !self.doc_viewer.open
+                    && !self.pdf_studio.open,
+                cx.listener(|this, _, window, cx| {
+                    this.open_charts_studio(window, cx);
                 }),
                 cx,
             ))

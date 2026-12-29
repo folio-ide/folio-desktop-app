@@ -61,6 +61,11 @@ pub(super) struct AgentUiInputs {
     pub custom_cli_cmd_input: Entity<InputState>,
     pub diagrams_source_input: Entity<EditorState>,
     pub diagrams_filename_input: Entity<InputState>,
+    pub charts_json_input: Entity<EditorState>,
+    pub charts_filename_input: Entity<InputState>,
+    pub charts_title_input: Entity<InputState>,
+    pub charts_width_input: Entity<InputState>,
+    pub charts_height_input: Entity<InputState>,
 }
 
 /// Creates an `InputState` with `placeholder` and binds `InputEvent::Change` to `setter`.
@@ -321,6 +326,20 @@ pub(super) fn init_agent_ui_inputs(
                 .placeholder("diagram")
                 .default_value("diagram")
         }),
+        charts_json_input: cx.new(|cx| {
+            let default_json = folio_authoring::charts::ChartSpec::default()
+                .to_pretty_json()
+                .unwrap_or_default();
+            EditorState::new(window, cx).default_value(&default_json)
+        }),
+        charts_filename_input: cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("chart")
+                .default_value("chart")
+        }),
+        charts_title_input: cx.new(|cx| InputState::new(window, cx).default_value("Bar Chart")),
+        charts_width_input: cx.new(|cx| InputState::new(window, cx).default_value("760")),
+        charts_height_input: cx.new(|cx| InputState::new(window, cx).default_value("440")),
     }
 }
 

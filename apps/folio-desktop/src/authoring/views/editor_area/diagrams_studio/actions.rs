@@ -23,6 +23,7 @@ impl FolioShell {
     /// Opens the native Diagrams Studio view.
     pub(crate) fn open_diagrams_studio(&mut self, cx: &mut Context<Self>) {
         self.diagrams.open = true;
+        self.charts.open = false;
         self.bibliography.open = false;
         self.project_settings_open = false;
         self.assets_catalog.open = false;

@@ -1761,6 +1761,34 @@ pub const PDF_EXPORT_TITLE: MessageKey = MessageKey::from_static("pdf.export_tit
 pub const PDF_ACTION_EXPORT_WORD: MessageKey = MessageKey::from_static("pdf.export_word_btn");
 /// Word (.docx) export notification title.
 pub const WORD_EXPORT_TITLE: MessageKey = MessageKey::from_static("word.export_title");
+/// Charts Studio sidebar nav label.
+pub const IDE_NAV_CHARTS: MessageKey = MessageKey::from_static("ide.nav_charts");
+/// Charts Studio view title.
+pub const IDE_CHARTS_TITLE: MessageKey = MessageKey::from_static("ide.charts.title");
+/// Charts Studio subtitle.
+pub const IDE_CHARTS_SUBTITLE: MessageKey = MessageKey::from_static("ide.charts.subtitle");
+/// Charts Studio preview tab label.
+pub const IDE_CHARTS_TAB_PREVIEW: MessageKey = MessageKey::from_static("ide.charts.tab_preview");
+/// Charts Studio saved tab label.
+pub const IDE_CHARTS_TAB_SAVED: MessageKey = MessageKey::from_static("ide.charts.tab_saved");
+/// Charts Studio per-chart theme label.
+pub const IDE_CHARTS_THEME_LABEL: MessageKey = MessageKey::from_static("ide.charts.theme_label");
+/// Charts Studio dimensions label.
+pub const IDE_CHARTS_SIZE_LABEL: MessageKey = MessageKey::from_static("ide.charts.size_label");
+/// Charts Studio JSON editor label.
+pub const IDE_CHARTS_DATA_LABEL: MessageKey = MessageKey::from_static("ide.charts.data_label");
+/// Charts Studio save button label.
+pub const IDE_CHARTS_SAVE_BTN: MessageKey = MessageKey::from_static("ide.charts.save_btn");
+/// Charts Studio download button label.
+pub const IDE_CHARTS_DOWNLOAD_BTN: MessageKey =
+    MessageKey::from_static("ide.charts.download_btn");
+/// Charts Studio apply JSON button label.
+pub const IDE_CHARTS_APPLY_JSON_BTN: MessageKey =
+    MessageKey::from_static("ide.charts.apply_json_btn");
+/// Charts Studio saved status note.
+pub const IDE_CHARTS_SAVED_NOTE: MessageKey = MessageKey::from_static("ide.charts.saved_note");
+/// Charts Studio empty gallery hint.
+pub const IDE_CHARTS_EMPTY_SAVED: MessageKey = MessageKey::from_static("ide.charts.empty_saved");
 /// Warning notification title when some diagrams failed during export.
 pub const PDF_EXPORT_DIAGRAMS_WARN_TITLE: MessageKey =
     MessageKey::from_static("pdf.export_diagrams_warn_title");

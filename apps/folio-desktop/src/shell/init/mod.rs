@@ -154,6 +154,13 @@ impl FolioShell {
                 agent.diagrams_source_input,
                 agent.diagrams_filename_input,
             ),
+            charts: crate::authoring::views::editor_area::ChartsStudioState::new(
+                agent.charts_json_input,
+                agent.charts_filename_input,
+                agent.charts_title_input,
+                agent.charts_width_input,
+                agent.charts_height_input,
+            ),
             project_settings_open: false,
             project_files: crate::authoring::views::editor_area::ProjectFilesState::default(),
             agent_panel: AgentPanelState::default(),

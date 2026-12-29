@@ -95,6 +95,7 @@ pub struct FolioShell {
     pub(crate) hovered_editor_image_preview:
         Option<(String, PathBuf, gpui_kit::gpui::Point<gpui_kit::gpui::Pixels>)>,
     pub(crate) diagrams: crate::authoring::views::editor_area::DiagramsStudioState,
+    pub(crate) charts: crate::authoring::views::editor_area::ChartsStudioState,
     pub(crate) project_settings_open: bool,
     pub(crate) project_files: crate::authoring::views::editor_area::ProjectFilesState,
     pub(crate) agent_panel: AgentPanelState,
