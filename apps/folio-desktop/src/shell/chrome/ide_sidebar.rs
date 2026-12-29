@@ -39,7 +39,7 @@ impl FolioShell {
                         .count()
                 });
         let assets = crate::authoring::views::editor_area::scan_workspace_assets(root).len();
-        let diagrams = folio_authoring::workspace::scan_diagrams_dir(root).1.len();
+        let diagrams = folio_authoring::workspace::scan_diagram_bundles(root).1.len();
         IdeProjectCounts {
             bib_entries,
             assets,

@@ -1,5 +1,5 @@
 use super::svg::{compute_fit_zoom_pct, sanitize_diagram_stem};
-use folio_authoring::workspace::scan_diagrams_dir;
+use folio_authoring::workspace::scan_diagram_bundles;
 use super::{DiagramKind, DiagramOutputFormat, DiagramsRightTab};
 use crate::shell::FolioShell;
 use folio_settings::i18n::LocalizedMessage;
@@ -208,7 +208,7 @@ impl FolioShell {
         let (dir_exists, saved_files) = self
             .workspace
             .as_ref()
-            .map_or((false, Vec::new()), |ws| scan_diagrams_dir(ws.root()));
+            .map_or((false, Vec::new()), |ws| scan_diagram_bundles(ws.root()));
         let saved_count = saved_files.len();
 
         let (active_zoom_pct, has_zoom_target) = match self.diagrams.right_tab {
