@@ -4,14 +4,16 @@ use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::assets::IconName as LucideIcon;
+use gpui_kit::base::StyledExt as _;
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::component::text::{
     InlineElement, InlineRenderContext, MarkdownExtensions, MarkdownNode, MarkdownParseContext,
     MarkdownPlugin, markdown_ast,
 };
 use gpui_kit::{
-    App, Hsla, Image, ImageFormat, ImageSource, IntoElement, ParentElement as _, Styled as _,
-    Window, div, img, px,
+    App, FontWeight, Hsla, Image, ImageFormat, ImageSource, IntoElement, ParentElement as _,
+    Styled as _, Window, div, img, px,
 };
 use latex_rust::{Color as MathColor, Dim, MathFont, MathStyle, PngBackground, PngOptions};
 
@@ -288,6 +290,13 @@ impl MarkdownPlugin for DisplayMathPlugin {
     }
 }
 
+#[derive(Clone)]
+struct MermaidBlockData {
+    source: String,
+    caption: Option<String>,
+    width_pct: Option<f32>,
+}
+
 /// Renders fenced ```` ```mermaid ```` diagram blocks inside `TextView::markdown`.
 struct MermaidPlugin;
 
@@ -311,42 +320,101 @@ impl MarkdownPlugin for MermaidPlugin {
         if !is_mermaid {
             return None;
         }
+        let info = code.meta.as_deref().unwrap_or("");
+        let (attrs, clean_body) =
+            folio_authoring::typst::parse_diagram_attrs_and_body(info, &code.value);
+        let width_pct = attrs
+            .width
+            .as_deref()
+            .and_then(|w| w.strip_suffix('%'))
+            .and_then(|n| n.trim().parse::<f32>().ok())
+            .map(|p| (p / 100.0).clamp(0.15, 1.0));
         let literal = format!("```mermaid\n{}\n```", code.value);
+        let payload = MermaidBlockData {
+            source: clean_body,
+            caption: attrs.caption,
+            width_pct,
+        };
         Some(
-            MarkdownNode::new(self.name(), code.value.clone())
+            MarkdownNode::new(self.name(), payload)
                 .text(literal.clone())
                 .markdown(literal),
         )
     }
 
     fn render(&self, node: &MarkdownNode, _window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Some(source) = node.data::<String>() else {
+        let Some(data) = node.data::<MermaidBlockData>() else {
             return div().into_any_element();
         };
-        let Some(cached) = render_mermaid_cached(source, cx.theme().is_dark()) else {
+        let Some(cached) = render_mermaid_cached(&data.source, cx.theme().is_dark()) else {
+            let err_detail = folio_authoring::typst::render_text_diagram_svg(
+                folio_authoring::typst::TextDiagramKind::Mermaid,
+                &data.source,
+            )
+            .err()
+            .unwrap_or_else(|| "Invalid Mermaid diagram syntax".to_owned());
             return div()
                 .w_full()
                 .rounded_md()
-                .bg(cx.theme().muted)
+                .border_1()
+                .border_color(cx.theme().danger.opacity(0.45))
+                .bg(cx.theme().danger.opacity(0.08))
                 .px_3()
                 .py_2()
-                .text_sm()
-                .text_color(cx.theme().foreground)
-                .child(source.clone())
+                .v_flex()
+                .gap_1()
+                .child(
+                    div()
+                        .h_flex()
+                        .items_center()
+                        .gap_1p5()
+                        .text_xs()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(cx.theme().danger)
+                        .child(
+                            Icon::new(LucideIcon::TriangleAlert)
+                                .xsmall()
+                                .text_color(cx.theme().danger),
+                        )
+                        .child("Mermaid"),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(cx.theme().foreground)
+                        .child(err_detail),
+                )
                 .into_any_element();
         };
 
+        let mut picture = img(ImageSource::Image(cached.image))
+            .w(px(cached.width_px))
+            .h(px(cached.height_px))
+            .max_w_full();
+        if let Some(frac) = data.width_pct {
+            picture = img(ImageSource::Image(
+                render_mermaid_cached(&data.source, cx.theme().is_dark())
+                    .map_or_else(|| Arc::new(Image::from_bytes(ImageFormat::Svg, Vec::new())), |c| c.image),
+            ))
+            .w(px(cached.width_px))
+            .h(px(cached.height_px))
+            .max_w(gpui_kit::gpui::relative(frac));
+        }
+
         div()
             .w_full()
-            .flex()
-            .justify_center()
+            .v_flex()
+            .items_center()
+            .gap_1p5()
             .py_2()
-            .child(
-                img(ImageSource::Image(cached.image))
-                    .w(px(cached.width_px))
-                    .h(px(cached.height_px))
-                    .max_w_full(),
-            )
+            .child(picture)
+            .children(data.caption.as_ref().map(|cap| {
+                div()
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .text_center()
+                    .child(cap.clone())
+            }))
             .into_any_element()
     }
 }
