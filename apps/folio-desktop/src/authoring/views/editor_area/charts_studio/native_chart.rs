@@ -186,7 +186,13 @@ pub(super) fn render_native_gpui_chart(
             } else {
                 rows
             };
+            let tick_stride = if spec.series.len() > 1 && !spec.stacked {
+                spec.series.len()
+            } else {
+                1
+            };
             let mut chart = BarChart::new(bar_rows)
+                .id(SharedString::from(format!("{id_prefix}-bar")))
                 .band(|r| r.label.clone())
                 .value(|r| r.value)
                 .alignment(if spec.horizontal {
@@ -201,7 +207,7 @@ pub(super) fn render_native_gpui_chart(
                 })
                 .value_axis(true)
                 .grid(spec.show_grid)
-                .tick_margin(1)
+                .tick_margin(tick_stride)
                 .appear(false)
                 .interactive(false);
             if spec.show_values {
@@ -233,7 +239,8 @@ pub(super) fn render_native_gpui_chart(
                             color: col,
                         })
                         .collect();
-                    let chart = LineChart::new(layer)
+                    let mut chart = LineChart::new(layer)
+                        .id(SharedString::from(format!("{id_prefix}-line-{si}")))
                         .x(|r| r.label.clone())
                         .y(|r| r.value)
                         .y_domain(min_v, max_v)
@@ -245,6 +252,9 @@ pub(super) fn render_native_gpui_chart(
                         .dot()
                         .appear(false)
                         .interactive(false);
+                    if si > 0 {
+                        chart = chart.y_tick_format(|_| "    ");
+                    }
                     let el = if spec.step {
                         chart.step_after().into_any_element()
                     } else if spec.smooth {
@@ -257,6 +267,7 @@ pub(super) fn render_native_gpui_chart(
                 stack_div.into_any_element()
             } else {
                 let chart = LineChart::new(rows)
+                    .id(SharedString::from(format!("{id_prefix}-line-0")))
                     .x(|r| r.label.clone())
                     .y(|r| r.value)
                     .stroke(primary_color)
@@ -299,7 +310,8 @@ pub(super) fn render_native_gpui_chart(
                     let stroke_col = series_color(&palette, si);
                     let mut fill_col = stroke_col;
                     fill_col.a = spec.fill_opacity.clamp(0.22, 0.85);
-                    let chart = AreaChart::new(layer)
+                    let mut chart = AreaChart::new(layer)
+                        .id(SharedString::from(format!("{id_prefix}-area-{si}")))
                         .x(|r| r.label.clone())
                         .y(|r| r.value)
                         .y_domain(0.0, max_sum)
@@ -311,6 +323,9 @@ pub(super) fn render_native_gpui_chart(
                         .tick_margin(1)
                         .appear(false)
                         .interactive(false);
+                    if si > 0 {
+                        chart = chart.y_tick_format(|_| "    ");
+                    }
                     let el = if spec.step {
                         chart.step_after().into_any_element()
                     } else if spec.smooth {
@@ -325,6 +340,7 @@ pub(super) fn render_native_gpui_chart(
                 let mut fill_col = primary_color;
                 fill_col.a = spec.fill_opacity.clamp(0.08, 0.9);
                 let chart = AreaChart::new(rows)
+                    .id(SharedString::from(format!("{id_prefix}-area-0")))
                     .x(|r| r.label.clone())
                     .y(|r| r.value)
                     .stroke(primary_color)
@@ -344,17 +360,19 @@ pub(super) fn render_native_gpui_chart(
             }
         }
         ChartKind::Pie => {
-            let show_vals = spec.show_values;
+            let show_vals = spec.show_values || outer_radius >= 70.0;
             let mut chart = PieChart::new(rows)
+                .id(SharedString::from(format!("{id_prefix}-pie")))
                 .value(|r| r.value.max(0.0) as f32)
                 .color(|r| r.color)
                 .label(move |r| {
                     if show_vals {
                         SharedString::from(format!("{}: {:.0}", r.label, r.value))
                     } else {
-                        SharedString::from(format!("{} ({:.0})", r.label, r.value))
+                        r.label.clone()
                     }
                 })
+                .label_gap(if outer_radius < 70.0 { 8.0 } else { 15.0 })
                 .outer_radius(outer_radius)
                 .pad_angle(spec.pad_angle.clamp(0.0, 0.15))
                 .appear(false)
@@ -556,6 +574,7 @@ pub(super) fn render_native_gpui_chart(
                 })
                 .collect();
             CandlestickChart::new(candles)
+                .id(SharedString::from(format!("{id_prefix}-candle")))
                 .x(|c| c.label.clone())
                 .open(|c| c.open)
                 .high(|c| c.high)
