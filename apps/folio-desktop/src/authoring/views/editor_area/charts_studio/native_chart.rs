@@ -153,7 +153,40 @@ pub(super) fn render_native_gpui_chart(
     let chart_el: AnyElement = match spec.kind {
         ChartKind::Bar => {
             let bar_alpha = spec.fill_opacity.clamp(0.2, 1.0);
-            let mut chart = BarChart::new(rows)
+            let bar_rows: Vec<ChartRowDatum> = if spec.series.len() > 1 && !spec.stacked {
+                let mut grouped = Vec::new();
+                for (ci, cat) in spec.categories.iter().enumerate() {
+                    for (si, s) in spec.series.iter().enumerate() {
+                        let tag = s.name.chars().next().unwrap_or('S');
+                        grouped.push(ChartRowDatum {
+                            label: SharedString::from(format!("{cat}·{tag}")),
+                            value: s.values.get(ci).copied().unwrap_or(0.0),
+                            color: series_color(&palette, si),
+                        });
+                    }
+                }
+                grouped
+            } else if spec.stacked && spec.series.len() > 1 {
+                spec.categories
+                    .iter()
+                    .enumerate()
+                    .map(|(ci, cat)| {
+                        let sum: f64 = spec
+                            .series
+                            .iter()
+                            .map(|s| s.values.get(ci).copied().unwrap_or(0.0).max(0.0))
+                            .sum();
+                        ChartRowDatum {
+                            label: SharedString::from(cat.clone()),
+                            value: sum,
+                            color: series_color(&palette, ci),
+                        }
+                    })
+                    .collect()
+            } else {
+                rows
+            };
+            let mut chart = BarChart::new(bar_rows)
                 .band(|r| r.label.clone())
                 .value(|r| r.value)
                 .alignment(if spec.horizontal {
@@ -169,6 +202,7 @@ pub(super) fn render_native_gpui_chart(
                 .value_axis(true)
                 .grid(spec.show_grid)
                 .tick_margin(1)
+                .appear(false)
                 .interactive(false);
             if spec.show_values {
                 chart = chart.label(|r| format!("{:.0}", r.value));
@@ -204,11 +238,12 @@ pub(super) fn render_native_gpui_chart(
                         .y(|r| r.value)
                         .y_domain(min_v, max_v)
                         .stroke(col)
-                        .x_axis(si == 0)
-                        .y_axis(si == 0)
+                        .x_axis(true)
+                        .y_axis(true)
                         .grid(si == 0 && spec.show_grid)
                         .tick_margin(1)
                         .dot()
+                        .appear(false)
                         .interactive(false);
                     let el = if spec.step {
                         chart.step_after().into_any_element()
@@ -229,6 +264,7 @@ pub(super) fn render_native_gpui_chart(
                     .grid(spec.show_grid)
                     .tick_margin(1)
                     .dot()
+                    .appear(false)
                     .interactive(false);
                 if spec.step {
                     chart.step_after().into_any_element()
@@ -269,10 +305,11 @@ pub(super) fn render_native_gpui_chart(
                         .y_domain(0.0, max_sum)
                         .stroke(stroke_col)
                         .fill(fill_col)
-                        .x_axis(si == 0)
-                        .y_axis(si == 0)
+                        .x_axis(true)
+                        .y_axis(true)
                         .grid(si == 0 && spec.show_grid)
                         .tick_margin(1)
+                        .appear(false)
                         .interactive(false);
                     let el = if spec.step {
                         chart.step_after().into_any_element()
@@ -295,6 +332,7 @@ pub(super) fn render_native_gpui_chart(
                     .y_axis(true)
                     .grid(spec.show_grid)
                     .tick_margin(1)
+                    .appear(false)
                     .interactive(false);
                 if spec.step {
                     chart.step_after().into_any_element()
@@ -306,12 +344,20 @@ pub(super) fn render_native_gpui_chart(
             }
         }
         ChartKind::Pie => {
+            let show_vals = spec.show_values;
             let mut chart = PieChart::new(rows)
                 .value(|r| r.value.max(0.0) as f32)
                 .color(|r| r.color)
-                .label(|r| r.label.clone())
+                .label(move |r| {
+                    if show_vals {
+                        SharedString::from(format!("{}: {:.0}", r.label, r.value))
+                    } else {
+                        SharedString::from(format!("{} ({:.0})", r.label, r.value))
+                    }
+                })
                 .outer_radius(outer_radius)
                 .pad_angle(spec.pad_angle.clamp(0.0, 0.15))
+                .appear(false)
                 .interactive(false);
             if spec.donut {
                 chart = chart.inner_radius_ratio(0.55);
@@ -319,20 +365,43 @@ pub(super) fn render_native_gpui_chart(
             chart.into_any_element()
         }
         ChartKind::Radar => {
-            let mut fill_col = primary_color;
-            fill_col.a = spec.fill_opacity.clamp(0.1, 0.85);
-            RadarChart::new(rows)
+            #[derive(Clone)]
+            struct RadarMultiDatum {
+                label: SharedString,
+                values: Vec<f64>,
+            }
+            let radar_rows: Vec<RadarMultiDatum> = spec
+                .categories
+                .iter()
+                .enumerate()
+                .map(|(ci, cat)| RadarMultiDatum {
+                    label: SharedString::from(cat.clone()),
+                    values: spec
+                        .series
+                        .iter()
+                        .map(|s| s.values.get(ci).copied().unwrap_or(0.0))
+                        .collect(),
+                })
+                .collect();
+            let mut chart = RadarChart::new(radar_rows)
                 .id(SharedString::from(format!("{id_prefix}-radar")))
                 .label(|r| r.label.clone())
-                .value(|r| r.value)
-                .stroke(primary_color)
-                .fill(fill_col)
                 .label_color(palette.muted)
                 .outer_radius(outer_radius)
                 .grid(spec.show_grid)
                 .dot()
-                .interactive(false)
-                .into_any_element()
+                .appear(false)
+                .interactive(false);
+            for si in 0..spec.series.len().max(1) {
+                let col = series_color(&palette, si);
+                let mut fill_col = col;
+                fill_col.a = spec.fill_opacity.clamp(0.0, 0.85);
+                chart = chart
+                    .value(move |r| r.values.get(si).copied().unwrap_or(0.0))
+                    .stroke(col)
+                    .fill(fill_col);
+            }
+            chart.into_any_element()
         }
         ChartKind::RadialLine => {
             let series_data: Vec<(Vec<f32>, Hsla)> = spec
@@ -412,7 +481,12 @@ pub(super) fn render_native_gpui_chart(
                 c.a = 0.45;
                 c
             };
-            canvas(
+            let chips: Vec<(String, f32, Hsla)> = rows
+                .iter()
+                .take(5)
+                .map(|r| (r.label.to_string(), r.value.max(0.0) as f32, r.color))
+                .collect();
+            let canvas_el = canvas(
                 |_, _, _| {},
                 move |bounds, (), window, _| {
                     let max_r = (bounds.size.width.as_f32().min(bounds.size.height.as_f32()) * 0.44)
@@ -438,8 +512,36 @@ pub(super) fn render_native_gpui_chart(
                     }
                 },
             )
-            .size_full()
-            .into_any_element()
+            .flex_1()
+            .min_h_0()
+            .w_full();
+            div()
+                .size_full()
+                .v_flex()
+                .child(canvas_el)
+                .child(
+                    div()
+                        .w_full()
+                        .pt_1()
+                        .h_flex()
+                        .flex_wrap()
+                        .justify_center()
+                        .gap_2()
+                        .children(chips.into_iter().map(|(label, val, col)| {
+                            div()
+                                .h_flex()
+                                .items_center()
+                                .gap_1()
+                                .child(div().w(px(7.0)).h(px(7.0)).rounded_full().bg(col))
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(palette.foreground)
+                                        .child(format!("{label}: {val:.0}")),
+                                )
+                        })),
+                )
+                .into_any_element()
         }
         ChartKind::Candlestick => {
             let candles: Vec<CandleDatum> = spec
@@ -461,6 +563,7 @@ pub(super) fn render_native_gpui_chart(
                 .close(|c| c.close)
                 .grid(spec.show_grid)
                 .tick_margin(1)
+                .appear(false)
                 .interactive(false)
                 .into_any_element()
         }
@@ -492,6 +595,7 @@ pub(super) fn render_native_gpui_chart(
                 .node_label(|n| n.label.clone())
                 .node_color(|n| n.color)
                 .link_opacity(spec.fill_opacity.clamp(0.15, 0.85))
+                .appear(false)
                 .interactive(false)
                 .into_any_element()
         }

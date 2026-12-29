@@ -334,7 +334,7 @@ impl FolioShell {
         let avail_w = (window.viewport_size().width.as_f32() - 320.0).max(340.0);
         let cols = (avail_w / 360.0).floor().clamp(1.0, 3.0) as usize;
         let preview_h = ((avail_w / cols as f32) * 0.54).clamp(210.0, 290.0);
-        let outer_radius = (preview_h * 0.34).clamp(60.0, 92.0);
+        let outer_radius = (preview_h * 0.24).clamp(44.0, 66.0);
         let filtered_thumbs: Vec<&ChartCatalogPreset> = self
             .charts
             .catalog_thumbs
