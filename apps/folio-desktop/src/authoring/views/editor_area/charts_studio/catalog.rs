@@ -500,7 +500,6 @@ impl FolioShell {
                                             let native_thumb = render_native_gpui_chart(
                                                 &format!("cat-{}-{}", preset.id, idx),
                                                 &thumb_spec,
-                                                false,
                                                 outer_radius,
                                                 cx,
                                             );
@@ -513,7 +512,11 @@ impl FolioShell {
                                                 .border_1()
                                                 .border_color(cx.theme().border)
                                                 .bg(cx.theme().background)
-                                                .hover(|s| s.border_color(cx.theme().primary))
+                                                .hover(|s| {
+                                                    s.border_color(cx.theme().primary)
+                                                        .bg(cx.theme().secondary.opacity(0.28))
+                                                        .shadow_md()
+                                                })
                                                 .cursor_pointer()
                                                 .v_flex()
                                                 .gap_3()

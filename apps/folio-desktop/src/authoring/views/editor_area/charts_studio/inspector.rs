@@ -446,7 +446,6 @@ impl FolioShell {
                     let native_el = render_native_gpui_chart(
                         "live-preview",
                         &self.charts.spec,
-                        true,
                         outer_r,
                         cx,
                     );

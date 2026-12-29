@@ -126,11 +126,10 @@ fn series_color(palette: &LiveChartPalette, idx: usize) -> Hsla {
     palette.series[idx % palette.series.len()]
 }
 
-/// Renders the native interactive `gpui_kit::component::chart` widget for `spec`.
+/// Renders the native `gpui_kit::component::chart` widget for `spec` with static visible axes/labels.
 pub(super) fn render_native_gpui_chart(
     id_prefix: &str,
     spec: &ChartSpec,
-    interactive: bool,
     outer_radius: f32,
     cx: &App,
 ) -> AnyElement {
@@ -154,7 +153,7 @@ pub(super) fn render_native_gpui_chart(
     let chart_el: AnyElement = match spec.kind {
         ChartKind::Bar => {
             let bar_alpha = spec.fill_opacity.clamp(0.2, 1.0);
-            BarChart::new(rows)
+            let mut chart = BarChart::new(rows)
                 .band(|r| r.label.clone())
                 .value(|r| r.value)
                 .alignment(if spec.horizontal {
@@ -167,9 +166,14 @@ pub(super) fn render_native_gpui_chart(
                     c.a = bar_alpha;
                     c
                 })
+                .value_axis(true)
+                .grid(spec.show_grid)
                 .tick_margin(1)
-                .interactive(interactive)
-                .into_any_element()
+                .interactive(false);
+            if spec.show_values {
+                chart = chart.label(|r| format!("{:.0}", r.value));
+            }
+            chart.into_any_element()
         }
         ChartKind::Line => {
             if spec.series.len() > 1 {
@@ -201,10 +205,11 @@ pub(super) fn render_native_gpui_chart(
                         .y_domain(min_v, max_v)
                         .stroke(col)
                         .x_axis(si == 0)
+                        .y_axis(si == 0)
                         .grid(si == 0 && spec.show_grid)
                         .tick_margin(1)
                         .dot()
-                        .interactive(interactive && si == 0);
+                        .interactive(false);
                     let el = if spec.step {
                         chart.step_after().into_any_element()
                     } else if spec.smooth {
@@ -220,9 +225,11 @@ pub(super) fn render_native_gpui_chart(
                     .x(|r| r.label.clone())
                     .y(|r| r.value)
                     .stroke(primary_color)
+                    .y_axis(true)
+                    .grid(spec.show_grid)
                     .tick_margin(1)
                     .dot()
-                    .interactive(interactive);
+                    .interactive(false);
                 if spec.step {
                     chart.step_after().into_any_element()
                 } else if spec.smooth {
@@ -263,9 +270,10 @@ pub(super) fn render_native_gpui_chart(
                         .stroke(stroke_col)
                         .fill(fill_col)
                         .x_axis(si == 0)
+                        .y_axis(si == 0)
                         .grid(si == 0 && spec.show_grid)
                         .tick_margin(1)
-                        .interactive(interactive && si == 0);
+                        .interactive(false);
                     let el = if spec.step {
                         chart.step_after().into_any_element()
                     } else if spec.smooth {
@@ -284,8 +292,10 @@ pub(super) fn render_native_gpui_chart(
                     .y(|r| r.value)
                     .stroke(primary_color)
                     .fill(fill_col)
+                    .y_axis(true)
+                    .grid(spec.show_grid)
                     .tick_margin(1)
-                    .interactive(interactive);
+                    .interactive(false);
                 if spec.step {
                     chart.step_after().into_any_element()
                 } else if spec.smooth {
@@ -302,7 +312,7 @@ pub(super) fn render_native_gpui_chart(
                 .label(|r| r.label.clone())
                 .outer_radius(outer_radius)
                 .pad_angle(spec.pad_angle.clamp(0.0, 0.15))
-                .interactive(interactive);
+                .interactive(false);
             if spec.donut {
                 chart = chart.inner_radius_ratio(0.55);
             }
@@ -321,7 +331,7 @@ pub(super) fn render_native_gpui_chart(
                 .outer_radius(outer_radius)
                 .grid(spec.show_grid)
                 .dot()
-                .interactive(interactive)
+                .interactive(false)
                 .into_any_element()
         }
         ChartKind::RadialLine => {
@@ -449,8 +459,9 @@ pub(super) fn render_native_gpui_chart(
                 .high(|c| c.high)
                 .low(|c| c.low)
                 .close(|c| c.close)
+                .grid(spec.show_grid)
                 .tick_margin(1)
-                .interactive(interactive)
+                .interactive(false)
                 .into_any_element()
         }
         ChartKind::Sankey => {
@@ -481,7 +492,7 @@ pub(super) fn render_native_gpui_chart(
                 .node_label(|n| n.label.clone())
                 .node_color(|n| n.color)
                 .link_opacity(spec.fill_opacity.clamp(0.15, 0.85))
-                .interactive(interactive)
+                .interactive(false)
                 .into_any_element()
         }
     };
