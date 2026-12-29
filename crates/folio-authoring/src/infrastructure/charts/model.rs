@@ -95,12 +95,14 @@ impl ChartOutputFormat {
     }
 }
 
-/// Independent per-chart visual theme presets (decoupled from IDE theme).
+/// Independent per-chart visual theme presets (defaults to `AppTheme`, adapting to the IDE theme).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum ChartThemePreset {
-    /// Clean light background suitable for academic papers and printed PDFs.
+    /// Adapts dynamically to the active Folio application theme.
     #[default]
+    AppTheme,
+    /// Clean light background suitable for academic papers and printed PDFs.
     LightPublication,
     /// High-contrast dark studio palette.
     DarkStudio,
@@ -114,7 +116,8 @@ pub enum ChartThemePreset {
 
 impl ChartThemePreset {
     /// All built-in chart theme presets.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
+        Self::AppTheme,
         Self::LightPublication,
         Self::DarkStudio,
         Self::AcademicGrayscale,
@@ -126,6 +129,7 @@ impl ChartThemePreset {
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
+            Self::AppTheme => "App Theme",
             Self::LightPublication => "Light",
             Self::DarkStudio => "Dark",
             Self::AcademicGrayscale => "Academic",
@@ -138,7 +142,7 @@ impl ChartThemePreset {
     #[must_use]
     pub fn palette(self) -> ChartPalette {
         match self {
-            Self::LightPublication => ChartPalette {
+            Self::AppTheme | Self::LightPublication => ChartPalette {
                 background: "#FFFFFF".to_owned(),
                 foreground: "#111827".to_owned(),
                 muted: "#6B7280".to_owned(),
@@ -367,7 +371,7 @@ impl ChartSpec {
             stroke_width: 2.5,
             fill_opacity: 0.35,
             bar_radius: 4.0,
-            theme: ChartThemePreset::LightPublication,
+            theme: ChartThemePreset::AppTheme,
             custom_palette: None,
             categories: vec![
                 "Q1".to_owned(),

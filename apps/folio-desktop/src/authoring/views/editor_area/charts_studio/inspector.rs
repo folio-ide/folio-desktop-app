@@ -1,3 +1,4 @@
+use super::native_chart::render_native_gpui_chart;
 use super::{ChartsRightTab, ChartsViewMode};
 use crate::shell::FolioShell;
 use folio_authoring::charts::{ChartKind, ChartOutputFormat, ChartThemePreset, scan_chart_bundles};
@@ -12,8 +13,8 @@ use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::tag::Tag;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::gpui::{
-    AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, ObjectFit,
-    ParentElement as _, SharedString, Styled as _, StyledImage as _, div, img, px,
+    AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
+    SharedString, Styled as _, div, px,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 
@@ -387,10 +388,18 @@ impl FolioShell {
                                 .child(err.clone()),
                         )
                         .into_any_element()
-                } else if let Some(ref path) = self.charts.preview_path {
+                } else {
                     let zoom = f32::from(self.charts.zoom_pct.clamp(25, 250)) / 100.0;
                     let w = (self.charts.spec.width_px as f32) * zoom;
                     let h = (self.charts.spec.height_px as f32) * zoom;
+                    let outer_r = (w.min(h) * 0.28).clamp(50.0, 180.0);
+                    let native_el = render_native_gpui_chart(
+                        "live-preview",
+                        &self.charts.spec,
+                        true,
+                        outer_r,
+                        cx,
+                    );
                     div()
                         .id("charts-preview-scroll")
                         .size_full()
@@ -399,15 +408,8 @@ impl FolioShell {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .child(
-                            img(path.clone())
-                                .w(px(w))
-                                .h(px(h))
-                                .object_fit(ObjectFit::Contain),
-                        )
+                        .child(div().w(px(w)).h(px(h)).child(native_el))
                         .into_any_element()
-                } else {
-                    div().size_full().into_any_element()
                 }
             }
             ChartsRightTab::Saved => {

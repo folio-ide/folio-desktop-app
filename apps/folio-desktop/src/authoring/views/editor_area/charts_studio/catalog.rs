@@ -1,7 +1,7 @@
+use super::native_chart::render_native_gpui_chart;
 use super::{ChartCatalogPreset, ChartsViewMode};
 use crate::shell::FolioShell;
-use folio_authoring::charts::{ChartKind, ChartSpec, ChartThemePreset, render_chart_svg, scan_chart_bundles};
-use folio_authoring::workspace::write_temp_diagram_preview;
+use folio_authoring::charts::{ChartKind, ChartSpec, ChartThemePreset, scan_chart_bundles};
 use folio_settings::i18n::LocalizedMessage;
 use folio_settings::i18n::locales::keys;
 use gpui_kit::assets::IconName as LucideIcon;
@@ -11,9 +11,8 @@ use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::tag::Tag;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::gpui::{
-    AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, ObjectFit,
-    ParentElement as _, StatefulInteractiveElement as _, Styled as _, StyledImage as _, div, img,
-    px,
+    AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
+    StatefulInteractiveElement as _, Styled as _, div, px,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 
@@ -99,26 +98,10 @@ impl FolioShell {
         if !self.charts.catalog_thumbs.is_empty() {
             return;
         }
-        let mut thumbs = Vec::new();
-        for preset in catalog_presets() {
-            let mut spec = ChartSpec::sample(preset.kind);
-            spec.stacked = preset.stacked;
-            spec.donut = preset.donut;
-            spec.title = String::new();
-            spec.subtitle = String::new();
-            spec.x_label = String::new();
-            spec.y_label = String::new();
-            spec.show_legend = false;
-            spec.width_px = 320;
-            spec.height_px = 200;
-            spec.theme = ChartThemePreset::LightPublication;
-            if let Ok(svg) = render_chart_svg(&spec)
-                && let Ok(path) = write_temp_diagram_preview(svg.as_bytes(), "svg")
-            {
-                thumbs.push((preset, path));
-            }
-        }
-        self.charts.catalog_thumbs = thumbs;
+        self.charts.catalog_thumbs = catalog_presets()
+            .into_iter()
+            .map(|p| (p, std::path::PathBuf::new()))
+            .collect();
     }
 
     #[expect(clippy::too_many_lines)]
@@ -221,11 +204,28 @@ impl FolioShell {
                             .flex_wrap()
                             .gap_4()
                             .children(self.charts.catalog_thumbs.iter().enumerate().map(
-                                |(idx, (preset, thumb_path))| {
+                                |(idx, (preset, _))| {
                                     let preset_click = preset.clone();
+                                    let mut thumb_spec = ChartSpec::sample(preset.kind);
+                                    thumb_spec.stacked = preset.stacked;
+                                    thumb_spec.donut = preset.donut;
+                                    thumb_spec.title = String::new();
+                                    thumb_spec.subtitle = String::new();
+                                    thumb_spec.x_label = String::new();
+                                    thumb_spec.y_label = String::new();
+                                    thumb_spec.show_legend = false;
+                                    thumb_spec.transparent_bg = true;
+                                    thumb_spec.theme = ChartThemePreset::AppTheme;
+                                    let native_thumb = render_native_gpui_chart(
+                                        &format!("cat-{idx}"),
+                                        &thumb_spec,
+                                        false,
+                                        44.0,
+                                        cx,
+                                    );
                                     div()
                                         .id(("charts-catalog-card", idx))
-                                        .w(px(232.0))
+                                        .w(px(244.0))
                                         .p_3()
                                         .rounded(cx.theme().radius_lg)
                                         .border_1()
@@ -241,22 +241,13 @@ impl FolioShell {
                                         .child(
                                             div()
                                                 .w_full()
-                                                .h(px(130.0))
-                                                .p_1p5()
+                                                .h(px(140.0))
                                                 .rounded(cx.theme().radius)
-                                                .bg(gpui_kit::gpui::rgb(0x00FF_FFFF))
+                                                .bg(cx.theme().secondary.opacity(0.35))
                                                 .border_1()
                                                 .border_color(cx.theme().border.opacity(0.6))
-                                                .flex()
-                                                .items_center()
-                                                .justify_center()
                                                 .overflow_hidden()
-                                                .child(
-                                                    img(thumb_path.clone())
-                                                        .w(px(200.0))
-                                                        .h(px(120.0))
-                                                        .object_fit(ObjectFit::Contain),
-                                                ),
+                                                .child(native_thumb),
                                         )
                                         .child(
                                             div()

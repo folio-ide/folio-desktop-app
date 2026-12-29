@@ -1,0 +1,364 @@
+//! Native GPUI chart rendering (`gpui_kit::component::chart`) with dynamic per-chart
+//! theme resolution (defaulting to the active application theme).
+
+use folio_authoring::charts::{ChartKind, ChartPalette, ChartSpec, ChartThemePreset};
+use gpui_kit::base::StyledExt as _;
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::chart::{
+    AreaChart, BarChart, CandlestickChart, LineChart, PieChart, RadarChart, SankeyChart,
+};
+use gpui_kit::component::plot::shape::SankeyLink;
+use gpui_kit::gpui::{
+    AnyElement, App, FontWeight, Hsla, IntoElement as _, ParentElement as _, SharedString,
+    Styled as _, div, px,
+};
+use gpui_kit::prelude::FluentBuilder as _;
+use std::collections::HashMap;
+
+#[derive(Clone)]
+pub(super) struct LiveChartPalette {
+    pub background: Hsla,
+    pub foreground: Hsla,
+    pub muted: Hsla,
+    pub border: Hsla,
+    pub series: Vec<Hsla>,
+    pub bullish: Hsla,
+    pub bearish: Hsla,
+}
+
+fn hsla_from_hex(hex: &str) -> Hsla {
+    let trimmed = hex.trim().trim_start_matches('#');
+    let val = u32::from_str_radix(trimmed, 16).unwrap_or(0x2563EB);
+    gpui_kit::gpui::rgb(val).into()
+}
+
+fn hex_from_hsla(c: Hsla) -> String {
+    let rgba = c.to_rgb();
+    let r = (rgba.r.clamp(0.0, 1.0) * 255.0).round() as u8;
+    let g = (rgba.g.clamp(0.0, 1.0) * 255.0).round() as u8;
+    let b = (rgba.b.clamp(0.0, 1.0) * 255.0).round() as u8;
+    format!("#{r:02X}{g:02X}{b:02X}")
+}
+
+/// Resolves the live GPUI colors for `spec`: when `ChartThemePreset::AppTheme` is active
+/// (and no custom palette override is set), reads colors dynamically from `cx.theme()`.
+pub(super) fn resolve_live_palette(spec: &ChartSpec, cx: &App) -> LiveChartPalette {
+    if spec.custom_palette.is_none() && spec.theme == ChartThemePreset::AppTheme {
+        let th = cx.theme();
+        return LiveChartPalette {
+            background: th.background,
+            foreground: th.foreground,
+            muted: th.muted_foreground,
+            border: th.border,
+            series: vec![th.chart_1, th.chart_2, th.chart_3, th.chart_4, th.chart_5],
+            bullish: th.green,
+            bearish: th.red,
+        };
+    }
+
+    let p = spec.effective_palette();
+    let series = if p.series.is_empty() {
+        vec![cx.theme().chart_1]
+    } else {
+        p.series.iter().map(|h| hsla_from_hex(h)).collect()
+    };
+    LiveChartPalette {
+        background: hsla_from_hex(&p.background),
+        foreground: hsla_from_hex(&p.foreground),
+        muted: hsla_from_hex(&p.muted),
+        border: hsla_from_hex(&p.grid),
+        series,
+        bullish: hsla_from_hex(&p.bullish),
+        bearish: hsla_from_hex(&p.bearish),
+    }
+}
+
+/// Returns a [`ChartSpec`] with `AppTheme` materialized into concrete hex colors from
+/// `cx.theme()` so exported SVG/PNG files match the live application theme.
+pub(super) fn resolve_export_spec_for_theme(spec: &ChartSpec, cx: &App) -> ChartSpec {
+    let mut out = spec.clone();
+    if out.custom_palette.is_none() && out.theme == ChartThemePreset::AppTheme {
+        let th = cx.theme();
+        out.custom_palette = Some(ChartPalette {
+            background: hex_from_hsla(th.background),
+            foreground: hex_from_hsla(th.foreground),
+            muted: hex_from_hsla(th.muted_foreground),
+            grid: hex_from_hsla(th.border),
+            axis: hex_from_hsla(th.muted_foreground),
+            series: vec![
+                hex_from_hsla(th.chart_1),
+                hex_from_hsla(th.chart_2),
+                hex_from_hsla(th.chart_3),
+                hex_from_hsla(th.chart_4),
+                hex_from_hsla(th.chart_5),
+            ],
+            bullish: hex_from_hsla(th.green),
+            bearish: hex_from_hsla(th.red),
+        });
+    }
+    out
+}
+
+#[derive(Clone)]
+struct ChartRowDatum {
+    label: SharedString,
+    value: f64,
+    color: Hsla,
+}
+
+#[derive(Clone)]
+struct CandleDatum {
+    label: SharedString,
+    open: f64,
+    high: f64,
+    low: f64,
+    close: f64,
+}
+
+#[derive(Clone)]
+struct SankeyNodeDatum {
+    label: SharedString,
+    color: Hsla,
+}
+
+fn series_color(palette: &LiveChartPalette, idx: usize) -> Hsla {
+    palette.series[idx % palette.series.len()]
+}
+
+/// Renders the native interactive `gpui_kit::component::chart` widget for `spec`.
+pub(super) fn render_native_gpui_chart(
+    id_prefix: &str,
+    spec: &ChartSpec,
+    interactive: bool,
+    outer_radius: f32,
+    cx: &App,
+) -> AnyElement {
+    let palette = resolve_live_palette(spec, cx);
+    let primary_color = series_color(&palette, 0);
+
+    let rows: Vec<ChartRowDatum> = if let Some(first) = spec.series.first() {
+        spec.categories
+            .iter()
+            .enumerate()
+            .map(|(i, cat)| ChartRowDatum {
+                label: SharedString::from(cat.clone()),
+                value: first.values.get(i).copied().unwrap_or(0.0),
+                color: series_color(&palette, i),
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+
+    let chart_el: AnyElement = match spec.kind {
+        ChartKind::Bar => {
+            let bar_alpha = spec.fill_opacity.clamp(0.2, 1.0);
+            BarChart::new(rows)
+                .band(|r| r.label.clone())
+                .value(|r| r.value)
+                .fill(move |r, _, _, _| {
+                    let mut c = r.color;
+                    c.a = bar_alpha;
+                    c
+                })
+                .tick_margin(1)
+                .interactive(interactive)
+                .into_any_element()
+        }
+        ChartKind::Line => {
+            let chart = LineChart::new(rows)
+                .x(|r| r.label.clone())
+                .y(|r| r.value)
+                .stroke(primary_color)
+                .tick_margin(1)
+                .dot()
+                .interactive(interactive);
+            if spec.smooth {
+                chart.natural().into_any_element()
+            } else {
+                chart.linear().into_any_element()
+            }
+        }
+        ChartKind::Area => {
+            let mut fill_col = primary_color;
+            fill_col.a = spec.fill_opacity.clamp(0.08, 0.9);
+            let chart = AreaChart::new(rows)
+                .x(|r| r.label.clone())
+                .y(|r| r.value)
+                .stroke(primary_color)
+                .fill(fill_col)
+                .tick_margin(1)
+                .interactive(interactive);
+            if spec.smooth {
+                chart.natural().into_any_element()
+            } else {
+                chart.linear().into_any_element()
+            }
+        }
+        ChartKind::Pie => {
+            let mut chart = PieChart::new(rows)
+                .value(|r| r.value.max(0.0) as f32)
+                .color(|r| r.color)
+                .label(|r| r.label.clone())
+                .outer_radius(outer_radius)
+                .interactive(interactive);
+            if spec.donut {
+                chart = chart.inner_radius_ratio(0.55);
+            }
+            chart.into_any_element()
+        }
+        ChartKind::Radar => {
+            let mut fill_col = primary_color;
+            fill_col.a = spec.fill_opacity.clamp(0.1, 0.85);
+            RadarChart::new(rows)
+                .id(SharedString::from(format!("{id_prefix}-radar")))
+                .label(|r| r.label.clone())
+                .value(|r| r.value)
+                .stroke(primary_color)
+                .fill(fill_col)
+                .label_color(palette.muted)
+                .outer_radius(outer_radius)
+                .grid(spec.show_grid)
+                .dot()
+                .interactive(interactive)
+                .into_any_element()
+        }
+        ChartKind::Candlestick => {
+            let candles: Vec<CandleDatum> = spec
+                .candles
+                .iter()
+                .map(|c| CandleDatum {
+                    label: SharedString::from(c.label.clone()),
+                    open: c.open,
+                    high: c.high,
+                    low: c.low,
+                    close: c.close,
+                })
+                .collect();
+            CandlestickChart::new(candles)
+                .x(|c| c.label.clone())
+                .open(|c| c.open)
+                .high(|c| c.high)
+                .low(|c| c.low)
+                .close(|c| c.close)
+                .tick_margin(1)
+                .interactive(interactive)
+                .into_any_element()
+        }
+        ChartKind::Sankey => {
+            let mut node_idx: HashMap<String, usize> = HashMap::new();
+            let mut nodes: Vec<SankeyNodeDatum> = Vec::new();
+            let mut links: Vec<SankeyLink> = Vec::new();
+            for link in &spec.sankey_links {
+                let s_idx = *node_idx.entry(link.source.clone()).or_insert_with(|| {
+                    let i = nodes.len();
+                    nodes.push(SankeyNodeDatum {
+                        label: SharedString::from(link.source.clone()),
+                        color: series_color(&palette, i),
+                    });
+                    i
+                });
+                let t_idx = *node_idx.entry(link.target.clone()).or_insert_with(|| {
+                    let i = nodes.len();
+                    nodes.push(SankeyNodeDatum {
+                        label: SharedString::from(link.target.clone()),
+                        color: series_color(&palette, i),
+                    });
+                    i
+                });
+                links.push(SankeyLink::new(s_idx, t_idx, link.value.max(0.1)));
+            }
+            SankeyChart::new(nodes, links)
+                .id(SharedString::from(format!("{id_prefix}-sankey")))
+                .node_label(|n| n.label.clone())
+                .node_color(|n| n.color)
+                .link_opacity(spec.fill_opacity.clamp(0.15, 0.85))
+                .interactive(interactive)
+                .into_any_element()
+        }
+    };
+
+    let has_header = !spec.title.trim().is_empty() || !spec.subtitle.trim().is_empty();
+    let legend_items: Vec<(String, Hsla)> = if spec.show_legend {
+        match spec.kind {
+            ChartKind::Pie => spec
+                .categories
+                .iter()
+                .enumerate()
+                .map(|(i, c)| (c.clone(), series_color(&palette, i)))
+                .collect(),
+            ChartKind::Candlestick => vec![
+                ("Bullish".to_owned(), palette.bullish),
+                ("Bearish".to_owned(), palette.bearish),
+            ],
+            ChartKind::Sankey => Vec::new(),
+            _ => spec
+                .series
+                .iter()
+                .enumerate()
+                .map(|(i, s)| (s.name.clone(), series_color(&palette, i)))
+                .collect(),
+        }
+    } else {
+        Vec::new()
+    };
+
+    div()
+        .size_full()
+        .v_flex()
+        .p_3()
+        .rounded(cx.theme().radius_lg)
+        .when(!spec.transparent_bg, |d| {
+            d.bg(palette.background)
+                .border_1()
+                .border_color(palette.border)
+        })
+        .when(has_header, |d| {
+            d.child(
+                div()
+                    .w_full()
+                    .v_flex()
+                    .items_center()
+                    .pb_2()
+                    .when(!spec.title.trim().is_empty(), |h| {
+                        h.child(
+                            div()
+                                .text_sm()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(palette.foreground)
+                                .child(spec.title.clone()),
+                        )
+                    })
+                    .when(!spec.subtitle.trim().is_empty(), |h| {
+                        h.child(
+                            div()
+                                .text_xs()
+                                .text_color(palette.muted)
+                                .child(spec.subtitle.clone()),
+                        )
+                    }),
+            )
+        })
+        .child(div().flex_1().min_h_0().w_full().child(chart_el))
+        .when(!legend_items.is_empty(), |d| {
+            d.child(
+                div()
+                    .w_full()
+                    .pt_2()
+                    .h_flex()
+                    .items_center()
+                    .justify_center()
+                    .flex_wrap()
+                    .gap_3()
+                    .children(legend_items.into_iter().map(|(name, color)| {
+                        div()
+                            .h_flex()
+                            .items_center()
+                            .gap_1p5()
+                            .child(div().w(px(10.0)).h(px(10.0)).rounded(px(2.0)).bg(color))
+                            .child(div().text_xs().text_color(palette.foreground).child(name))
+                    })),
+            )
+        })
+        .into_any_element()
+}

@@ -1,3 +1,4 @@
+use super::native_chart::resolve_export_spec_for_theme;
 use super::{ChartCatalogPreset, ChartsRightTab, ChartsViewMode};
 use crate::authoring::views::editor_area::diagrams_studio::svg::sanitize_diagram_stem;
 use crate::shell::FolioShell;
@@ -124,13 +125,14 @@ impl FolioShell {
         };
         let raw_name = self.charts.filename_input.read(cx).value().trim().to_owned();
         let stem = sanitize_diagram_stem(&raw_name);
-        let Ok(spec_json) = self.charts.spec.to_pretty_json() else {
+        let export_spec = resolve_export_spec_for_theme(&self.charts.spec, cx);
+        let Ok(spec_json) = export_spec.to_pretty_json() else {
             return;
         };
         let img_ext = self.charts.output_format.slug();
         let img_res = match self.charts.output_format {
-            ChartOutputFormat::Svg => render_chart_svg(&self.charts.spec).map(String::into_bytes),
-            ChartOutputFormat::Png => render_chart_png(&self.charts.spec, self.charts.export_scale),
+            ChartOutputFormat::Svg => render_chart_svg(&export_spec).map(String::into_bytes),
+            ChartOutputFormat::Png => render_chart_png(&export_spec, self.charts.export_scale),
         };
         let bytes = match img_res {
             Ok(b) => b,
@@ -169,9 +171,10 @@ impl FolioShell {
             .map(|ws| ws.root().to_path_buf())
             .or_else(dirs::download_dir)
             .unwrap_or_else(|| std::path::PathBuf::from("."));
+        let export_spec = resolve_export_spec_for_theme(&self.charts.spec, cx);
         let img_res = match self.charts.output_format {
-            ChartOutputFormat::Svg => render_chart_svg(&self.charts.spec).map(String::into_bytes),
-            ChartOutputFormat::Png => render_chart_png(&self.charts.spec, self.charts.export_scale),
+            ChartOutputFormat::Svg => render_chart_svg(&export_spec).map(String::into_bytes),
+            ChartOutputFormat::Png => render_chart_png(&export_spec, self.charts.export_scale),
         };
         let bytes = match img_res {
             Ok(b) => b,

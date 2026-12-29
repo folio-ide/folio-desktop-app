@@ -6,6 +6,7 @@ mod catalog;
 mod data_editor;
 mod gallery;
 mod inspector;
+mod native_chart;
 
 use crate::shell::FolioShell;
 use folio_authoring::charts::{ChartKind, ChartOutputFormat, ChartSpec};
