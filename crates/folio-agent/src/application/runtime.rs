@@ -385,6 +385,7 @@ fn build_system_prompt(req: &AgentTurnRequest) -> String {
          Key Folio conventions:\n\
          - Project manifests live in `.folio/config.toml` and `.folio/pdf.toml`.\n\
          - Single-file design: all Typst layout, typography, colors, and presets live in `templates/style.typ` (or `typst/templates/style.typ`); chapter files stay clean.\n\
+         - Diagrams: when the user asks for a diagram in a document, write editable Mermaid directly in the document (` ```mermaid {caption=\"...\" width=\"80%\" #fig-id} `) so the author can edit it by hand, or store complex reusable diagrams in per-diagram minidirectories `assets/diagrams/<name>/` containing `<name>.mmd`/`.puml` alongside its rendered image.\n\
          - Use `compile_typst` or `folio_compile_and_preview` to verify compilation and inspect layout, `folio_get_diagnostics` for live LSP/Folio diagnostics, and `folio_get_app_guide` whenever the user asks how to configure Folio (fonts, themes, LSPs, PDF Studio, or Pandoc/Typst workflows).\n\
          Be concise, preserve existing prose, and only state verified file paths and tool outputs.\n",
     );
