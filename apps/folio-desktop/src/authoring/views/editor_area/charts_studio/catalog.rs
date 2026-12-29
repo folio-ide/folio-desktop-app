@@ -12,7 +12,7 @@ use gpui_kit::component::tag::Tag;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::gpui::{
     AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
-    StatefulInteractiveElement as _, Styled as _, div, px,
+    StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 
@@ -24,6 +24,7 @@ pub(super) fn catalog_presets() -> Vec<ChartCatalogPreset> {
             subtitle: "Grouped vertical bars for comparing categories",
             kind: ChartKind::Bar,
             stacked: false,
+            horizontal: false,
             donut: false,
         },
         ChartCatalogPreset {
@@ -32,6 +33,16 @@ pub(super) fn catalog_presets() -> Vec<ChartCatalogPreset> {
             subtitle: "Stacked vertical bars showing part-to-whole totals",
             kind: ChartKind::Bar,
             stacked: true,
+            horizontal: false,
+            donut: false,
+        },
+        ChartCatalogPreset {
+            id: "bar-horizontal",
+            title: "Horizontal Bar",
+            subtitle: "Horizontal bars ideal for ranked or long labels",
+            kind: ChartKind::Bar,
+            stacked: false,
+            horizontal: true,
             donut: false,
         },
         ChartCatalogPreset {
@@ -40,6 +51,7 @@ pub(super) fn catalog_presets() -> Vec<ChartCatalogPreset> {
             subtitle: "Continuous trends and multi-series comparisons",
             kind: ChartKind::Line,
             stacked: false,
+            horizontal: false,
             donut: false,
         },
         ChartCatalogPreset {
@@ -48,6 +60,16 @@ pub(super) fn catalog_presets() -> Vec<ChartCatalogPreset> {
             subtitle: "Filled curves highlighting volume over time",
             kind: ChartKind::Area,
             stacked: false,
+            horizontal: false,
+            donut: false,
+        },
+        ChartCatalogPreset {
+            id: "area-stacked",
+            title: "Stacked Area",
+            subtitle: "Layered cumulative areas across multiple series",
+            kind: ChartKind::Area,
+            stacked: true,
+            horizontal: false,
             donut: false,
         },
         ChartCatalogPreset {
@@ -56,6 +78,7 @@ pub(super) fn catalog_presets() -> Vec<ChartCatalogPreset> {
             subtitle: "Circular proportions across categories",
             kind: ChartKind::Pie,
             stacked: false,
+            horizontal: false,
             donut: false,
         },
         ChartCatalogPreset {
@@ -64,7 +87,17 @@ pub(super) fn catalog_presets() -> Vec<ChartCatalogPreset> {
             subtitle: "Ring chart with clean central cutout",
             kind: ChartKind::Pie,
             stacked: false,
+            horizontal: false,
             donut: true,
+        },
+        ChartCatalogPreset {
+            id: "arc-gauge",
+            title: "Arc / Gauge",
+            subtitle: "Concentric radial progress and gauge arcs",
+            kind: ChartKind::ArcGauge,
+            stacked: false,
+            horizontal: false,
+            donut: false,
         },
         ChartCatalogPreset {
             id: "radar",
@@ -72,6 +105,16 @@ pub(super) fn catalog_presets() -> Vec<ChartCatalogPreset> {
             subtitle: "Multi-axis spider comparison across metrics",
             kind: ChartKind::Radar,
             stacked: false,
+            horizontal: false,
+            donut: false,
+        },
+        ChartCatalogPreset {
+            id: "radial-line",
+            title: "Radial Line",
+            subtitle: "Polar radial polygon with concentric rings",
+            kind: ChartKind::RadialLine,
+            stacked: false,
+            horizontal: false,
             donut: false,
         },
         ChartCatalogPreset {
@@ -80,6 +123,7 @@ pub(super) fn catalog_presets() -> Vec<ChartCatalogPreset> {
             subtitle: "OHLC financial / range intervals",
             kind: ChartKind::Candlestick,
             stacked: false,
+            horizontal: false,
             donut: false,
         },
         ChartCatalogPreset {
@@ -88,6 +132,7 @@ pub(super) fn catalog_presets() -> Vec<ChartCatalogPreset> {
             subtitle: "Weighted flow paths between stages",
             kind: ChartKind::Sankey,
             stacked: false,
+            horizontal: false,
             donut: false,
         },
     ]
@@ -105,11 +150,19 @@ impl FolioShell {
     }
 
     #[expect(clippy::too_many_lines)]
-    pub(super) fn render_charts_catalog_view(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_charts_catalog_view(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let saved_entries = self
             .workspace
             .as_ref()
             .map_or(Vec::new(), |ws| scan_chart_bundles(ws.root()).1);
+        let avail_w = (window.viewport_size().width.as_f32() - 320.0).max(340.0);
+        let cols = (avail_w / 360.0).floor().clamp(1.0, 3.0) as usize;
+        let preview_h = ((avail_w / cols as f32) * 0.54).clamp(210.0, 290.0);
+        let outer_radius = (preview_h * 0.34).clamp(60.0, 92.0);
 
         div()
             .size_full()
@@ -200,84 +253,101 @@ impl FolioShell {
                     .child(
                         div()
                             .w_full()
-                            .flex()
-                            .flex_wrap()
-                            .gap_4()
-                            .children(self.charts.catalog_thumbs.iter().enumerate().map(
-                                |(idx, (preset, _))| {
-                                    let preset_click = preset.clone();
-                                    let mut thumb_spec = ChartSpec::sample(preset.kind);
-                                    thumb_spec.stacked = preset.stacked;
-                                    thumb_spec.donut = preset.donut;
-                                    thumb_spec.title = String::new();
-                                    thumb_spec.subtitle = String::new();
-                                    thumb_spec.x_label = String::new();
-                                    thumb_spec.y_label = String::new();
-                                    thumb_spec.show_legend = false;
-                                    thumb_spec.transparent_bg = true;
-                                    thumb_spec.theme = ChartThemePreset::AppTheme;
-                                    let native_thumb = render_native_gpui_chart(
-                                        &format!("cat-{idx}"),
-                                        &thumb_spec,
-                                        false,
-                                        44.0,
-                                        cx,
-                                    );
+                            .v_flex()
+                            .gap_5()
+                            .children(self.charts.catalog_thumbs.chunks(cols).enumerate().map(
+                                |(row_idx, chunk)| {
+                                    let missing = cols.saturating_sub(chunk.len());
                                     div()
-                                        .id(("charts-catalog-card", idx))
-                                        .w(px(244.0))
-                                        .p_3()
-                                        .rounded(cx.theme().radius_lg)
-                                        .border_1()
-                                        .border_color(cx.theme().border)
-                                        .bg(cx.theme().background)
-                                        .hover(|s| s.border_color(cx.theme().primary))
-                                        .cursor_pointer()
-                                        .v_flex()
-                                        .gap_2p5()
-                                        .on_click(cx.listener(move |this, _, window, cx| {
-                                            this.open_chart_from_preset(&preset_click, window, cx);
-                                        }))
-                                        .child(
+                                        .w_full()
+                                        .h_flex()
+                                        .items_stretch()
+                                        .gap_5()
+                                        .children(chunk.iter().enumerate().map(|(col_idx, (preset, _))| {
+                                            let idx = row_idx * cols + col_idx;
+                                            let preset_click = preset.clone();
+                                            let mut thumb_spec = ChartSpec::sample(preset.kind);
+                                            thumb_spec.stacked = preset.stacked;
+                                            thumb_spec.horizontal = preset.horizontal;
+                                            thumb_spec.donut = preset.donut;
+                                            thumb_spec.title = String::new();
+                                            thumb_spec.subtitle = String::new();
+                                            thumb_spec.x_label = String::new();
+                                            thumb_spec.y_label = String::new();
+                                            thumb_spec.show_legend = false;
+                                            thumb_spec.transparent_bg = true;
+                                            thumb_spec.theme = ChartThemePreset::AppTheme;
+                                            let native_thumb = render_native_gpui_chart(
+                                                &format!("cat-{idx}"),
+                                                &thumb_spec,
+                                                false,
+                                                outer_radius,
+                                                cx,
+                                            );
                                             div()
-                                                .w_full()
-                                                .h(px(140.0))
-                                                .rounded(cx.theme().radius)
-                                                .bg(cx.theme().secondary.opacity(0.35))
+                                                .id(("charts-catalog-card", idx))
+                                                .flex_1()
+                                                .min_w(px(280.0))
+                                                .p_4()
+                                                .rounded(cx.theme().radius_lg)
                                                 .border_1()
-                                                .border_color(cx.theme().border.opacity(0.6))
-                                                .overflow_hidden()
-                                                .child(native_thumb),
-                                        )
-                                        .child(
-                                            div()
+                                                .border_color(cx.theme().border)
+                                                .bg(cx.theme().background)
+                                                .hover(|s| s.border_color(cx.theme().primary))
+                                                .cursor_pointer()
                                                 .v_flex()
-                                                .gap_0p5()
+                                                .gap_3()
+                                                .on_click(cx.listener(move |this, _, window, cx| {
+                                                    this.open_chart_from_preset(
+                                                        &preset_click,
+                                                        window,
+                                                        cx,
+                                                    );
+                                                }))
                                                 .child(
                                                     div()
-                                                        .h_flex()
-                                                        .items_center()
-                                                        .justify_between()
-                                                        .child(
-                                                            div()
-                                                                .text_xs()
-                                                                .font_weight(FontWeight::SEMIBOLD)
-                                                                .text_color(cx.theme().foreground)
-                                                                .child(preset.title),
-                                                        )
-                                                        .child(
-                                                            Tag::secondary()
-                                                                .xsmall()
-                                                                .child(preset.kind.label()),
-                                                        ),
+                                                        .w_full()
+                                                        .h(px(preview_h))
+                                                        .rounded(cx.theme().radius)
+                                                        .bg(cx.theme().secondary.opacity(0.35))
+                                                        .border_1()
+                                                        .border_color(cx.theme().border.opacity(0.6))
+                                                        .overflow_hidden()
+                                                        .child(native_thumb),
                                                 )
                                                 .child(
                                                     div()
-                                                        .text_xs()
-                                                        .text_color(cx.theme().muted_foreground)
-                                                        .child(preset.subtitle),
-                                                ),
-                                        )
+                                                        .v_flex()
+                                                        .gap_1()
+                                                        .child(
+                                                            div()
+                                                                .h_flex()
+                                                                .items_center()
+                                                                .justify_between()
+                                                                .child(
+                                                                    div()
+                                                                        .text_sm()
+                                                                        .font_weight(FontWeight::SEMIBOLD)
+                                                                        .text_color(cx.theme().foreground)
+                                                                        .child(preset.title),
+                                                                )
+                                                                .child(
+                                                                    Tag::secondary()
+                                                                        .xsmall()
+                                                                        .child(preset.kind.label()),
+                                                                ),
+                                                        )
+                                                        .child(
+                                                            div()
+                                                                .text_xs()
+                                                                .text_color(cx.theme().muted_foreground)
+                                                                .child(preset.subtitle),
+                                                        ),
+                                                )
+                                        }))
+                                        .children((0..missing).map(|_| {
+                                            div().flex_1().min_w(px(280.0))
+                                        }))
                                 },
                             )),
                     )

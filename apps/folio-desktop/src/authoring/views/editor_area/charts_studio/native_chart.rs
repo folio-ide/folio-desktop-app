@@ -7,11 +7,12 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::chart::{
     AreaChart, BarChart, CandlestickChart, LineChart, PieChart, RadarChart, SankeyChart,
 };
-use gpui_kit::component::plot::shape::SankeyLink;
+use gpui_kit::component::plot::shape::{Arc, ArcData, BarAlignment, RadialLine, SankeyLink};
 use gpui_kit::gpui::{
     AnyElement, App, FontWeight, Hsla, IntoElement as _, ParentElement as _, SharedString,
-    Styled as _, div, px,
+    Styled as _, canvas, div, px,
 };
+use std::f32::consts::{PI, TAU};
 use gpui_kit::prelude::FluentBuilder as _;
 use std::collections::HashMap;
 
@@ -156,6 +157,11 @@ pub(super) fn render_native_gpui_chart(
             BarChart::new(rows)
                 .band(|r| r.label.clone())
                 .value(|r| r.value)
+                .alignment(if spec.horizontal {
+                    BarAlignment::Left
+                } else {
+                    BarAlignment::Bottom
+                })
                 .fill(move |r, _, _, _| {
                     let mut c = r.color;
                     c.a = bar_alpha;
@@ -180,19 +186,62 @@ pub(super) fn render_native_gpui_chart(
             }
         }
         ChartKind::Area => {
-            let mut fill_col = primary_color;
-            fill_col.a = spec.fill_opacity.clamp(0.08, 0.9);
-            let chart = AreaChart::new(rows)
-                .x(|r| r.label.clone())
-                .y(|r| r.value)
-                .stroke(primary_color)
-                .fill(fill_col)
-                .tick_margin(1)
-                .interactive(interactive);
-            if spec.smooth {
-                chart.natural().into_any_element()
+            if spec.stacked && spec.series.len() > 1 {
+                let cat_count = spec.categories.len().max(1);
+                let mut cumulative: Vec<Vec<ChartRowDatum>> = Vec::with_capacity(spec.series.len());
+                let mut running = vec![0.0_f64; cat_count];
+                for (si, s) in spec.series.iter().enumerate() {
+                    let col = series_color(&palette, si);
+                    let mut layer = Vec::with_capacity(cat_count);
+                    for (ci, cat) in spec.categories.iter().enumerate() {
+                        running[ci] += s.values.get(ci).copied().unwrap_or(0.0).max(0.0);
+                        layer.push(ChartRowDatum {
+                            label: SharedString::from(cat.clone()),
+                            value: running[ci],
+                            color: col,
+                        });
+                    }
+                    cumulative.push(layer);
+                }
+                let max_sum = running.into_iter().fold(1.0_f64, f64::max) * 1.1;
+                let mut stack_div = div().relative().size_full();
+                for (si, layer) in cumulative.into_iter().enumerate().rev() {
+                    let stroke_col = series_color(&palette, si);
+                    let mut fill_col = stroke_col;
+                    fill_col.a = spec.fill_opacity.clamp(0.22, 0.85);
+                    let chart = AreaChart::new(layer)
+                        .x(|r| r.label.clone())
+                        .y(|r| r.value)
+                        .y_domain(0.0, max_sum)
+                        .stroke(stroke_col)
+                        .fill(fill_col)
+                        .x_axis(si == 0)
+                        .grid(si == 0 && spec.show_grid)
+                        .tick_margin(1)
+                        .interactive(interactive && si == 0);
+                    let el = if spec.smooth {
+                        chart.natural().into_any_element()
+                    } else {
+                        chart.linear().into_any_element()
+                    };
+                    stack_div = stack_div.child(div().absolute().inset_0().child(el));
+                }
+                stack_div.into_any_element()
             } else {
-                chart.linear().into_any_element()
+                let mut fill_col = primary_color;
+                fill_col.a = spec.fill_opacity.clamp(0.08, 0.9);
+                let chart = AreaChart::new(rows)
+                    .x(|r| r.label.clone())
+                    .y(|r| r.value)
+                    .stroke(primary_color)
+                    .fill(fill_col)
+                    .tick_margin(1)
+                    .interactive(interactive);
+                if spec.smooth {
+                    chart.natural().into_any_element()
+                } else {
+                    chart.linear().into_any_element()
+                }
             }
         }
         ChartKind::Pie => {
@@ -222,6 +271,113 @@ pub(super) fn render_native_gpui_chart(
                 .dot()
                 .interactive(interactive)
                 .into_any_element()
+        }
+        ChartKind::RadialLine => {
+            let series_data: Vec<(Vec<f32>, Hsla)> = spec
+                .series
+                .iter()
+                .enumerate()
+                .map(|(si, s)| {
+                    let vals = (0..spec.categories.len().max(3))
+                        .map(|i| s.values.get(i).copied().unwrap_or(0.0).max(0.0) as f32)
+                        .collect();
+                    (vals, series_color(&palette, si))
+                })
+                .collect();
+            let max_val = series_data
+                .iter()
+                .flat_map(|(v, _)| v.iter().copied())
+                .fold(1.0_f32, f32::max)
+                * 1.1;
+            let count = spec.categories.len().max(3);
+            let grid_color = palette.border;
+            let show_grid = spec.show_grid;
+            let fill_alpha = spec.fill_opacity.clamp(0.1, 0.45);
+            let stroke_w = spec.stroke_width.max(1.5);
+            canvas(
+                |_, _, _| {},
+                move |bounds, (), window, _| {
+                    let max_r = (bounds.size.width.as_f32().min(bounds.size.height.as_f32()) * 0.42)
+                        .max(18.0);
+                    if show_grid {
+                        for ring in 1..=4 {
+                            let rr = max_r * (ring as f32 / 4.0);
+                            let ring_pts = vec![rr; 32];
+                            RadialLine::new()
+                                .data(ring_pts)
+                                .angle(|_, i| Some(i as f32 * TAU / 32.0))
+                                .radius(|r, _| Some(*r))
+                                .closed()
+                                .stroke(grid_color)
+                                .stroke_width(px(1.0))
+                                .paint(&bounds, window);
+                        }
+                    }
+                    for (vals, col) in &series_data {
+                        let mut fill_col = *col;
+                        fill_col.a = fill_alpha;
+                        RadialLine::new()
+                            .data(vals.clone())
+                            .angle(move |_, i| Some(i as f32 * TAU / count as f32))
+                            .radius(move |v, _| Some((*v / max_val).clamp(0.0, 1.0) * max_r))
+                            .closed()
+                            .fill(fill_col)
+                            .stroke(*col)
+                            .stroke_width(px(stroke_w))
+                            .dot()
+                            .dot_size(px(5.0))
+                            .dot_fill(*col)
+                            .paint(&bounds, window);
+                    }
+                },
+            )
+            .size_full()
+            .into_any_element()
+        }
+        ChartKind::ArcGauge => {
+            let gauge_rows: Vec<(f32, Hsla)> = rows
+                .iter()
+                .take(5)
+                .map(|r| (r.value.max(0.0) as f32, r.color))
+                .collect();
+            let max_val = gauge_rows
+                .iter()
+                .map(|(v, _)| *v)
+                .fold(100.0_f32, f32::max)
+                .max(1.0);
+            let track_col = {
+                let mut c = palette.border;
+                c.a = 0.45;
+                c
+            };
+            canvas(
+                |_, _, _| {},
+                move |bounds, (), window, _| {
+                    let max_r = (bounds.size.width.as_f32().min(bounds.size.height.as_f32()) * 0.44)
+                        .max(20.0);
+                    let n = gauge_rows.len().max(1);
+                    let band_w = ((max_r * 0.72) / n as f32).clamp(6.0, 20.0);
+                    let gap = 4.0_f32;
+                    let start = -PI * 0.65;
+                    let full_sweep = PI * 1.3;
+                    for (i, (val, col)) in gauge_rows.iter().enumerate() {
+                        let outer_r = max_r - i as f32 * (band_w + gap * 0.5);
+                        let inner_r = (outer_r - band_w + gap).max(6.0);
+                        if outer_r <= inner_r {
+                            break;
+                        }
+                        let arc = Arc::new().inner_radius(inner_r).outer_radius(outer_r);
+                        let bg_data = ArcData::new(&(), i, 1.0, start, start + full_sweep);
+                        arc.paint(&bg_data, track_col, &bounds, window);
+                        let frac = (*val / max_val).clamp(0.05, 1.0);
+                        let fg_data =
+                            ArcData::new(&(), i, *val, start, start + full_sweep * frac);
+                        arc.paint(&fg_data, *col, &bounds, window);
+                    }
+                },
+            )
+            .size_full()
+            .into_any_element()
         }
         ChartKind::Candlestick => {
             let candles: Vec<CandleDatum> = spec
@@ -281,7 +437,7 @@ pub(super) fn render_native_gpui_chart(
     let has_header = !spec.title.trim().is_empty() || !spec.subtitle.trim().is_empty();
     let legend_items: Vec<(String, Hsla)> = if spec.show_legend {
         match spec.kind {
-            ChartKind::Pie => spec
+            ChartKind::Pie | ChartKind::ArcGauge => spec
                 .categories
                 .iter()
                 .enumerate()

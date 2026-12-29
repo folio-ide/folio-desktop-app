@@ -40,6 +40,7 @@ pub(crate) struct ChartCatalogPreset {
     pub subtitle: &'static str,
     pub kind: ChartKind,
     pub stacked: bool,
+    pub horizontal: bool,
     pub donut: bool,
 }
 
@@ -120,11 +121,11 @@ impl ChartsStudioState {
 impl FolioShell {
     pub(in crate::authoring::views) fn render_charts_studio(
         &self,
-        _window: &Window,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         if self.charts.view_mode == ChartsViewMode::Catalog {
-            return self.render_charts_catalog_view(cx);
+            return self.render_charts_catalog_view(window, cx);
         }
 
         let header = self.render_charts_header(cx);

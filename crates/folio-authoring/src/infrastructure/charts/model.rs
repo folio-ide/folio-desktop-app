@@ -2,12 +2,14 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Supported chart types matching `gpui_kit::component::chart`.
+/// Supported chart types matching `gpui_kit::component::chart` and `gpui_kit::component::plot::shape`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum ChartKind {
     /// Filled area chart.
     Area,
+    /// Circular arc / gauge chart (`plot::shape::Arc`).
+    ArcGauge,
     /// Vertical or horizontal bar chart.
     #[default]
     Bar,
@@ -19,18 +21,22 @@ pub enum ChartKind {
     Pie,
     /// Multi-axis spider/radar chart.
     Radar,
+    /// Polar radial line chart (`plot::shape::RadialLine`).
+    RadialLine,
     /// Flow diagram between weighted nodes.
     Sankey,
 }
 
 impl ChartKind {
     /// All supported chart kinds in display order.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 9] = [
         Self::Bar,
         Self::Line,
         Self::Area,
         Self::Pie,
         Self::Radar,
+        Self::RadialLine,
+        Self::ArcGauge,
         Self::Candlestick,
         Self::Sankey,
     ];
@@ -40,11 +46,13 @@ impl ChartKind {
     pub const fn slug(self) -> &'static str {
         match self {
             Self::Area => "area",
+            Self::ArcGauge => "arc_gauge",
             Self::Bar => "bar",
             Self::Candlestick => "candlestick",
             Self::Line => "line",
             Self::Pie => "pie",
             Self::Radar => "radar",
+            Self::RadialLine => "radial_line",
             Self::Sankey => "sankey",
         }
     }
@@ -54,11 +62,13 @@ impl ChartKind {
     pub const fn label(self) -> &'static str {
         match self {
             Self::Area => "Area",
+            Self::ArcGauge => "Arc / Gauge",
             Self::Bar => "Bar",
             Self::Candlestick => "Candlestick",
             Self::Line => "Line",
             Self::Pie => "Pie",
             Self::Radar => "Radar",
+            Self::RadialLine => "Radial Line",
             Self::Sankey => "Sankey",
         }
     }

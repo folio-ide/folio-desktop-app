@@ -67,13 +67,23 @@ pub fn render_chart_svg(spec: &ChartSpec) -> Result<String, String> {
     }
 
     let legend_h = if spec.show_legend { 28.0 } else { 8.0 };
-    let pad_l = if matches!(spec.kind, ChartKind::Pie | ChartKind::Radar | ChartKind::Sankey) {
+    let is_polar_or_flow = matches!(
+        spec.kind,
+        ChartKind::Pie
+            | ChartKind::Radar
+            | ChartKind::RadialLine
+            | ChartKind::ArcGauge
+            | ChartKind::Sankey
+    );
+    let pad_l = if is_polar_or_flow {
         36.0
+    } else if spec.kind == ChartKind::Bar && spec.horizontal {
+        76.0
     } else {
         64.0
     };
     let pad_r = 28.0;
-    let pad_b = if matches!(spec.kind, ChartKind::Pie | ChartKind::Radar | ChartKind::Sankey) {
+    let pad_b = if is_polar_or_flow {
         24.0 + legend_h
     } else {
         48.0 + legend_h
@@ -87,6 +97,8 @@ pub fn render_chart_svg(spec: &ChartSpec) -> Result<String, String> {
         }
         ChartKind::Pie => render_pie(&mut out, spec, &palette, pad_l, top, pw, ph),
         ChartKind::Radar => render_radar(&mut out, spec, &palette, pad_l, top, pw, ph),
+        ChartKind::RadialLine => render_radial_line(&mut out, spec, &palette, pad_l, top, pw, ph),
+        ChartKind::ArcGauge => render_arc_gauge(&mut out, spec, &palette, pad_l, top, pw, ph),
         ChartKind::Candlestick => render_candlestick(&mut out, spec, &palette, pad_l, top, pw, ph),
         ChartKind::Sankey => render_sankey(&mut out, spec, &palette, pad_l, top, pw, ph),
     }
@@ -160,6 +172,11 @@ fn render_cartesian(
         }
     }
     max_val *= 1.1;
+
+    if spec.kind == ChartKind::Bar && spec.horizontal {
+        render_horizontal_bars(out, spec, palette, x0, y0, pw, ph, max_val);
+        return;
+    }
 
     // Gridlines + Y ticks
     let ticks = 5usize;
@@ -281,28 +298,56 @@ fn render_cartesian(
             }
         }
         ChartKind::Line | ChartKind::Area => {
+            let mut stack_acc = vec![0.0_f64; cat_count];
             for (si, s) in spec.series.iter().enumerate() {
                 let color = series_color(palette, si);
                 let mut pts = Vec::new();
+                let mut base_pts = Vec::new();
                 for ci in 0..cat_count {
-                    let v = s.values.get(ci).copied().unwrap_or(0.0);
+                    let raw = s.values.get(ci).copied().unwrap_or(0.0);
+                    let v = if spec.kind == ChartKind::Area && spec.stacked {
+                        let b = stack_acc[ci];
+                        stack_acc[ci] += raw.max(0.0);
+                        b + raw.max(0.0)
+                    } else {
+                        raw
+                    };
                     let px_x = x0 + (ci as f64 + 0.5) * step;
                     let px_y = y0 + ph - (v / max_val) * ph;
-                    pts.push((px_x, px_y, v));
+                    let base_y = if spec.kind == ChartKind::Area && spec.stacked {
+                        y0 + ph - ((v - raw.max(0.0)) / max_val) * ph
+                    } else {
+                        y0 + ph
+                    };
+                    pts.push((px_x, px_y, raw));
+                    base_pts.push((px_x, base_y));
                 }
                 if pts.is_empty() {
                     continue;
                 }
                 let line_d = build_line_path(&pts, spec.smooth);
                 if spec.kind == ChartKind::Area {
-                    let first_x = pts[0].0;
-                    let last_x = pts[pts.len() - 1].0;
-                    let base_y = y0 + ph;
-                    let _ = writeln!(
-                        out,
-                        r#"  <path d="{line_d} L {last_x:.1} {base_y:.1} L {first_x:.1} {base_y:.1} Z" fill="{color}" fill-opacity="{:.2}"/>"#,
-                        spec.fill_opacity
-                    );
+                    if spec.stacked {
+                        let mut area_d = line_d.clone();
+                        for &(bx, by) in base_pts.iter().rev() {
+                            let _ = write!(area_d, " L {bx:.1} {by:.1}");
+                        }
+                        area_d.push_str(" Z");
+                        let _ = writeln!(
+                            out,
+                            r#"  <path d="{area_d}" fill="{color}" fill-opacity="{:.2}"/>"#,
+                            spec.fill_opacity.max(0.45)
+                        );
+                    } else {
+                        let first_x = pts[0].0;
+                        let last_x = pts[pts.len() - 1].0;
+                        let base_y = y0 + ph;
+                        let _ = writeln!(
+                            out,
+                            r#"  <path d="{line_d} L {last_x:.1} {base_y:.1} L {first_x:.1} {base_y:.1} Z" fill="{color}" fill-opacity="{:.2}"/>"#,
+                            spec.fill_opacity
+                        );
+                    }
                 }
                 let _ = writeln!(
                     out,
@@ -331,6 +376,110 @@ fn render_cartesian(
     }
 }
 
+fn render_horizontal_bars(
+    out: &mut String,
+    spec: &ChartSpec,
+    palette: &ChartPalette,
+    x0: f64,
+    y0: f64,
+    pw: f64,
+    ph: f64,
+    max_val: f64,
+) {
+    let cat_count = spec.categories.len().max(1);
+    let ticks = 5usize;
+    for t in 0..=ticks {
+        let frac = t as f64 / ticks as f64;
+        let x = x0 + frac * pw;
+        if spec.show_grid && t > 0 {
+            let _ = writeln!(
+                out,
+                r#"  <line x1="{x:.1}" y1="{y0:.1}" x2="{x:.1}" y2="{:.1}" stroke="{}" stroke-width="1"/>"#,
+                y0 + ph,
+                palette.grid
+            );
+        }
+        let val = max_val * frac;
+        let _ = writeln!(
+            out,
+            r#"  <text x="{x:.1}" y="{:.1}" text-anchor="middle" font-size="10" fill="{}">{}</text>"#,
+            y0 + ph + 16.0,
+            palette.muted,
+            format_num(val)
+        );
+    }
+
+    let _ = writeln!(
+        out,
+        r#"  <line x1="{x0:.1}" y1="{y0:.1}" x2="{x0:.1}" y2="{:.1}" stroke="{}" stroke-width="1.2"/>"#,
+        y0 + ph,
+        palette.axis
+    );
+    let _ = writeln!(
+        out,
+        r#"  <line x1="{x0:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="{}" stroke-width="1.2"/>"#,
+        y0 + ph,
+        x0 + pw,
+        y0 + ph,
+        palette.axis
+    );
+
+    let step = ph / cat_count as f64;
+    for (i, cat) in spec.categories.iter().enumerate() {
+        let cy = y0 + (i as f64 + 0.5) * step + 3.5;
+        let _ = writeln!(
+            out,
+            r#"  <text x="{:.1}" y="{cy:.1}" text-anchor="end" font-size="10" fill="{}">{}</text>"#,
+            x0 - 8.0,
+            palette.muted,
+            xml_escape(cat)
+        );
+    }
+
+    let s_count = spec.series.len().max(1);
+    let group_h = step * 0.72;
+    let bar_h = if spec.stacked {
+        group_h
+    } else {
+        (group_h / s_count as f64).max(4.0)
+    };
+    let mut stack_acc = vec![0.0_f64; cat_count];
+    for (si, s) in spec.series.iter().enumerate() {
+        let color = series_color(palette, si);
+        for ci in 0..cat_count {
+            let v = s.values.get(ci).copied().unwrap_or(0.0).max(0.0);
+            let bw = (v / max_val) * pw;
+            let base = if spec.stacked { stack_acc[ci] } else { 0.0 };
+            let x = x0 + base;
+            let y = if spec.stacked {
+                y0 + (ci as f64 + 0.5) * step - bar_h / 2.0
+            } else {
+                y0 + (ci as f64 + 0.5) * step - group_h / 2.0 + si as f64 * bar_h
+            };
+            if spec.stacked {
+                stack_acc[ci] += bw;
+            }
+            let _ = writeln!(
+                out,
+                r#"  <rect x="{x:.1}" y="{y:.1}" width="{bw:.1}" height="{:.1}" rx="{:.1}" fill="{color}" fill-opacity="{:.2}"/>"#,
+                (bar_h - 2.0).max(2.0),
+                spec.bar_radius,
+                spec.fill_opacity.max(0.5)
+            );
+            if spec.show_values {
+                let _ = writeln!(
+                    out,
+                    r#"  <text x="{:.1}" y="{:.1}" text-anchor="start" font-size="9" fill="{}">{}</text>"#,
+                    x + bw + 4.0,
+                    y + bar_h / 2.0 + 3.0,
+                    palette.foreground,
+                    format_num(v)
+                );
+            }
+        }
+    }
+}
+
 fn build_line_path(pts: &[(f64, f64, f64)], smooth: bool) -> String {
     let mut d = format!("M {:.1} {:.1}", pts[0].0, pts[0].1);
     if !smooth || pts.len() < 3 {
@@ -346,6 +495,175 @@ fn build_line_path(pts: &[(f64, f64, f64)], smooth: bool) -> String {
         let _ = write!(d, " C {mx:.1} {y0:.1}, {mx:.1} {y1:.1}, {x1:.1} {y1:.1}");
     }
     d
+}
+
+fn render_radial_line(
+    out: &mut String,
+    spec: &ChartSpec,
+    palette: &ChartPalette,
+    x0: f64,
+    y0: f64,
+    pw: f64,
+    ph: f64,
+) {
+    let n = spec.categories.len().max(3);
+    let cx = x0 + pw / 2.0;
+    let cy = y0 + ph / 2.0;
+    let r = (pw.min(ph) / 2.0) * 0.78;
+    let max_val = spec
+        .series
+        .iter()
+        .flat_map(|s| s.values.iter().copied())
+        .fold(1.0_f64, f64::max)
+        * 1.1;
+
+    for ring in 1..=4 {
+        let rr = r * (ring as f64 / 4.0);
+        let _ = writeln!(
+            out,
+            r#"  <circle cx="{cx:.1}" cy="{cy:.1}" r="{rr:.1}" fill="none" stroke="{}" stroke-width="1"/>"#,
+            palette.grid
+        );
+    }
+
+    for (i, cat) in spec.categories.iter().enumerate() {
+        let a = -PI / 2.0 + (i as f64 / n as f64) * 2.0 * PI;
+        let ax = cx + r * a.cos();
+        let ay = cy + r * a.sin();
+        let _ = writeln!(
+            out,
+            r#"  <line x1="{cx:.1}" y1="{cy:.1}" x2="{ax:.1}" y2="{ay:.1}" stroke="{}" stroke-width="1"/>"#,
+            palette.axis
+        );
+        let lx = cx + (r + 16.0) * a.cos();
+        let ly = cy + (r + 16.0) * a.sin();
+        let _ = writeln!(
+            out,
+            r#"  <text x="{lx:.1}" y="{ly:.1}" text-anchor="middle" font-size="10" fill="{}">{}</text>"#,
+            palette.muted,
+            xml_escape(cat)
+        );
+    }
+
+    for (si, s) in spec.series.iter().enumerate() {
+        let color = series_color(palette, si);
+        let mut pts = Vec::new();
+        for i in 0..n {
+            let v = s.values.get(i).copied().unwrap_or(0.0).max(0.0);
+            let frac = (v / max_val).clamp(0.0, 1.0);
+            let a = -PI / 2.0 + (i as f64 / n as f64) * 2.0 * PI;
+            pts.push((cx + r * frac * a.cos(), cy + r * frac * a.sin(), v));
+        }
+        if pts.is_empty() {
+            continue;
+        }
+        let mut d = format!("M {:.1} {:.1}", pts[0].0, pts[0].1);
+        for &(px_x, px_y, _) in &pts[1..] {
+            let _ = write!(d, " L {px_x:.1} {px_y:.1}");
+        }
+        d.push_str(" Z");
+        let _ = writeln!(
+            out,
+            r#"  <path d="{d}" fill="{color}" fill-opacity="{:.2}" stroke="{color}" stroke-width="{:.1}"/>"#,
+            spec.fill_opacity.min(0.45),
+            spec.stroke_width
+        );
+        for (px_x, px_y, v) in pts {
+            let _ = writeln!(
+                out,
+                r#"  <circle cx="{px_x:.1}" cy="{px_y:.1}" r="3.5" fill="{color}" stroke="{}" stroke-width="1.5"/>"#,
+                palette.background
+            );
+            if spec.show_values {
+                let _ = writeln!(
+                    out,
+                    r#"  <text x="{px_x:.1}" y="{:.1}" text-anchor="middle" font-size="9" fill="{}">{}</text>"#,
+                    px_y - 7.0,
+                    palette.foreground,
+                    format_num(v)
+                );
+            }
+        }
+    }
+}
+
+fn render_arc_gauge(
+    out: &mut String,
+    spec: &ChartSpec,
+    palette: &ChartPalette,
+    x0: f64,
+    y0: f64,
+    pw: f64,
+    ph: f64,
+) {
+    let cx = x0 + pw / 2.0;
+    let cy = y0 + ph * 0.56;
+    let max_r = (pw.min(ph) * 0.44).max(32.0);
+    let ring_count = spec
+        .series
+        .first()
+        .map(|s| s.values.len().min(6))
+        .unwrap_or(0)
+        .max(1);
+    let max_val = spec
+        .series
+        .first()
+        .map(|s| s.values.iter().copied().fold(100.0_f64, f64::max))
+        .unwrap_or(100.0)
+        .max(1.0);
+    let gap = 4.0;
+    let band_w = ((max_r * 0.72) / ring_count as f64).max(8.0);
+    let start_angle = -PI * 1.15;
+    let full_sweep = PI * 1.3;
+
+    for i in 0..ring_count {
+        let outer_r = max_r - i as f64 * (band_w + gap * 0.5);
+        let inner_r = (outer_r - band_w + gap).max(8.0);
+        if outer_r <= inner_r {
+            break;
+        }
+        let val = spec
+            .series
+            .first()
+            .and_then(|s| s.values.get(i).copied())
+            .unwrap_or(0.0)
+            .max(0.0);
+        let frac = (val / max_val).clamp(0.05, 1.0);
+        let end_bg = start_angle + full_sweep;
+        let end_val = start_angle + full_sweep * frac;
+        let color = series_color(palette, i);
+
+        // Background track
+        let large_bg = i32::from(full_sweep > PI);
+        let _ = writeln!(
+            out,
+            r#"  <path d="M {:.1} {:.1} A {outer_r:.1} {outer_r:.1} 0 {large_bg} 1 {:.1} {:.1} L {:.1} {:.1} A {inner_r:.1} {inner_r:.1} 0 {large_bg} 0 {:.1} {:.1} Z" fill="{}" fill-opacity="0.35"/>"#,
+            cx + outer_r * start_angle.cos(),
+            cy + outer_r * start_angle.sin(),
+            cx + outer_r * end_bg.cos(),
+            cy + outer_r * end_bg.sin(),
+            cx + inner_r * end_bg.cos(),
+            cy + inner_r * end_bg.sin(),
+            cx + inner_r * start_angle.cos(),
+            cy + inner_r * start_angle.sin(),
+            palette.grid
+        );
+
+        // Value arc
+        let large_val = i32::from((full_sweep * frac) > PI);
+        let _ = writeln!(
+            out,
+            r#"  <path d="M {:.1} {:.1} A {outer_r:.1} {outer_r:.1} 0 {large_val} 1 {:.1} {:.1} L {:.1} {:.1} A {inner_r:.1} {inner_r:.1} 0 {large_val} 0 {:.1} {:.1} Z" fill="{color}"/>"#,
+            cx + outer_r * start_angle.cos(),
+            cy + outer_r * start_angle.sin(),
+            cx + outer_r * end_val.cos(),
+            cy + outer_r * end_val.sin(),
+            cx + inner_r * end_val.cos(),
+            cy + inner_r * end_val.sin(),
+            cx + inner_r * start_angle.cos(),
+            cy + inner_r * start_angle.sin(),
+        );
+    }
 }
 
 fn render_pie(
@@ -656,7 +974,7 @@ fn render_legend(
     y: f64,
 ) {
     let items: Vec<(String, &str)> = match spec.kind {
-        ChartKind::Pie => spec
+        ChartKind::Pie | ChartKind::ArcGauge => spec
             .categories
             .iter()
             .enumerate()

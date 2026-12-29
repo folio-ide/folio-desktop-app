@@ -38,6 +38,7 @@ impl FolioShell {
         let mut next = ChartSpec::sample(preset.kind);
         next.title = preset.title.to_owned();
         next.stacked = preset.stacked;
+        next.horizontal = preset.horizontal;
         next.donut = preset.donut;
         next.theme = self.charts.spec.theme;
         next.width_px = self.charts.spec.width_px;

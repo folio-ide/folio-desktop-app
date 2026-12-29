@@ -306,6 +306,27 @@ impl FolioShell {
                                         this.render_chart_preview(cx);
                                     }),
                                 ))
+                                .child(self.render_chart_toggle_btn(
+                                    "horizontal",
+                                    "Horizontal",
+                                    spec.horizontal,
+                                    cx.listener(|this, _, _, cx| {
+                                        this.charts.spec.horizontal =
+                                            !this.charts.spec.horizontal;
+                                        this.render_chart_preview(cx);
+                                    }),
+                                ))
+                            })
+                            .when(spec.kind == ChartKind::Area, |d| {
+                                d.child(self.render_chart_toggle_btn(
+                                    "stacked-area",
+                                    "Stacked",
+                                    spec.stacked,
+                                    cx.listener(|this, _, _, cx| {
+                                        this.charts.spec.stacked = !this.charts.spec.stacked;
+                                        this.render_chart_preview(cx);
+                                    }),
+                                ))
                             })
                             .when(spec.kind == ChartKind::Pie, |d| {
                                 d.child(self.render_chart_toggle_btn(
