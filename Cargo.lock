@@ -2381,6 +2381,7 @@ dependencies = [
  "notify 8.2.1",
  "plantuml-core",
  "png 0.18.1",
+ "resvg",
  "ropey 1.6.1",
  "roxmltree",
  "serde",

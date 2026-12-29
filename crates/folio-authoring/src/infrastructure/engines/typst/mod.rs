@@ -10,9 +10,10 @@ pub use crate::infrastructure::engines::pdf_rasterizer::{
 };
 pub use bundle::{
     BundleInputFile, BundleItem, CalloutStyle, CompiledPdfBundle, CompiledPdfDocument,
-    HeadingStyle, MarginPreset, PageOrientation, PaperSize, PdfBundleConfig, TextDiagramKind,
-    collect_diagram_diagnostics, compile_bundle_document, compile_bundle_items,
-    compile_bundle_preview, compile_snapshot_to_pdf_document, compose_bundle_typst,
+    DocxExportReport, HeadingStyle, MarginPreset, PageOrientation, PaperSize, PdfBundleConfig,
+    TextDiagramKind, collect_bundle_diagram_failures, collect_diagram_diagnostics,
+    compile_bundle_document, compile_bundle_items, compile_bundle_preview,
+    compile_snapshot_to_pdf_document, compose_bundle_typst, export_bundle_items_docx,
     export_bundle_items_pdf, export_bundle_pdf, isolate_standalone_image_lines, markdown_to_typst,
     pandoc_markdown_to_typst, parse_diagram_attrs_and_body, render_text_diagram_svg,
 };

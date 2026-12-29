@@ -1757,6 +1757,13 @@ pub const EDITOR_PREDICTION_ACCEPT: MessageKey =
     MessageKey::from_static("editor.prediction_accept");
 /// PDF export notification title.
 pub const PDF_EXPORT_TITLE: MessageKey = MessageKey::from_static("pdf.export_title");
+/// Word (.docx) export button label.
+pub const PDF_ACTION_EXPORT_WORD: MessageKey = MessageKey::from_static("pdf.export_word_btn");
+/// Word (.docx) export notification title.
+pub const WORD_EXPORT_TITLE: MessageKey = MessageKey::from_static("word.export_title");
+/// Warning notification title when some diagrams failed during export.
+pub const PDF_EXPORT_DIAGRAMS_WARN_TITLE: MessageKey =
+    MessageKey::from_static("pdf.export_diagrams_warn_title");
 /// PDF export notification open folder button.
 pub const PDF_EXPORT_FOLDER: MessageKey = MessageKey::from_static("pdf.export_folder");
 /// PDF export notification open file button.

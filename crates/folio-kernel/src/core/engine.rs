@@ -43,6 +43,8 @@ pub enum ExportFormat {
     Svg,
     /// HTML document (`.html`).
     Html,
+    /// Microsoft Word document (`.docx`).
+    Docx,
 }
 
 /// Capabilities advertised by a [`DocumentEngine`].

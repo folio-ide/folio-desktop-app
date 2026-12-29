@@ -2,6 +2,7 @@
 
 mod charts;
 mod diagrams;
+mod docx_export;
 mod equations;
 mod figures;
 mod glossary;
@@ -24,6 +25,9 @@ use folio_kernel::{
 pub use self::diagrams::{
     TextDiagramKind, collect_diagram_diagnostics, parse_diagram_attrs_and_body,
     render_text_diagram_svg,
+};
+pub use self::docx_export::{
+    DocxExportReport, collect_bundle_diagram_failures, export_bundle_items_docx,
 };
 pub use self::figures::isolate_standalone_image_lines;
 pub use self::markdown::markdown_to_typst;

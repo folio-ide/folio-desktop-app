@@ -187,10 +187,10 @@ impl DocumentEngine for TypstCliEngine {
         let (fmt_arg, out_name) = match format {
             ExportFormat::Pdf => ("pdf", "output.pdf"),
             ExportFormat::Svg => ("svg", "output.svg"),
-            ExportFormat::Html => {
+            ExportFormat::Html | ExportFormat::Docx => {
                 return Err(CoreError::EngineFailure {
                     engine: "typst".to_owned(),
-                    reason: "HTML export is not supported by Typst CLI".to_owned(),
+                    reason: "HTML/DOCX export is not supported by Typst CLI directly".to_owned(),
                 });
             }
         };
