@@ -35,16 +35,12 @@ impl FolioShell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let mut next = ChartSpec::sample(preset.kind);
-        next.title = preset.title.to_owned();
-        next.stacked = preset.stacked;
-        next.horizontal = preset.horizontal;
-        next.donut = preset.donut;
-        next.theme = self.charts.spec.theme;
-        next.width_px = self.charts.spec.width_px;
-        next.height_px = self.charts.spec.height_px;
-        next.transparent_bg = self.charts.spec.transparent_bg;
-        self.charts.spec = next;
+        self.charts.spec = preset.build_spec(
+            self.charts.spec.theme,
+            self.charts.spec.width_px,
+            self.charts.spec.height_px,
+            self.charts.spec.transparent_bg,
+        );
         self.charts.filename_input.update(cx, |st, cx| {
             st.set_value(preset.id, window, cx);
         });

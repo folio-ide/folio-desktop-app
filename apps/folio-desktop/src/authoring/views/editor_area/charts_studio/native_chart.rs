@@ -172,17 +172,64 @@ pub(super) fn render_native_gpui_chart(
                 .into_any_element()
         }
         ChartKind::Line => {
-            let chart = LineChart::new(rows)
-                .x(|r| r.label.clone())
-                .y(|r| r.value)
-                .stroke(primary_color)
-                .tick_margin(1)
-                .dot()
-                .interactive(interactive);
-            if spec.smooth {
-                chart.natural().into_any_element()
+            if spec.series.len() > 1 {
+                let mut min_v = 0.0_f64;
+                let mut max_v = 1.0_f64;
+                for s in &spec.series {
+                    for &v in &s.values {
+                        min_v = min_v.min(v);
+                        max_v = max_v.max(v);
+                    }
+                }
+                let max_v = (max_v * 1.1).max(1.0);
+                let mut stack_div = div().relative().size_full();
+                for (si, s) in spec.series.iter().enumerate() {
+                    let col = series_color(&palette, si);
+                    let layer: Vec<ChartRowDatum> = spec
+                        .categories
+                        .iter()
+                        .enumerate()
+                        .map(|(ci, cat)| ChartRowDatum {
+                            label: SharedString::from(cat.clone()),
+                            value: s.values.get(ci).copied().unwrap_or(0.0),
+                            color: col,
+                        })
+                        .collect();
+                    let chart = LineChart::new(layer)
+                        .x(|r| r.label.clone())
+                        .y(|r| r.value)
+                        .y_domain(min_v, max_v)
+                        .stroke(col)
+                        .x_axis(si == 0)
+                        .grid(si == 0 && spec.show_grid)
+                        .tick_margin(1)
+                        .dot()
+                        .interactive(interactive && si == 0);
+                    let el = if spec.step {
+                        chart.step_after().into_any_element()
+                    } else if spec.smooth {
+                        chart.natural().into_any_element()
+                    } else {
+                        chart.linear().into_any_element()
+                    };
+                    stack_div = stack_div.child(div().absolute().inset_0().child(el));
+                }
+                stack_div.into_any_element()
             } else {
-                chart.linear().into_any_element()
+                let chart = LineChart::new(rows)
+                    .x(|r| r.label.clone())
+                    .y(|r| r.value)
+                    .stroke(primary_color)
+                    .tick_margin(1)
+                    .dot()
+                    .interactive(interactive);
+                if spec.step {
+                    chart.step_after().into_any_element()
+                } else if spec.smooth {
+                    chart.natural().into_any_element()
+                } else {
+                    chart.linear().into_any_element()
+                }
             }
         }
         ChartKind::Area => {
@@ -219,7 +266,9 @@ pub(super) fn render_native_gpui_chart(
                         .grid(si == 0 && spec.show_grid)
                         .tick_margin(1)
                         .interactive(interactive && si == 0);
-                    let el = if spec.smooth {
+                    let el = if spec.step {
+                        chart.step_after().into_any_element()
+                    } else if spec.smooth {
                         chart.natural().into_any_element()
                     } else {
                         chart.linear().into_any_element()
@@ -237,7 +286,9 @@ pub(super) fn render_native_gpui_chart(
                     .fill(fill_col)
                     .tick_margin(1)
                     .interactive(interactive);
-                if spec.smooth {
+                if spec.step {
+                    chart.step_after().into_any_element()
+                } else if spec.smooth {
                     chart.natural().into_any_element()
                 } else {
                     chart.linear().into_any_element()
@@ -250,6 +301,7 @@ pub(super) fn render_native_gpui_chart(
                 .color(|r| r.color)
                 .label(|r| r.label.clone())
                 .outer_radius(outer_radius)
+                .pad_angle(spec.pad_angle.clamp(0.0, 0.15))
                 .interactive(interactive);
             if spec.donut {
                 chart = chart.inner_radius_ratio(0.55);

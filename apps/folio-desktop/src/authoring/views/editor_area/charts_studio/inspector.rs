@@ -291,6 +291,21 @@ impl FolioShell {
                                         spec.smooth,
                                         cx.listener(|this, _, _, cx| {
                                             this.charts.spec.smooth = !this.charts.spec.smooth;
+                                            if this.charts.spec.smooth {
+                                                this.charts.spec.step = false;
+                                            }
+                                            this.render_chart_preview(cx);
+                                        }),
+                                    ))
+                                    .child(self.render_chart_toggle_btn(
+                                        "step",
+                                        "Step",
+                                        spec.step,
+                                        cx.listener(|this, _, _, cx| {
+                                            this.charts.spec.step = !this.charts.spec.step;
+                                            if this.charts.spec.step {
+                                                this.charts.spec.smooth = false;
+                                            }
                                             this.render_chart_preview(cx);
                                         }),
                                     ))
@@ -335,6 +350,20 @@ impl FolioShell {
                                     spec.donut,
                                     cx.listener(|this, _, _, cx| {
                                         this.charts.spec.donut = !this.charts.spec.donut;
+                                        this.render_chart_preview(cx);
+                                    }),
+                                ))
+                                .child(self.render_chart_toggle_btn(
+                                    "spaced",
+                                    "Spaced",
+                                    spec.pad_angle > 0.001,
+                                    cx.listener(|this, _, _, cx| {
+                                        this.charts.spec.pad_angle =
+                                            if this.charts.spec.pad_angle > 0.001 {
+                                                0.0
+                                            } else {
+                                                0.04
+                                            };
                                         this.render_chart_preview(cx);
                                     }),
                                 ))

@@ -322,12 +322,18 @@ pub struct ChartSpec {
     pub show_values: bool,
     /// Use smooth Bezier curves on `Line` / `Area`.
     pub smooth: bool,
+    /// Use step-after interpolation on `Line` / `Area`.
+    #[serde(default)]
+    pub step: bool,
     /// Stack multiple series on `Bar` / `Area`.
     pub stacked: bool,
     /// Render horizontal bars on `Bar`.
     pub horizontal: bool,
     /// Render inner hole (donut) on `Pie`.
     pub donut: bool,
+    /// Slice spacing angle in radians on `Pie` / `Donut`.
+    #[serde(default)]
+    pub pad_angle: f32,
     /// Transparent canvas background on export/preview.
     pub transparent_bg: bool,
     /// Line/area stroke thickness in px.
@@ -374,9 +380,11 @@ impl ChartSpec {
             show_legend: true,
             show_values: false,
             smooth: true,
+            step: false,
             stacked: false,
             horizontal: false,
             donut: false,
+            pad_angle: 0.0,
             transparent_bg: false,
             stroke_width: 2.5,
             fill_opacity: 0.35,

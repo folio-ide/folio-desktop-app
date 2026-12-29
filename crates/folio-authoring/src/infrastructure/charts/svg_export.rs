@@ -325,7 +325,7 @@ fn render_cartesian(
                 if pts.is_empty() {
                     continue;
                 }
-                let line_d = build_line_path(&pts, spec.smooth);
+                let line_d = build_line_path(&pts, spec.smooth, spec.step);
                 if spec.kind == ChartKind::Area {
                     if spec.stacked {
                         let mut area_d = line_d.clone();
@@ -480,8 +480,16 @@ fn render_horizontal_bars(
     }
 }
 
-fn build_line_path(pts: &[(f64, f64, f64)], smooth: bool) -> String {
+fn build_line_path(pts: &[(f64, f64, f64)], smooth: bool, step: bool) -> String {
     let mut d = format!("M {:.1} {:.1}", pts[0].0, pts[0].1);
+    if step {
+        for i in 0..pts.len() - 1 {
+            let (_, y0, _) = pts[i];
+            let (x1, y1, _) = pts[i + 1];
+            let _ = write!(d, " L {x1:.1} {y0:.1} L {x1:.1} {y1:.1}");
+        }
+        return d;
+    }
     if !smooth || pts.len() < 3 {
         for &(x, y, _) in &pts[1..] {
             let _ = write!(d, " L {x:.1} {y:.1}");

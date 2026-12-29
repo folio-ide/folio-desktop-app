@@ -42,6 +42,13 @@ pub(crate) struct ChartCatalogPreset {
     pub stacked: bool,
     pub horizontal: bool,
     pub donut: bool,
+    pub smooth: bool,
+    pub step: bool,
+    pub pad_angle: f32,
+    pub show_values: bool,
+    pub show_grid: bool,
+    pub fill_opacity: Option<f32>,
+    pub sample_variant: u8,
 }
 
 /// Cohesive state for the Charts Studio view (100% graphical, zero raw JSON required).
@@ -67,6 +74,7 @@ pub(crate) struct ChartsStudioState {
     pub sankey_inputs: Vec<[Entity<InputState>; 3]>,
     pub _data_subs: Vec<Subscription>,
     pub catalog_thumbs: Vec<(ChartCatalogPreset, PathBuf)>,
+    pub catalog_filter: Option<ChartKind>,
     pub preview_path: Option<PathBuf>,
     pub preview_bytes: Option<Vec<u8>>,
     pub zoom_pct: u16,
@@ -108,6 +116,7 @@ impl ChartsStudioState {
             sankey_inputs: Vec::new(),
             _data_subs: Vec::new(),
             catalog_thumbs: Vec::new(),
+            catalog_filter: None,
             preview_path: None,
             preview_bytes: None,
             zoom_pct: 100,
