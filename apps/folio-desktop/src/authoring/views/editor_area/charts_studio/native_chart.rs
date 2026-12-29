@@ -158,9 +158,8 @@ pub(super) fn render_native_gpui_chart(
                 let mut grouped = Vec::new();
                 for (ci, cat) in spec.categories.iter().enumerate() {
                     for (si, s) in spec.series.iter().enumerate() {
-                        let tag = s.name.chars().next().unwrap_or('S');
                         grouped.push(ChartRowDatum {
-                            label: SharedString::from(format!("{cat}·{tag}")),
+                            label: SharedString::from(format!("{cat}·{}", si + 1)),
                             value: s.values.get(ci).copied().unwrap_or(0.0),
                             color: series_color(&palette, si),
                         });

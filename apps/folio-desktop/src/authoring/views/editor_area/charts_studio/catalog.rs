@@ -532,7 +532,6 @@ impl FolioShell {
                                                         .bg(cx.theme().secondary.opacity(0.35))
                                                         .border_1()
                                                         .border_color(cx.theme().border.opacity(0.6))
-                                                        .overflow_hidden()
                                                         .child(native_thumb),
                                                 )
                                                 .child(
