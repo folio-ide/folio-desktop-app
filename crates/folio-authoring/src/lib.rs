@@ -12,4 +12,4 @@ pub mod infrastructure;
 pub mod presentation;
 
 pub use application::runtime;
-pub use infrastructure::{engines, typst, workspace};
+pub use infrastructure::{charts, engines, typst, workspace};
