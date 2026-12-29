@@ -239,7 +239,7 @@ pub(super) fn render_native_gpui_chart(
                             color: col,
                         })
                         .collect();
-                    let mut chart = LineChart::new(layer)
+                    let chart = LineChart::new(layer)
                         .id(SharedString::from(format!("{id_prefix}-line-{si}")))
                         .x(|r| r.label.clone())
                         .y(|r| r.value)
@@ -251,9 +251,6 @@ pub(super) fn render_native_gpui_chart(
                         .tick_margin(1)
                         .dot()
                         .interactive(interactive && si == 0);
-                    if si > 0 {
-                        chart = chart.y_tick_format(|_| "    ");
-                    }
                     let el = if spec.step {
                         chart.step_after().into_any_element()
                     } else if spec.smooth {
@@ -261,7 +258,7 @@ pub(super) fn render_native_gpui_chart(
                     } else {
                         chart.linear().into_any_element()
                     };
-                    stack_div = stack_div.child(div().absolute().inset_0().child(el));
+                    stack_div = stack_div.child(div().absolute().inset_0().size_full().child(el));
                 }
                 stack_div.into_any_element()
             } else {
@@ -308,7 +305,7 @@ pub(super) fn render_native_gpui_chart(
                     let stroke_col = series_color(&palette, si);
                     let mut fill_col = stroke_col;
                     fill_col.a = spec.fill_opacity.clamp(0.22, 0.85);
-                    let mut chart = AreaChart::new(layer)
+                    let chart = AreaChart::new(layer)
                         .id(SharedString::from(format!("{id_prefix}-area-{si}")))
                         .x(|r| r.label.clone())
                         .y(|r| r.value)
@@ -320,9 +317,6 @@ pub(super) fn render_native_gpui_chart(
                         .grid(si == 0 && spec.show_grid)
                         .tick_margin(1)
                         .interactive(interactive && si == 0);
-                    if si > 0 {
-                        chart = chart.y_tick_format(|_| "    ");
-                    }
                     let el = if spec.step {
                         chart.step_after().into_any_element()
                     } else if spec.smooth {
@@ -330,7 +324,7 @@ pub(super) fn render_native_gpui_chart(
                     } else {
                         chart.linear().into_any_element()
                     };
-                    stack_div = stack_div.child(div().absolute().inset_0().child(el));
+                    stack_div = stack_div.child(div().absolute().inset_0().size_full().child(el));
                 }
                 stack_div.into_any_element()
             } else {
@@ -368,10 +362,16 @@ pub(super) fn render_native_gpui_chart(
                         r.label.clone()
                     }
                 })
-                .label_gap(if outer_radius < 70.0 { 8.0 } else { 15.0 })
-                .outer_radius(outer_radius)
+                .label_gap(if outer_radius <= 0.0 || outer_radius < 70.0 {
+                    10.0
+                } else {
+                    15.0
+                })
                 .pad_angle(spec.pad_angle.clamp(0.0, 0.15))
                 .interactive(interactive);
+            if outer_radius > 0.0 {
+                chart = chart.outer_radius(outer_radius);
+            }
             if spec.donut {
                 chart = chart.inner_radius_ratio(0.55);
             }
@@ -400,10 +400,12 @@ pub(super) fn render_native_gpui_chart(
                 .id(SharedString::from(format!("{id_prefix}-radar")))
                 .label(|r| r.label.clone())
                 .label_color(palette.muted)
-                .outer_radius(outer_radius)
                 .grid(spec.show_grid)
                 .dot()
                 .interactive(interactive);
+            if outer_radius > 0.0 {
+                chart = chart.outer_radius(outer_radius);
+            }
             for si in 0..spec.series.len().max(1) {
                 let col = series_color(&palette, si);
                 let mut fill_col = col;
@@ -440,7 +442,7 @@ pub(super) fn render_native_gpui_chart(
             canvas(
                 |_, _, _| {},
                 move |bounds, (), window, _| {
-                    let max_r = (bounds.size.width.as_f32().min(bounds.size.height.as_f32()) * 0.42)
+                    let max_r = (bounds.size.width.as_f32().min(bounds.size.height.as_f32()) * 0.38)
                         .max(18.0);
                     if show_grid {
                         for ring in 1..=4 {
@@ -501,7 +503,7 @@ pub(super) fn render_native_gpui_chart(
             let canvas_el = canvas(
                 |_, _, _| {},
                 move |bounds, (), window, _| {
-                    let max_r = (bounds.size.width.as_f32().min(bounds.size.height.as_f32()) * 0.44)
+                    let max_r = (bounds.size.width.as_f32().min(bounds.size.height.as_f32()) * 0.39)
                         .max(20.0);
                     let n = gauge_rows.len().max(1);
                     let band_w = ((max_r * 0.72) / n as f32).clamp(6.0, 20.0);

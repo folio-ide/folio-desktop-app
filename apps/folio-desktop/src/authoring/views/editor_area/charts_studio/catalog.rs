@@ -81,22 +81,18 @@ impl ChartCatalogPreset {
                 }];
             }
             2 => {
-                spec.categories = vec!["Jan", "Feb", "Mar", "Apr", "May", "Jun"]
+                spec.categories = vec!["Q1", "Q2", "Q3", "Q4", "Q5"]
                     .into_iter()
                     .map(str::to_owned)
                     .collect();
                 spec.series = vec![
                     ChartSeries {
                         name: "Desktop".to_owned(),
-                        values: vec![45.0, 62.0, 58.0, 74.0, 82.0, 96.0],
+                        values: vec![45.0, 62.0, 58.0, 74.0, 88.0],
                     },
                     ChartSeries {
                         name: "Mobile".to_owned(),
-                        values: vec![32.0, 48.0, 54.0, 61.0, 70.0, 79.0],
-                    },
-                    ChartSeries {
-                        name: "Tablet".to_owned(),
-                        values: vec![18.0, 24.0, 29.0, 33.0, 38.0, 44.0],
+                        values: vec![32.0, 48.0, 54.0, 61.0, 72.0],
                     },
                 ];
             }
@@ -333,8 +329,8 @@ impl FolioShell {
             .map_or(Vec::new(), |ws| scan_chart_bundles(ws.root()).1);
         let avail_w = (window.viewport_size().width.as_f32() - 320.0).max(340.0);
         let cols = (avail_w / 360.0).floor().clamp(1.0, 3.0) as usize;
-        let preview_h = ((avail_w / cols as f32) * 0.54).clamp(210.0, 290.0);
-        let outer_radius = (preview_h * 0.24).clamp(44.0, 66.0);
+        let preview_h = ((avail_w / cols as f32) * 0.54).clamp(220.0, 300.0);
+        let outer_radius = 0.0_f32;
         let filtered_thumbs: Vec<&ChartCatalogPreset> = self
             .charts
             .catalog_thumbs
@@ -500,7 +496,7 @@ impl FolioShell {
                                             let native_thumb = render_native_gpui_chart(
                                                 &format!("cat-{}-{}", preset.id, idx),
                                                 &thumb_spec,
-                                                false,
+                                                true,
                                                 outer_radius,
                                                 cx,
                                             );
