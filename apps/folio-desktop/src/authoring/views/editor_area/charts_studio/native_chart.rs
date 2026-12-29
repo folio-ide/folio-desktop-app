@@ -126,10 +126,11 @@ fn series_color(palette: &LiveChartPalette, idx: usize) -> Hsla {
     palette.series[idx % palette.series.len()]
 }
 
-/// Renders the native `gpui_kit::component::chart` widget for `spec` with static visible axes/labels.
+/// Renders the native `gpui_kit::component::chart` widget for `spec` with its native animations.
 pub(super) fn render_native_gpui_chart(
     id_prefix: &str,
     spec: &ChartSpec,
+    interactive: bool,
     outer_radius: f32,
     cx: &App,
 ) -> AnyElement {
@@ -208,8 +209,7 @@ pub(super) fn render_native_gpui_chart(
                 .value_axis(true)
                 .grid(spec.show_grid)
                 .tick_margin(tick_stride)
-                .appear(false)
-                .interactive(false);
+                .interactive(interactive);
             if spec.show_values {
                 chart = chart.label(|r| format!("{:.0}", r.value));
             }
@@ -250,8 +250,7 @@ pub(super) fn render_native_gpui_chart(
                         .grid(si == 0 && spec.show_grid)
                         .tick_margin(1)
                         .dot()
-                        .appear(false)
-                        .interactive(false);
+                        .interactive(interactive && si == 0);
                     if si > 0 {
                         chart = chart.y_tick_format(|_| "    ");
                     }
@@ -275,8 +274,7 @@ pub(super) fn render_native_gpui_chart(
                     .grid(spec.show_grid)
                     .tick_margin(1)
                     .dot()
-                    .appear(false)
-                    .interactive(false);
+                    .interactive(interactive);
                 if spec.step {
                     chart.step_after().into_any_element()
                 } else if spec.smooth {
@@ -321,8 +319,7 @@ pub(super) fn render_native_gpui_chart(
                         .y_axis(true)
                         .grid(si == 0 && spec.show_grid)
                         .tick_margin(1)
-                        .appear(false)
-                        .interactive(false);
+                        .interactive(interactive && si == 0);
                     if si > 0 {
                         chart = chart.y_tick_format(|_| "    ");
                     }
@@ -348,8 +345,7 @@ pub(super) fn render_native_gpui_chart(
                     .y_axis(true)
                     .grid(spec.show_grid)
                     .tick_margin(1)
-                    .appear(false)
-                    .interactive(false);
+                    .interactive(interactive);
                 if spec.step {
                     chart.step_after().into_any_element()
                 } else if spec.smooth {
@@ -375,8 +371,7 @@ pub(super) fn render_native_gpui_chart(
                 .label_gap(if outer_radius < 70.0 { 8.0 } else { 15.0 })
                 .outer_radius(outer_radius)
                 .pad_angle(spec.pad_angle.clamp(0.0, 0.15))
-                .appear(false)
-                .interactive(false);
+                .interactive(interactive);
             if spec.donut {
                 chart = chart.inner_radius_ratio(0.55);
             }
@@ -408,8 +403,7 @@ pub(super) fn render_native_gpui_chart(
                 .outer_radius(outer_radius)
                 .grid(spec.show_grid)
                 .dot()
-                .appear(false)
-                .interactive(false);
+                .interactive(interactive);
             for si in 0..spec.series.len().max(1) {
                 let col = series_color(&palette, si);
                 let mut fill_col = col;
@@ -582,8 +576,7 @@ pub(super) fn render_native_gpui_chart(
                 .close(|c| c.close)
                 .grid(spec.show_grid)
                 .tick_margin(1)
-                .appear(false)
-                .interactive(false)
+                .interactive(interactive)
                 .into_any_element()
         }
         ChartKind::Sankey => {
@@ -614,8 +607,7 @@ pub(super) fn render_native_gpui_chart(
                 .node_label(|n| n.label.clone())
                 .node_color(|n| n.color)
                 .link_opacity(spec.fill_opacity.clamp(0.15, 0.85))
-                .appear(false)
-                .interactive(false)
+                .interactive(interactive)
                 .into_any_element()
         }
     };

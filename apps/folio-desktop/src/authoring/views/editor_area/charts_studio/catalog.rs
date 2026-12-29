@@ -500,6 +500,7 @@ impl FolioShell {
                                             let native_thumb = render_native_gpui_chart(
                                                 &format!("cat-{}-{}", preset.id, idx),
                                                 &thumb_spec,
+                                                false,
                                                 outer_radius,
                                                 cx,
                                             );
