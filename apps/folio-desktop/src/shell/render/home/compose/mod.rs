@@ -22,9 +22,10 @@ impl FolioShell {
         let hero_subtitle = self.t(&LocalizedMessage::new(keys::HOME_HERO_SUBTITLE));
         let typst_note = self.t(&LocalizedMessage::new(keys::HOME_TYPST_INCLUDED));
 
+        let metrics = crate::layout_metrics::LayoutMetrics::from_window(window);
         let logo_el = super::logo_animation::render_home_pixel_logo(
             "home-hero-folio-logo",
-            260.0,
+            metrics.home_logo_width(),
             cx.theme().primary,
             window,
             cx,
@@ -62,7 +63,7 @@ impl FolioShell {
 
         let bottom_composer = div()
             .w_full()
-            .max_w(px(680.0))
+            .max_w(px(metrics.home_composer_max_width()))
             .v_flex()
             .items_center()
             .gap_2()
@@ -95,7 +96,8 @@ impl FolioShell {
             });
 
         let upper_area = if has_chat_activity {
-            self.render_home_chat_feed(cx).into_any_element()
+            self.render_home_chat_feed(metrics.home_composer_max_width(), cx)
+                .into_any_element()
         } else {
             hero.into_any_element()
         };
@@ -110,7 +112,11 @@ impl FolioShell {
         self.apply_agent_typography(root)
     }
 
-    fn render_home_chat_feed(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn render_home_chat_feed(
+        &self,
+        max_w: f32,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let active_provider = AgentProviderKind::from_id(&self.config.agent.provider);
         let active_model = if self.config.agent.model.trim().is_empty() {
             active_provider.default_model().to_owned()
@@ -145,7 +151,7 @@ impl FolioShell {
             .flex_1()
             .min_h_0()
             .w_full()
-            .max_w(px(680.0))
+            .max_w(px(max_w))
             .child(feed)
     }
 
