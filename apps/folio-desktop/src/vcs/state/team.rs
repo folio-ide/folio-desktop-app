@@ -192,6 +192,7 @@ impl FolioShell {
                 }
                 Err(err) => {
                     self.team_webview_error = Some(err.to_string());
+                    cx.notify();
                     return;
                 }
             }
