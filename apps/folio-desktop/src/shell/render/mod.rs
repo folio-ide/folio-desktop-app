@@ -225,7 +225,24 @@ impl Render for FolioShell {
                     .into_any_element(),
             }
         } else {
-            center_and_agent
+            let collapsed = self.render_ide_collapsed_sidebar(cx);
+            let main = div().flex_1().min_w_0().h_full().child(center_and_agent);
+            match agent_dock_side.opposite() {
+                DockSide::Left => div()
+                    .size_full()
+                    .h_flex()
+                    .overflow_hidden()
+                    .child(collapsed)
+                    .child(main)
+                    .into_any_element(),
+                DockSide::Right => div()
+                    .size_full()
+                    .h_flex()
+                    .overflow_hidden()
+                    .child(main)
+                    .child(collapsed)
+                    .into_any_element(),
+            }
         };
 
         let title_bar = self.render_title_bar(window, cx).into_any_element();
