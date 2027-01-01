@@ -38,6 +38,8 @@ pub enum FolioIcon {
     BrandMark,
     /// Folio full horizontal wordmark (`1110x330`).
     BrandWordmark,
+    /// Folio final animation wordmark (`443x132`, crisp vector match for Home).
+    BrandWordmarkFinal,
     /// Google Gemini 4-point sparkle.
     Gemini,
     /// Anthropic Claude starburst.
@@ -63,6 +65,7 @@ impl FolioIcon {
         match self {
             Self::BrandMark => "icons/brand/folio.svg",
             Self::BrandWordmark => "icons/brand/folio-large.svg",
+            Self::BrandWordmarkFinal => "icons/brand/animation/Vector-1.svg",
             Self::Gemini => "icons/providers/gemini.svg",
             Self::Claude => "icons/providers/claude.svg",
             Self::OpenAi => "icons/providers/openai.svg",
@@ -91,6 +94,9 @@ impl AssetSource for FolioAssets {
             "icons/brand/folio.svg" => Some(include_bytes!("../assets/icons/brand/folio.svg")),
             "icons/brand/folio-large.svg" => {
                 Some(include_bytes!("../assets/icons/brand/folio-large.svg"))
+            }
+            "icons/brand/animation/Vector-1.svg" => {
+                Some(include_bytes!("../assets/icons/brand/animation/Vector-1.svg"))
             }
             // Provider fallback icons
             "icons/providers/gemini.svg" => {
@@ -159,6 +165,7 @@ impl AssetSource for FolioAssets {
         for custom in [
             FolioIcon::BrandMark.asset_path(),
             FolioIcon::BrandWordmark.asset_path(),
+            FolioIcon::BrandWordmarkFinal.asset_path(),
             FolioIcon::Gemini.asset_path(),
             FolioIcon::Claude.asset_path(),
             FolioIcon::OpenAi.asset_path(),

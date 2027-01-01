@@ -230,6 +230,14 @@ pub(crate) fn render_home_pixel_logo(
         .transition(Transition::new(Duration::from_millis(1000)).easing(Easing::Linear))
         .sample(window, cx);
     let t = sample.progress.clamp(0.0, 1.0);
+    if t >= 1.0 {
+        return gpui_kit::svg()
+            .path(crate::icons::FolioIcon::BrandWordmarkFinal.asset_path())
+            .w(px(width_px))
+            .h(px(height_px))
+            .text_color(color)
+            .into_any_element();
+    }
     let pixels = logo_pixels();
 
     canvas(
@@ -277,8 +285,8 @@ pub(crate) fn render_home_pixel_logo(
                     (p.cx * bw + dx, p.cy * bh + dy, sc, alpha)
                 };
 
-                let w = (p.w * bw * scale).max(1.0);
-                let h = (p.h * bh * scale).max(1.0);
+                let w = (p.w * bw * scale).max(0.35);
+                let h = (p.h * bh * scale).max(0.35);
                 let mut fill = color;
                 fill.a *= alpha;
                 let radius = (w.min(h) * 0.24).max(0.4);
