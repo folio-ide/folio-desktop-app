@@ -38,7 +38,11 @@ use std::path::Path;
 
 impl FolioShell {
     #[expect(clippy::too_many_lines)]
-    pub(crate) fn render_editor_area(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(crate) fn render_editor_area(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         if self.settings_open {
             return crate::shell::render::home::motion::section_fade_in(
                 "ide-view-settings",
@@ -75,7 +79,7 @@ impl FolioShell {
         if self.sidebar_mode == crate::shell::SidebarMode::SourceControl {
             return crate::shell::render::home::motion::section_fade_in(
                 "ide-view-vcs-studio",
-                self.render_vcs_studio(cx),
+                self.render_vcs_studio(window, cx),
             );
         }
         if let Some(vcs_detail) = self.render_vcs_detail_if_active(cx) {

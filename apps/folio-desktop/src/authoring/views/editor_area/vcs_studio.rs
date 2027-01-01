@@ -16,6 +16,7 @@ use folio_settings::i18n::LocalizedMessage;
 use folio_settings::i18n::locales::keys;
 use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::base::StyledExt as _;
+use gpui_kit::base::motion::{Presence, Transition};
 use gpui_kit::component::diff::DiffMode;
 use gpui_kit::component::resizable::{h_resizable, resizable_panel};
 use gpui_kit::component::scroll::ScrollableElement as _;
@@ -118,7 +119,11 @@ impl FolioShell {
 
     /// Renders the full-width Source Control Studio with top header, underline tabs,
     /// and a tailored body per tab while keeping the full Git Graph intact.
-    pub(super) fn render_vcs_studio(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_vcs_studio(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let title = self.t(&LocalizedMessage::new(keys::GIT_TITLE));
 
         let header = div()
@@ -201,14 +206,56 @@ impl FolioShell {
             }
             GitSidebarTab::Graph => {
                 let graph = self.render_full_git_graph_view(cx).into_any_element();
-                if let Some(detail) = self.render_vcs_detail_if_active(cx) {
+                let detail = self.render_vcs_detail_if_active(cx);
+                let has_detail = detail.is_some();
+                let motion = cx.theme().motion_tokens().clone();
+                let sample = Presence::new("vcs-graph-detail-motion", has_detail)
+                    .transition(Transition::new(motion.duration_fast).easing(motion.easing_move))
+                    .sample(window, cx);
+                let progress = sample.progress.clamp(0.0, 1.0);
+                let animating = sample.progress > 0.001 && sample.progress < 0.999;
+                let metrics = crate::layout_metrics::LayoutMetrics::from_window(window);
+                let target_w = (metrics.viewport_w * 0.36).clamp(380.0, 620.0);
+
+                if animating {
+                    let detail_w = target_w * progress;
+                    let mut row = div()
+                        .size_full()
+                        .h_flex()
+                        .overflow_hidden()
+                        .child(div().flex_1().min_w_0().h_full().child(graph));
+                    if let Some(d) = detail {
+                        row = row.child(
+                            div()
+                                .w(px(detail_w))
+                                .flex_shrink_0()
+                                .h_full()
+                                .opacity(progress)
+                                .border_l_1()
+                                .border_color(cx.theme().border)
+                                .overflow_hidden()
+                                .child(d),
+                        );
+                    } else {
+                        row = row.child(
+                            div()
+                                .w(px(detail_w))
+                                .flex_shrink_0()
+                                .h_full()
+                                .bg(cx.theme().background)
+                                .border_l_1()
+                                .border_color(cx.theme().border.opacity(progress)),
+                        );
+                    }
+                    row.into_any_element()
+                } else if let Some(d) = detail {
                     h_resizable("vcs-graph-split")
                         .child(resizable_panel().child(graph))
                         .child(
                             resizable_panel()
-                                .size(px(480.0))
+                                .size(px(target_w))
                                 .size_range(px(320.0)..px(820.0))
-                                .child(detail),
+                                .child(d),
                         )
                         .into_any_element()
                 } else {
