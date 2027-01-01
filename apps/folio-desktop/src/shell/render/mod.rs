@@ -208,7 +208,47 @@ impl Render for FolioShell {
             center_with_bottom
         };
 
-        let workspace = if self.sidebar_open {
+        let motion = cx.theme().motion_tokens().clone();
+        let sb_sample = gpui_kit::base::motion::Presence::new("ide-sidebar-motion", self.sidebar_open)
+            .transition(
+                gpui_kit::base::motion::Transition::new(motion.duration_fast)
+                    .easing(motion.easing_move),
+            )
+            .sample(window, cx);
+        let sb_progress = sb_sample.progress.clamp(0.0, 1.0);
+        let sb_animating = sb_sample.progress > 0.001 && sb_sample.progress < 0.999;
+
+        let workspace = if sb_animating {
+            let anim_w = 48.0 + (240.0 - 48.0) * sb_progress;
+            let sb_body = if sb_progress >= 0.45 {
+                self.render_sidebar(cx).into_any_element()
+            } else {
+                self.render_ide_collapsed_sidebar(cx).into_any_element()
+            };
+            let sb_el = div()
+                .w(px(anim_w))
+                .flex_shrink_0()
+                .h_full()
+                .overflow_hidden()
+                .child(sb_body);
+            let main = div().flex_1().min_w_0().h_full().child(center_and_agent);
+            match agent_dock_side.opposite() {
+                DockSide::Left => div()
+                    .size_full()
+                    .h_flex()
+                    .overflow_hidden()
+                    .child(sb_el)
+                    .child(main)
+                    .into_any_element(),
+                DockSide::Right => div()
+                    .size_full()
+                    .h_flex()
+                    .overflow_hidden()
+                    .child(main)
+                    .child(sb_el)
+                    .into_any_element(),
+            }
+        } else if self.sidebar_open {
             let sidebar_res = resizable_panel()
                 .size(px(240.0))
                 .size_range(px(180.0)..px(420.0))
