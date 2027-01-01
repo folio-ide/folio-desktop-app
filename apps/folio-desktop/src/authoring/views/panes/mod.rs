@@ -2,6 +2,7 @@
 
 mod editor_toolbar;
 mod hover_preview;
+pub(crate) mod image_lightbox;
 mod image_viewer;
 mod tab_bar;
 
