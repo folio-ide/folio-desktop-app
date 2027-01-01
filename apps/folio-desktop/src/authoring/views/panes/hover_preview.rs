@@ -39,7 +39,7 @@ impl FolioShell {
         };
 
         let rope = ed.text();
-        let line_count = rope.len_lines();
+        let line_count = rope.lines_len();
         let mut matched: Option<(String, std::path::PathBuf, Point<Pixels>)> = None;
         let doc_dir = Path::new(doc_id.as_str()).parent();
 
@@ -65,8 +65,7 @@ impl FolioShell {
         }
 
         if let Some((idx, lb)) = hit {
-            let line = rope.line(idx);
-            let line_str = line.to_string();
+            let line_str = rope.slice_line(idx).to_string();
             if let Some(target) = extract_line_image_target(&line_str) {
                 let rel_cand = doc_dir
                     .filter(|d| !d.as_os_str().is_empty())
