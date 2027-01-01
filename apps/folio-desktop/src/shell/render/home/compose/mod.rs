@@ -22,6 +22,14 @@ impl FolioShell {
         let hero_subtitle = self.t(&LocalizedMessage::new(keys::HOME_HERO_SUBTITLE));
         let typst_note = self.t(&LocalizedMessage::new(keys::HOME_TYPST_INCLUDED));
 
+        let logo_el = super::logo_animation::render_home_pixel_logo(
+            "home-hero-folio-logo",
+            260.0,
+            cx.theme().primary,
+            window,
+            cx,
+        );
+
         let hero = div()
             .flex_1()
             .min_h_0()
@@ -29,17 +37,8 @@ impl FolioShell {
             .v_flex()
             .items_center()
             .justify_center()
-            .gap_3()
-            .child(
-                div()
-                    .opacity(0.42)
-                    .child(
-                        gpui_kit::svg()
-                            .path(crate::icons::FolioIcon::BrandMark.asset_path())
-                            .size(px(52.0))
-                            .text_color(cx.theme().muted_foreground),
-                    ),
-            )
+            .gap_4()
+            .child(logo_el)
             .child(
                 div()
                     .v_flex()
