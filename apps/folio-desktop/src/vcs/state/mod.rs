@@ -92,11 +92,18 @@ impl FolioShell {
     }
 
     pub(crate) fn toggle_git_view(&mut self, _: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if self.sidebar_open && self.sidebar_mode == SidebarMode::SourceControl {
+        if self.sidebar_mode == SidebarMode::SourceControl {
             self.sidebar_mode = SidebarMode::Explorer;
         } else {
-            self.sidebar_open = true;
             self.sidebar_mode = SidebarMode::SourceControl;
+            self.settings_open = false;
+            self.assets_catalog.open = false;
+            self.bibliography.open = false;
+            self.project_settings_open = false;
+            self.diagrams.open = false;
+            self.charts.open = false;
+            self.doc_viewer.open = false;
+            self.pdf_studio.open = false;
             self.refresh_git_status(window, cx);
         }
         cx.notify();

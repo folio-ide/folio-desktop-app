@@ -74,7 +74,15 @@ impl FolioShell {
             && !self.diagrams.open
             && !self.doc_viewer.open
             && !self.pdf_studio.open;
-        let in_git = self.sidebar_mode == super::SidebarMode::SourceControl;
+        let in_git = self.sidebar_mode == super::SidebarMode::SourceControl
+            && !self.settings_open
+            && !self.assets_catalog.open
+            && !self.bibliography.open
+            && !self.project_settings_open
+            && !self.diagrams.open
+            && !self.charts.open
+            && !self.doc_viewer.open
+            && !self.pdf_studio.open;
         IdeNavState {
             in_doc,
             in_bib,
