@@ -10,6 +10,7 @@ use gpui_kit::base::{Selectable as _, StyledExt as _};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::diff::Diff;
 use gpui_kit::component::input::Input;
+use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _};
 use gpui_kit::gpui::{
     Context, ElementId, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
@@ -18,66 +19,44 @@ use gpui_kit::gpui::{
 
 impl FolioShell {
     pub(crate) fn render_git_tabs(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let changes_active = self.git_tab == GitSidebarTab::Changes;
-        let history_active = self.git_tab == GitSidebarTab::History;
-        let graph_active = self.git_tab == GitSidebarTab::Graph;
-        let charts_active = self.git_tab == GitSidebarTab::Charts;
+        let selected_idx = match self.git_tab {
+            GitSidebarTab::Changes => 0,
+            GitSidebarTab::History => 1,
+            GitSidebarTab::Graph => 2,
+            GitSidebarTab::Charts => 3,
+        };
         let changes_label = self.t(&LocalizedMessage::new(keys::GIT_TAB_CHANGES));
         let history_label = self.t(&LocalizedMessage::new(keys::GIT_TAB_HISTORY));
         let graph_label = self.t(&LocalizedMessage::new(keys::GIT_TAB_GRAPH));
+        let charts_label = self.t(&LocalizedMessage::new(keys::IDE_NAV_CHARTS));
 
-        div()
-            .w_full()
-            .h_flex()
-            .gap_1()
-            .child(
-                Button::new("git-tab-changes")
-                    .ghost()
-                    .xsmall()
-                    .selected(changes_active)
-                    .label(changes_label)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.git_tab = GitSidebarTab::Changes;
-                        cx.notify();
-                    })),
-            )
-            .child(
-                Button::new("git-tab-history")
-                    .ghost()
-                    .xsmall()
-                    .selected(history_active)
-                    .label(history_label)
-                    .on_click(cx.listener(|this, _, window, cx| {
+        TabBar::new("git-tabs")
+            .underline()
+            .selected_index(selected_idx)
+            .on_click(cx.listener(|this, idx: &usize, window, cx| {
+                match *idx {
+                    0 => this.git_tab = GitSidebarTab::Changes,
+                    1 => {
                         this.git_tab = GitSidebarTab::History;
                         this.refresh_git_status(window, cx);
-                        cx.notify();
-                    })),
-            )
-            .child(
-                Button::new("git-tab-graph")
-                    .ghost()
-                    .xsmall()
-                    .selected(graph_active)
-                    .label(graph_label)
-                    .on_click(cx.listener(|this, _, window, cx| {
+                    }
+                    2 => {
                         this.git_tab = GitSidebarTab::Graph;
                         this.refresh_git_status(window, cx);
-                        cx.notify();
-                    })),
-            )
-            .child(
-                Button::new("git-tab-charts")
-                    .ghost()
-                    .xsmall()
-                    .selected(charts_active)
-                    .label("Charts")
-                    .on_click(cx.listener(|this, _, window, cx| {
+                    }
+                    3 => {
                         this.git_tab = GitSidebarTab::Charts;
                         this.refresh_git_status(window, cx);
                         this.refresh_repo_insights(cx);
-                        cx.notify();
-                    })),
-            )
+                    }
+                    _ => {}
+                }
+                cx.notify();
+            }))
+            .child(Tab::new().label(changes_label))
+            .child(Tab::new().label(history_label))
+            .child(Tab::new().label(graph_label))
+            .child(Tab::new().label(charts_label))
     }
 
     #[expect(clippy::too_many_lines)]
