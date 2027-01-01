@@ -65,7 +65,7 @@ impl FolioIcon {
         match self {
             Self::BrandMark => "icons/brand/folio.svg",
             Self::BrandWordmark => "icons/brand/folio-large.svg",
-            Self::BrandWordmarkFinal => "icons/brand/animation/Vector-1.svg",
+            Self::BrandWordmarkFinal => "icons/brand/folio-wordmark.svg",
             Self::Gemini => "icons/providers/gemini.svg",
             Self::Claude => "icons/providers/claude.svg",
             Self::OpenAi => "icons/providers/openai.svg",
@@ -95,8 +95,8 @@ impl AssetSource for FolioAssets {
             "icons/brand/folio-large.svg" => {
                 Some(include_bytes!("../assets/icons/brand/folio-large.svg"))
             }
-            "icons/brand/animation/Vector-1.svg" => {
-                Some(include_bytes!("../assets/icons/brand/animation/Vector-1.svg"))
+            "icons/brand/folio-wordmark.svg" => {
+                Some(include_bytes!("../assets/icons/brand/folio-wordmark.svg"))
             }
             // Provider fallback icons
             "icons/providers/gemini.svg" => {

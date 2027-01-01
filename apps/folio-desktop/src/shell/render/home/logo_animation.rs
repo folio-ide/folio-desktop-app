@@ -16,8 +16,7 @@ use gpui_kit::gpui::{
 };
 
 /// Embedded final «Folio» pixel wordmark (`443×132`, 1,106 rounded-square subpaths).
-const LOGO_SVG: &str =
-    include_str!("../../../../assets/icons/brand/animation/Vector-1.svg");
+const LOGO_SVG: &str = include_str!("../../../../assets/icons/brand/folio-wordmark.svg");
 
 /// Native aspect ratio of `LOGO_SVG` (`width / height`).
 pub(crate) const LOGO_ASPECT_RATIO: f32 = 443.0 / 132.0;
