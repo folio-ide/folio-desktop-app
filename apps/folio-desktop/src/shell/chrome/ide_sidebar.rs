@@ -27,6 +27,7 @@ pub(super) struct IdeNavState {
     pub in_diagrams: bool,
     pub in_charts: bool,
     pub in_style: bool,
+    pub in_git: bool,
     pub in_proj_cfg: bool,
 }
 
@@ -73,6 +74,7 @@ impl FolioShell {
             && !self.diagrams.open
             && !self.doc_viewer.open
             && !self.pdf_studio.open;
+        let in_git = self.sidebar_mode == super::SidebarMode::SourceControl;
         IdeNavState {
             in_doc,
             in_bib,
@@ -80,6 +82,7 @@ impl FolioShell {
             in_diagrams,
             in_charts,
             in_style,
+            in_git,
             in_proj_cfg,
         }
     }
@@ -248,7 +251,9 @@ impl FolioShell {
         let in_diagrams = nav.in_diagrams;
         let in_charts = nav.in_charts;
         let in_style = nav.in_style;
+        let in_git = nav.in_git;
         let in_proj_cfg = nav.in_proj_cfg;
+        let git_changes = self.git_change_count();
 
         div()
             .w_full()
@@ -330,6 +335,15 @@ impl FolioShell {
                         this.open_pdf_studio(ev, win, cx);
                     }
                 }),
+                cx,
+            ))
+            .child(render_ide_nav_row(
+                "ide-nav-git",
+                Icon::new(LucideIcon::GitBranch),
+                self.t(&LocalizedMessage::new(keys::GIT_TITLE)),
+                (git_changes > 0).then_some(git_changes),
+                in_git,
+                cx.listener(Self::toggle_git_view),
                 cx,
             ))
             .child(render_ide_nav_row(

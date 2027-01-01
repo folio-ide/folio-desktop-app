@@ -111,6 +111,16 @@ impl FolioShell {
                     })),
             )
             .child(
+                SidebarMenuItem::new(self.t(&LocalizedMessage::new(keys::GIT_TITLE)))
+                    .icon(Icon::new(LucideIcon::GitBranch))
+                    .active(nav.in_git)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.sidebar_open = true;
+                        this.sidebar_mode = super::SidebarMode::SourceControl;
+                        cx.notify();
+                    })),
+            )
+            .child(
                 SidebarMenuItem::new(self.t(&LocalizedMessage::new(keys::IDE_NAV_PROJECT_SETTINGS)))
                     .icon(Icon::new(LucideIcon::SlidersHorizontal))
                     .active(nav.in_proj_cfg)
