@@ -145,11 +145,6 @@ impl FolioShell {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let app_name = self.t(&LocalizedMessage::new(keys::APP_NAME));
-        let workspace_name: Option<SharedString> = self
-            .workspace
-            .as_ref()
-            .and_then(|ws| ws.root().file_name())
-            .map(|name| name.to_string_lossy().into_owned().into());
         let sidebar_tooltip = self.t(&LocalizedMessage::new(keys::SHELL_ACTION_TOGGLE_SIDEBAR));
 
         let layout = self.config.general.window_controls_layout;
@@ -191,8 +186,9 @@ impl FolioShell {
                                 .tooltip(app_name)
                                 .child(
                                     gpui_kit::svg()
-                                        .path(crate::icons::FolioIcon::BrandMark.asset_path())
-                                        .size(px(16.0))
+                                        .path(crate::icons::FolioIcon::BrandWordmark.asset_path())
+                                        .w(px(54.0))
+                                        .h(px(16.0))
                                         .text_color(cx.theme().foreground),
                                 )
                                 .on_click(cx.listener(Self::toggle_app_menu)),
@@ -204,15 +200,6 @@ impl FolioShell {
                                 .icon(IconName::PanelLeft)
                                 .tooltip(sidebar_tooltip)
                                 .on_click(cx.listener(Self::toggle_sidebar)),
-                        )
-                        .child(
-                            Button::new("titlebar-project-switcher")
-                                .ghost()
-                                .xsmall()
-                                .selected(self.project_switcher_open)
-                                .label(workspace_name.unwrap_or_else(|| SharedString::from("Open Project…")))
-                                .tooltip("Open Recent Projects (Ctrl-Alt-O)")
-                                .on_click(cx.listener(Self::toggle_project_switcher)),
                         )
                         .children(
                             self.workspace
