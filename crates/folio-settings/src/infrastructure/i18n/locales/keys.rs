@@ -1906,3 +1906,33 @@ pub const CLONE_NON_FOLIO_DESC: MessageKey = MessageKey::from_static("clone.non_
 pub const CLONE_NON_FOLIO_OPEN: MessageKey = MessageKey::from_static("clone.non_folio.open");
 /// Non-Folio adapt to style button.
 pub const CLONE_NON_FOLIO_ADAPT: MessageKey = MessageKey::from_static("clone.non_folio.adapt");
+/// Source Control Team tab label.
+pub const GIT_TAB_TEAM: MessageKey = MessageKey::from_static("git.tab.team");
+/// Team view title.
+pub const GIT_TEAM_TITLE: MessageKey = MessageKey::from_static("git.team.title");
+/// Team contributor count badge.
+pub const GIT_TEAM_COUNT: MessageKey = MessageKey::from_static("git.team.count");
+/// Team contributor commits label.
+pub const GIT_TEAM_COMMITS: MessageKey = MessageKey::from_static("git.team.commits");
+/// Team empty state message.
+pub const GIT_TEAM_EMPTY: MessageKey = MessageKey::from_static("git.team.empty");
+/// Team search placeholder.
+pub const GIT_TEAM_SEARCH: MessageKey = MessageKey::from_static("git.team.search");
+/// Open profile on GitHub button.
+pub const GIT_TEAM_OPEN_GITHUB: MessageKey = MessageKey::from_static("git.team.open_github");
+/// Refresh cached GitHub profile button.
+pub const GIT_TEAM_REFRESH: MessageKey = MessageKey::from_static("git.team.refresh");
+/// Loading GitHub profile label.
+pub const GIT_TEAM_LOADING_PROFILE: MessageKey =
+    MessageKey::from_static("git.team.loading_profile");
+/// Missing profile README message.
+pub const GIT_TEAM_NO_README: MessageKey = MessageKey::from_static("git.team.no_readme");
+/// Profile followers count label.
+pub const GIT_TEAM_FOLLOWERS: MessageKey = MessageKey::from_static("git.team.followers");
+/// Profile public repos count label.
+pub const GIT_TEAM_REPOS: MessageKey = MessageKey::from_static("git.team.repos");
+/// Last commit label.
+pub const GIT_TEAM_LAST_COMMIT: MessageKey = MessageKey::from_static("git.team.last_commit");
+/// Notice when WebView is unavailable on the platform.
+pub const GIT_TEAM_WEBVIEW_FALLBACK: MessageKey =
+    MessageKey::from_static("git.team.webview_fallback");

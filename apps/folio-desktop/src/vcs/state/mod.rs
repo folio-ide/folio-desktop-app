@@ -2,6 +2,7 @@
 
 mod actions;
 pub(crate) mod clone;
+mod team;
 pub(crate) use clone::{ClonePhase, CloneState};
 
 use crate::avatars::{AvatarEntry, fetch_avatar_image, normalize_email};

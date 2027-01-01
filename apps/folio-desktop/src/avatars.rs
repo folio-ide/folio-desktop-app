@@ -98,7 +98,7 @@ pub fn email_sha256_hex(email: &str) -> String {
 }
 
 /// Returns `true` when `name` matches GitHub's handle rules (1–39 ASCII alnum/`-`).
-fn looks_like_github_username(name: &str) -> bool {
+pub(crate) fn looks_like_github_username(name: &str) -> bool {
     let trimmed = name.trim();
     if trimmed.is_empty() || trimmed.len() > 39 {
         return false;
