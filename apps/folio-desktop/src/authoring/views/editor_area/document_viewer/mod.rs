@@ -130,16 +130,17 @@ impl FolioShell {
         let sheet_w = (BASE_SHEET_WIDTH * zoom_factor).round();
         let sheet_h = (sheet_w * self.page_aspect_ratio()).round();
 
-        let viewport_w = f32::from(window.viewport_size().width);
-        let sidebar_w = if self.sidebar_open { 236.0 } else { 0.0 };
-        let agent_w = if self.agent_panel.open { 360.0 } else { 0.0 };
+        let metrics = crate::layout_metrics::LayoutMetrics::from_window(window);
         let rail_w = self.doc_viewer.rail_width.get().max(120.0);
-        let avail_w = (viewport_w - sidebar_w - agent_w - rail_w - 48.0).max(sheet_w);
+        let avail_w =
+            metrics.available_width(self.sidebar_open, self.agent_panel.open, rail_w + 48.0, sheet_w);
 
-        #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let cols = ((avail_w + SHEET_GAP) / (sheet_w + SHEET_GAP))
-            .floor()
-            .max(1.0) as usize;
+        let cols = crate::layout_metrics::LayoutMetrics::grid_columns(
+            avail_w,
+            sheet_w,
+            SHEET_GAP,
+            None,
+        );
         (cols, sheet_w, sheet_h)
     }
 

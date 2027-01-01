@@ -78,6 +78,32 @@ impl LayoutMetrics {
         (self.viewport_w * 0.80).clamp(640.0, 1120.0)
     }
 
+    /// Fluid maximum width for centered Home/Settings/Project pages.
+    #[must_use]
+    pub(crate) fn page_content_max_width(self) -> f32 {
+        (self.viewport_w * 0.72).clamp(560.0, 1040.0)
+    }
+
+    /// Fluid maximum width for large modal dialogs.
+    #[must_use]
+    pub(crate) fn modal_max_width(self) -> f32 {
+        (self.viewport_w * 0.84).clamp(520.0, 1060.0)
+    }
+
+    /// Computes horizontal space remaining after optional sidebars and chrome.
+    #[must_use]
+    pub(crate) fn available_width(
+        self,
+        sidebar_open: bool,
+        agent_open: bool,
+        extra_px: f32,
+        min_w: f32,
+    ) -> f32 {
+        let sidebar_w = if sidebar_open { 236.0 } else { 0.0 };
+        let agent_w = if agent_open { 360.0 } else { 0.0 };
+        (self.viewport_w - sidebar_w - agent_w - extra_px).max(min_w)
+    }
+
     /// Computes responsive column count for a card grid given available width,
     /// minimum/target card width, gap, and optional upper bound.
     #[must_use]
@@ -118,6 +144,9 @@ mod tests {
         assert_eq!(expanded.home_logo_width(), 340.0);
         assert_eq!(expanded.home_composer_max_width(), 780.0);
         assert_eq!(expanded.onboarding_max_width(), 1120.0);
+        assert_eq!(expanded.page_content_max_width(), 1040.0);
+        assert_eq!(expanded.modal_max_width(), 1060.0);
+        assert_eq!(expanded.available_width(true, true, 40.0, 200.0), 1284.0);
     }
 
     #[test]
