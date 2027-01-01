@@ -27,10 +27,10 @@ use gpui_kit::component::{
 };
 use gpui_kit::{
     App, Context, Entity, FontWeight,
-    Image, InteractiveElement as _, IntoElement, ObjectFit,
+    Image, InteractiveElement as _, IntoElement,
     ParentElement as _, Pixels, Point, Render, ScrollHandle, SharedString,
     StatefulInteractiveElement as _, Styled as _, StyledImage as _, Subscription, Task, Window,
-    div, img, px,
+    div, px,
 };
 
 use crate::agent::AgentSettingsTab;

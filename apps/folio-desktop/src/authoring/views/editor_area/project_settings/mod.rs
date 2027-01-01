@@ -8,12 +8,23 @@ pub(crate) use folio_authoring::workspace::{
 };
 
 /// Cohesive state for the Project Settings (`Files & Order`) view.
+/// Cached counts shown in the IDE document sidebar (updated asynchronously off the UI thread).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct IdeProjectCounts {
+    pub bib_entries: usize,
+    pub assets: usize,
+    pub diagrams: usize,
+    pub charts: usize,
+}
+
 #[derive(Debug, Default)]
 pub(crate) struct ProjectFilesState {
     pub items: Vec<ProjectOrderFileItem>,
     pub dirty: bool,
     pub highlight: Option<String>,
     pub pending_note: Option<String>,
+    pub sidebar_counts: IdeProjectCounts,
+    pub sidebar_counts_gen: u64,
 }
 
 impl ProjectFilesState {
@@ -23,5 +34,7 @@ impl ProjectFilesState {
         self.dirty = false;
         self.highlight = None;
         self.pending_note = None;
+        self.sidebar_counts = IdeProjectCounts::default();
+        self.sidebar_counts_gen = self.sidebar_counts_gen.wrapping_add(1);
     }
 }

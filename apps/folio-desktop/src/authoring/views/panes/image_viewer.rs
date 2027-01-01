@@ -114,6 +114,7 @@ impl FolioShell {
             )
             .child(
                 div()
+                    .image_cache(self.assets_catalog.image_cache.clone())
                     .id("image-viewer-canvas")
                     .flex_1()
                     .min_h_0()
@@ -129,7 +130,7 @@ impl FolioShell {
                                 ScrollDelta::Pixels(p) => f32::from(p.y),
                                 ScrollDelta::Lines(l) => l.y * 24.0,
                             };
-                            let factor = if dy > 0.0 { 1.15 } else { 1.0 / 1.15 };
+                            let factor = (1.0 + dy * 0.0025).clamp(0.75, 1.35);
                             this.image_viewer_zoom =
                                 (this.image_viewer_zoom * factor).clamp(0.2, 6.0);
                             cx.notify();
