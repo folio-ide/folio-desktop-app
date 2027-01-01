@@ -1936,3 +1936,8 @@ pub const GIT_TEAM_LAST_COMMIT: MessageKey = MessageKey::from_static("git.team.l
 /// Notice when WebView is unavailable on the platform.
 pub const GIT_TEAM_WEBVIEW_FALLBACK: MessageKey =
     MessageKey::from_static("git.team.webview_fallback");
+/// Button label to open the animated WebKitGTK profile viewer on Linux Wayland.
+pub const GIT_TEAM_ANIMATED_VIEW: MessageKey = MessageKey::from_static("git.team.animated_view");
+/// Tooltip for the animated profile viewer button.
+pub const GIT_TEAM_ANIMATED_VIEW_TOOLTIP: MessageKey =
+    MessageKey::from_static("git.team.animated_view_tooltip");

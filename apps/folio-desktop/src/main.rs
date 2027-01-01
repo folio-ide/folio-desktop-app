@@ -20,6 +20,10 @@ use gpui_kit::{AppContext as _, Bounds, TaskExt as _, WindowBounds, WindowOption
 use shell::FolioShell;
 
 fn main() {
+    if vcs::profiles::maybe_run_profile_viewer_from_args() {
+        return;
+    }
+
     gpui_kit::application()
         .with_assets(icons::FolioAssets)
         .run(|cx| {

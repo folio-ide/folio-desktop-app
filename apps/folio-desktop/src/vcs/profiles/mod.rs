@@ -3,6 +3,7 @@
 mod fetch;
 mod html;
 mod native_parser;
+mod viewer;
 
 use std::collections::HashMap;
 
@@ -14,6 +15,7 @@ use crate::avatars::{looks_like_github_username, normalize_email};
 pub(crate) use fetch::fetch_github_profile_cached;
 pub(crate) use html::{ReadmeTheme, render_profile_readme_html};
 pub(crate) use native_parser::{ProfileBlock, ProfileImage, parse_profile_readme_blocks};
+pub(crate) use viewer::{launch_animated_profile_viewer, maybe_run_profile_viewer_from_args};
 
 /// Aggregated statistics for a single repository contributor.
 #[derive(Debug, Clone, PartialEq, Eq)]

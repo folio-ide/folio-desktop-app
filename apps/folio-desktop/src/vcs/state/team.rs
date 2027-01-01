@@ -6,7 +6,7 @@ use gpui_kit::gpui::{AppContext as _, ClickEvent, Context, Window};
 use crate::shell::FolioShell;
 use crate::vcs::profiles::{
     CollaboratorSummary, ProfileEntry, ReadmeTheme, fetch_github_profile_cached,
-    render_profile_readme_html,
+    launch_animated_profile_viewer, render_profile_readme_html,
 };
 
 fn hsla_to_hex(color: gpui_kit::gpui::Hsla) -> String {
@@ -47,6 +47,50 @@ impl FolioShell {
         self.selected_team_member = None;
         self.team_readme_webview_key = None;
         cx.notify();
+    }
+
+    /// Opens the selected contributor's README in a standalone native WebKitGTK window
+    /// (used on Linux Wayland where `gpui-webview` cannot embed inside the main window).
+    pub(crate) fn open_animated_team_profile(
+        &mut self,
+        _: &ClickEvent,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(login) = self
+            .selected_team_member
+            .as_ref()
+            .and_then(|m| m.github_username.clone())
+        else {
+            return;
+        };
+        let key = login.trim().to_ascii_lowercase();
+        let Some(ProfileEntry::Loaded(profile)) = self.github_profile_cache.get(&key) else {
+            return;
+        };
+        let Some(markdown) = profile.readme_markdown.as_deref() else {
+            return;
+        };
+        let bg_hex = hsla_to_hex(cx.theme().background);
+        let fg_hex = hsla_to_hex(cx.theme().foreground);
+        let muted_hex = hsla_to_hex(cx.theme().muted_foreground);
+        let border_hex = hsla_to_hex(cx.theme().border);
+        let link_hex = hsla_to_hex(cx.theme().primary);
+        let surface_hex = hsla_to_hex(cx.theme().secondary);
+        let html = render_profile_readme_html(
+            markdown,
+            &profile.login,
+            ReadmeTheme {
+                bg: &bg_hex,
+                fg: &fg_hex,
+                muted: &muted_hex,
+                border: &border_hex,
+                link: &link_hex,
+                surface: &surface_hex,
+            },
+        );
+        let title = format!("@{} — GitHub Profile", profile.login);
+        launch_animated_profile_viewer(&title, &html);
     }
 
     /// Forces a fresh network download for the currently selected contributor's GitHub profile.

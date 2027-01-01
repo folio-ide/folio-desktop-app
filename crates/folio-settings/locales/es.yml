@@ -765,3 +765,5 @@ _version: 1
 "git.team.repos": "{count} repos"
 "git.team.last_commit": "Último commit"
 "git.team.webview_fallback": "Mostrando vista simple del perfil (WebView requiere X11/XWayland en Linux)."
+"git.team.animated_view": "Ver animado"
+"git.team.animated_view_tooltip": "Abrir el README de perfil con animaciones SVG completas"

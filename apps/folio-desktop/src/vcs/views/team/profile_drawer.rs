@@ -140,6 +140,24 @@ impl FolioShell {
                             .h_flex()
                             .items_center()
                             .gap_1()
+                            .children(
+                                (self.team_webview_error.is_some()
+                                    && loaded_profile
+                                        .is_some_and(|p| p.readme_markdown.is_some()))
+                                .then(|| {
+                                    Button::new("team-profile-animated-view")
+                                        .primary()
+                                        .xsmall()
+                                        .icon(LucideIcon::Sparkles)
+                                        .label(self.t(&LocalizedMessage::new(
+                                            keys::GIT_TEAM_ANIMATED_VIEW,
+                                        )))
+                                        .tooltip(self.t(&LocalizedMessage::new(
+                                            keys::GIT_TEAM_ANIMATED_VIEW_TOOLTIP,
+                                        )))
+                                        .on_click(cx.listener(Self::open_animated_team_profile))
+                                }),
+                            )
                             .children(member.github_username.as_ref().map(|_| {
                                 Button::new("team-profile-refresh")
                                     .ghost()
