@@ -247,6 +247,29 @@ impl FolioShell {
         };
         let divider = |cx: &App| div().w_full().h(px(1.0)).my_1().bg(cx.theme().border);
 
+        menu = menu
+            .child(
+                div()
+                    .id("app-menu:return-home")
+                    .w_full()
+                    .h_flex()
+                    .items_center()
+                    .gap_2()
+                    .px_2p5()
+                    .py_1p5()
+                    .rounded(cx.theme().radius)
+                    .text_sm()
+                    .text_color(cx.theme().foreground)
+                    .cursor_pointer()
+                    .hover(|style| style.bg(cx.theme().secondary))
+                    .child(gpui_kit::component::Icon::new(gpui_kit::assets::IconName::House).xsmall())
+                    .child(self.t(&LocalizedMessage::new(keys::HOME_NAV_HOME)))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.return_to_home(cx);
+                    })),
+            )
+            .child(divider(cx));
+
         let new_proj_label = self.t(&LocalizedMessage::new(keys::PROJECT_NEW_TITLE));
         menu = menu.child(
             div()

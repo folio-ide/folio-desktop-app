@@ -398,6 +398,17 @@ impl FolioShell {
                 cx,
             ))
             .child(render_ide_nav_row(
+                "ide-footer-home",
+                Icon::new(LucideIcon::House),
+                self.t(&LocalizedMessage::new(keys::HOME_NAV_HOME)),
+                None,
+                false,
+                cx.listener(|this, _, _, cx| {
+                    this.return_to_home(cx);
+                }),
+                cx,
+            ))
+            .child(render_ide_nav_row(
                 "ide-footer-settings",
                 Icon::new(IconName::Settings),
                 self.t(&LocalizedMessage::new(keys::IDE_SIDEBAR_SETTINGS)),
