@@ -19,12 +19,16 @@ mod vcs;
 use gpui_kit::{AppContext as _, Bounds, TaskExt as _, WindowBounds, WindowOptions, px, size};
 use shell::FolioShell;
 
-fn main() {
-    if vcs::profiles::maybe_run_profile_viewer_from_args() {
-        return;
+fn create_application() -> gpui_kit::Application {
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("DISPLAY").is_some_and(|v| !v.is_empty()) {
+        return gpui_kit::platform::linux(gpui_kit::gpui::WindowingModes::X11);
     }
-
     gpui_kit::application()
+}
+
+fn main() {
+    create_application()
         .with_assets(icons::FolioAssets)
         .run(|cx| {
             gpui_kit::init(cx);
