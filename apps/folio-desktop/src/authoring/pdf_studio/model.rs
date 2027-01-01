@@ -23,10 +23,11 @@ use gpui_kit::{
 /// Active sidebar tab inside PDF Studio.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum PdfStudioTab {
-    /// Ordered list of workspace files to include.
-    #[default]
+    /// Ordered list of workspace files to include (managed in Project Settings).
+    #[expect(dead_code)]
     Files,
     /// Paper size, orientation, margins, font family, and font size.
+    #[default]
     Layout,
     /// Heading/callout presets and Typst Universe design libraries catalog.
     Design,
@@ -306,6 +307,7 @@ pub struct PdfStudioLabels {
     /// View title.
     pub title: SharedString,
     /// Files tab/section heading.
+    #[expect(dead_code)]
     pub files_heading: SharedString,
     /// Layout tab/section heading.
     pub layout_heading: SharedString,
@@ -446,9 +448,11 @@ pub struct DraggedPdfEntry {
     /// Original index of the dragged row.
     pub source_idx: usize,
     /// Display filename shown in the drag ghost pill.
+    #[expect(dead_code)]
     pub label: SharedString,
 }
 
+#[expect(dead_code)]
 pub(super) struct DragPdfEntryPreview {
     pub(super) label: SharedString,
 }

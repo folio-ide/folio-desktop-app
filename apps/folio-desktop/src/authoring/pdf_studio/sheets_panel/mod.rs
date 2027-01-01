@@ -28,6 +28,7 @@ pub(super) fn render_pdf_sheets_panel(
     state: &PdfStudioState,
     labels: &PdfStudioLabels,
     has_typst_files: bool,
+    preview_avail_w: f32,
     on_zoom_out: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     on_zoom_reset: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     on_zoom_in: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
@@ -43,9 +44,10 @@ pub(super) fn render_pdf_sheets_panel(
     cx: &App,
 ) -> AnyElement {
     let portrait_aspect = state.config.paper.portrait_aspect();
+    let max_fit_w = (preview_avail_w - 48.0).max(200.0);
     let (base_sheet_width, aspect) = match state.config.orientation {
-        PageOrientation::Portrait => (540.0_f32, portrait_aspect),
-        PageOrientation::Landscape => (720.0_f32, 1.0 / portrait_aspect),
+        PageOrientation::Portrait => (max_fit_w.min(640.0), portrait_aspect),
+        PageOrientation::Landscape => (max_fit_w.min(820.0), 1.0 / portrait_aspect),
     };
     let sheet_width = base_sheet_width * (f32::from(state.zoom_pct.clamp(50, 200)) / 100.0);
     let sheet_height = sheet_width / aspect;

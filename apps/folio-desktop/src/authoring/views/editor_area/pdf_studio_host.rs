@@ -14,7 +14,7 @@ use gpui_kit::gpui::{ClickEvent, Context, IntoElement, SharedString, Window};
 
 impl FolioShell {
     #[expect(clippy::too_many_lines)]
-    pub(super) fn render_pdf_studio_host(&self, _window: &Window, cx: &mut Context<Self>) -> gpui_kit::AnyElement {
+    pub(super) fn render_pdf_studio_host(&self, window: &Window, cx: &mut Context<Self>) -> gpui_kit::AnyElement {
             let total = self.pdf_studio.page_count;
             let page_count_label = if total == 0 {
                 SharedString::default()
@@ -312,9 +312,14 @@ impl FolioShell {
                     }
                 }),
             };
+            let metrics = crate::layout_metrics::LayoutMetrics::from_window(window);
+            let avail_w =
+                metrics.available_width(self.sidebar_open, self.agent_panel.open, 0.0, 320.0);
             render_pdf_studio(
                 &self.pdf_studio,
                 &labels,
+                avail_w,
+                metrics.viewport_h,
                 cx.listener(Self::close_pdf_studio),
                 cx.listener(Self::export_pdf_studio),
                 move |tab: PdfStudioTab, _, app| {
