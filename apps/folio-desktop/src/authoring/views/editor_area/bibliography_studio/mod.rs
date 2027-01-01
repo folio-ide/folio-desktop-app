@@ -6,11 +6,10 @@ mod sources;
 use folio_settings::i18n::LocalizedMessage;
 use folio_settings::i18n::locales::keys;
 use gpui_kit::assets::IconName as LucideIcon;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::{Button, ButtonGroup, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::tab::{Tab, TabBar};
-use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, Selectable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::gpui::{
     AppContext as _, Context, FontWeight, IntoElement, ParentElement as _, Styled as _, Window, div,
     px,
@@ -32,6 +31,10 @@ pub(crate) struct BibliographyState {
     pub(crate) filter: BibFilter,
     pub(crate) search_input: Option<gpui_kit::gpui::Entity<InputState>>,
     pub(crate) backup_prompted: bool,
+    pub(crate) rows: Vec<BibSourceRow>,
+    pub(crate) bib_exists: bool,
+    pub(crate) bib_has_backup: bool,
+    pub(crate) refresh_gen: u64,
 }
 
 impl Default for BibliographyState {
@@ -41,6 +44,10 @@ impl Default for BibliographyState {
             filter: BibFilter::All,
             search_input: None,
             backup_prompted: false,
+            rows: Vec::new(),
+            bib_exists: true,
+            bib_has_backup: false,
+            refresh_gen: 0,
         }
     }
 }
@@ -61,6 +68,7 @@ impl FolioShell {
             let ph = self.t(&LocalizedMessage::new(keys::BIB_STUDIO_SEARCH_PLACEHOLDER));
             self.bibliography.search_input = Some(cx.new(|cx| InputState::new(window, cx).placeholder(ph)));
         }
+        self.refresh_bibliography_async(cx);
         cx.notify();
     }
 
@@ -70,7 +78,7 @@ impl FolioShell {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let theme = cx.theme();
-        let rows = self.collect_bib_source_rows();
+        let rows = &self.bibliography.rows;
         let total_count = rows.len();
         let cited_count = rows.iter().filter(|r| r.cite_count > 0).count();
         let uncited_count = total_count.saturating_sub(cited_count);
@@ -80,8 +88,8 @@ impl FolioShell {
             .as_ref()
             .map(|inp| inp.read(cx).value().trim().to_ascii_lowercase())
             .unwrap_or_default();
-        let filtered: Vec<BibSourceRow> = rows
-            .into_iter()
+        let filtered: Vec<&BibSourceRow> = rows
+            .iter()
             .filter(|row| match self.bibliography.filter {
                 BibFilter::All => true,
                 BibFilter::Cited => row.cite_count > 0,
@@ -170,32 +178,48 @@ impl FolioShell {
             filter_bar = filter_bar.child(
                 div().w(px(280.)).child(
                     Input::new(search_inp)
+                        .small()
                         .prefix(Icon::new(LucideIcon::Search).size(px(14.)))
                         .cleanable(true),
                 ),
             );
         }
         let filter_bar = filter_bar.child(
-            TabBar::new("bib-studio-filter-tabs")
-                .segmented()
-                .selected_index(selected_tab)
-                .on_click(cx.listener(|this, idx: &usize, _, cx| {
-                    this.bibliography.filter = match *idx {
-                        1 => BibFilter::Cited,
-                        2 => BibFilter::Uncited,
-                        _ => BibFilter::All,
-                    };
-                    cx.notify();
-                }))
-                .child(Tab::new().label(all_lbl))
-                .child(Tab::new().label(cited_lbl))
-                .child(Tab::new().label(uncited_lbl)),
+            ButtonGroup::new("bib-studio-filter-group")
+                .outline()
+                .compact()
+                .multiple(false)
+                .child(
+                    Button::new("bib-filter-all")
+                        .xsmall()
+                        .label(all_lbl)
+                        .selected(selected_tab == 0),
+                )
+                .child(
+                    Button::new("bib-filter-cited")
+                        .xsmall()
+                        .label(cited_lbl)
+                        .selected(selected_tab == 1),
+                )
+                .child(
+                    Button::new("bib-filter-uncited")
+                        .xsmall()
+                        .label(uncited_lbl)
+                        .selected(selected_tab == 2),
+                )
+                .on_click(cx.listener(|this, selected: &Vec<usize>, _, cx| {
+                    if let Some(&idx) = selected.first() {
+                        this.bibliography.filter = match idx {
+                            1 => BibFilter::Cited,
+                            2 => BibFilter::Uncited,
+                            _ => BibFilter::All,
+                        };
+                        cx.notify();
+                    }
+                })),
         );
 
-        let list_content = if let Some(ws_root) = self.workspace.as_ref().map(|w| w.root().to_path_buf())
-            && !ws_root.join("references.bib").exists()
-            && Self::has_bib_backup(&ws_root)
-        {
+        let list_content = if !self.bibliography.bib_exists && self.bibliography.bib_has_backup {
             let sh = cx.entity();
             let sh2 = cx.entity();
             let missing_title = self.t(&LocalizedMessage::new(keys::BIB_BACKUP_MISSING_TITLE));
@@ -258,16 +282,10 @@ impl FolioShell {
                 .child(self.t(&LocalizedMessage::new(keys::BIB_STUDIO_EMPTY)))
                 .into_any_element()
         } else {
-            let mut list = v_flex()
-                .w_full()
-                .rounded(px(10.))
-                .border_1()
-                .border_color(theme.border)
-                .bg(theme.background)
-                .overflow_hidden();
+            let mut list = v_flex().w_full().gap(px(8.));
 
             for (ix, row) in filtered.iter().enumerate() {
-                list = list.child(self.render_bib_source_row(ix, row, ix > 0, cx));
+                list = list.child(self.render_bib_source_row(ix, row, cx));
             }
             list.into_any_element()
         };

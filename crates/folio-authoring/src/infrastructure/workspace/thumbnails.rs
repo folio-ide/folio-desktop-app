@@ -40,31 +40,7 @@ fn find_dist_pdf(ws_root: &Path) -> Option<PathBuf> {
 }
 
 fn rasterize_pdf_first_page(pdf_path: &Path) -> Option<Vec<u8>> {
-    let stamp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos());
-    let prefix = std::env::temp_dir().join(format!("folio-pdf-thumb-{stamp}"));
-    let out_png = prefix.with_extension("png");
-    let output = std::process::Command::new("pdftoppm")
-        .arg("-png")
-        .arg("-f")
-        .arg("1")
-        .arg("-l")
-        .arg("1")
-        .arg("-r")
-        .arg("120")
-        .arg("-singlefile")
-        .arg(pdf_path)
-        .arg(&prefix)
-        .output()
-        .ok()?;
-    if !output.status.success() {
-        let _ = std::fs::remove_file(&out_png);
-        return None;
-    }
-    let bytes = std::fs::read(&out_png).ok()?;
-    let _ = std::fs::remove_file(&out_png);
-    Some(bytes)
+    crate::infrastructure::engines::pdf_rasterizer::rasterize_pdf_page_png(pdf_path, 0, 120).ok()
 }
 
 fn resolve_project_typst_entry(ws_root: &Path) -> Option<PathBuf> {

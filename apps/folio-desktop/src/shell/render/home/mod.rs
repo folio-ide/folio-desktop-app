@@ -264,70 +264,98 @@ impl FolioShell {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let has_project = self.workspace.is_some() || self.home_selected_project.is_some();
-        div()
-            .w_full()
-            .h(px(38.0))
-            .px_3()
+        let controls_left = !cfg!(target_os = "macos")
+            && self.config.general.window_controls_layout
+                == folio_settings::config::WindowControlsLayout::Left;
+        let show_custom_controls = !cfg!(target_os = "macos");
+
+        let left_buttons = div()
             .h_flex()
             .items_center()
-            .justify_between()
-            .window_control_area(WindowControlArea::Drag)
-            .child(
-                div()
-                    .h_flex()
-                    .items_center()
-                    .gap_2()
-                    .when(
-                        self.home_section == HomeSection::NewProject
-                            || self.home_section == HomeSection::ConvertFolder,
-                        |el| {
-                        el.child(
-                            Button::new("home-back-projects")
-                                .ghost()
-                                .xsmall()
-                                .icon(IconName::ArrowLeft)
-                                .label("Proyectos")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.home_section = HomeSection::Projects;
-                                    this.new_project_error = None;
-                                    cx.notify();
-                                })),
-                        )
-                    })
-                    .when(
-                        self.home_section != HomeSection::Compose
-                            && self.home_section != HomeSection::NewProject
-                            && self.home_section != HomeSection::ConvertFolder,
-                        |el| {
-                            el.child(
-                                Button::new("home-back-compose")
-                                    .ghost()
-                                    .xsmall()
-                                    .icon(IconName::ChevronRight)
-                                    .label("Inicio")
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.home_section = HomeSection::Compose;
-                                        cx.notify();
-                                    })),
-                            )
-                        },
+            .gap_2()
+            .when(
+                self.home_section == HomeSection::NewProject
+                    || self.home_section == HomeSection::ConvertFolder,
+                |el| {
+                    el.child(
+                        Button::new("home-back-projects")
+                            .ghost()
+                            .xsmall()
+                            .icon(IconName::ArrowLeft)
+                            .label("Proyectos")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.home_section = HomeSection::Projects;
+                                this.new_project_error = None;
+                                cx.notify();
+                            })),
                     )
-                    .when(has_project, |el| {
-                        el.child(
-                            Button::new("home-open-editor")
-                                .outline()
-                                .xsmall()
-                                .icon(IconName::PanelLeft)
-                                .label("Editor")
-                                .on_click(cx.listener(|this, _, win, cx| {
-                                    this.open_home_project_in_editor(win, cx);
-                                })),
-                        )
-                    }),
+                },
             )
-            .when(!cfg!(target_os = "macos"), |el| {
-                el.child(render_custom_window_controls(window, false, cx))
-            })
+            .when(
+                self.home_section != HomeSection::Compose
+                    && self.home_section != HomeSection::NewProject
+                    && self.home_section != HomeSection::ConvertFolder,
+                |el| {
+                    el.child(
+                        Button::new("home-back-compose")
+                            .ghost()
+                            .xsmall()
+                            .icon(IconName::ChevronRight)
+                            .label("Inicio")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.home_section = HomeSection::Compose;
+                                cx.notify();
+                            })),
+                    )
+                },
+            )
+            .when(has_project, |el| {
+                el.child(
+                    Button::new("home-open-editor")
+                        .outline()
+                        .xsmall()
+                        .icon(IconName::PanelLeft)
+                        .label("Editor")
+                        .on_click(cx.listener(|this, _, win, cx| {
+                            this.open_home_project_in_editor(win, cx);
+                        })),
+                )
+            });
+
+        if show_custom_controls && controls_left {
+            div()
+                .w_full()
+                .h(px(38.0))
+                .pr_3()
+                .h_flex()
+                .items_center()
+                .child(render_custom_window_controls(window, true, cx))
+                .child(div().pl_2().child(left_buttons))
+                .child(
+                    div()
+                        .flex_1()
+                        .h_full()
+                        .window_control_area(WindowControlArea::Drag),
+                )
+        } else {
+            div()
+                .w_full()
+                .h(px(38.0))
+                .pl_3()
+                .when(!show_custom_controls, |this| this.pr_3())
+                .h_flex()
+                .items_center()
+                .child(left_buttons)
+                .child(
+                    div()
+                        .flex_1()
+                        .h_full()
+                        .window_control_area(WindowControlArea::Drag),
+                )
+                .when(show_custom_controls, |this| {
+                    this.child(render_custom_window_controls(window, false, cx))
+                })
+        }
     }
 }
 

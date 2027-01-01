@@ -15,36 +15,64 @@ use gpui_kit::{
 
 use super::FolioShell;
 
-pub(super) struct IdeProjectCounts {
-    pub bib_entries: usize,
-    pub assets: usize,
-    pub diagrams: usize,
-}
+pub(super) use crate::authoring::views::editor_area::IdeProjectCounts;
 
 impl FolioShell {
+    /// Returns the cached sidebar counts without performing any disk I/O during render.
     pub(super) fn collect_ide_project_counts(&self) -> IdeProjectCounts {
-        let Some(ws) = self.workspace.as_ref() else {
-            return IdeProjectCounts {
-                bib_entries: 0,
-                assets: 0,
-                diagrams: 0,
-            };
-        };
-        let root = ws.root();
-        let bib_entries =
-            folio_authoring::workspace::read_workspace_doc_text(root, Path::new("references.bib"))
-                .map_or(0, |txt| {
-                    txt.lines()
-                        .filter(|l| l.trim_start().starts_with('@'))
-                        .count()
-                });
-        let assets = crate::authoring::views::editor_area::scan_workspace_assets(root).len();
-        let diagrams = folio_authoring::workspace::scan_diagram_bundles(root).1.len();
-        IdeProjectCounts {
-            bib_entries,
-            assets,
-            diagrams,
+        if self.workspace.is_none() {
+            IdeProjectCounts::default()
+        } else {
+            self.project_files.sidebar_counts
         }
+    }
+
+    /// Recomputes sidebar counts (`references.bib`, `assets/`, `diagrams/`) on a background thread.
+    pub(crate) fn refresh_ide_project_counts_async(&mut self, cx: &mut Context<Self>) {
+        let Some(ws) = self.workspace.as_ref() else {
+            self.project_files.sidebar_counts = IdeProjectCounts::default();
+            return;
+        };
+        let root = ws.root().to_path_buf();
+        self.project_files.sidebar_counts_gen =
+            self.project_files.sidebar_counts_gen.wrapping_add(1);
+        let generation = self.project_files.sidebar_counts_gen;
+
+        cx.spawn(async move |this, cx| {
+            let counts = cx
+                .background_executor()
+                .spawn(async move {
+                    let bib_entries = folio_authoring::workspace::read_workspace_doc_text(
+                        &root,
+                        Path::new("references.bib"),
+                    )
+                    .map_or(0, |txt| {
+                        txt.lines()
+                            .filter(|l| l.trim_start().starts_with('@'))
+                            .count()
+                    });
+                    let assets =
+                        crate::authoring::views::editor_area::scan_workspace_assets(&root).len();
+                    let diagrams = folio_authoring::workspace::scan_diagram_bundles(&root).1.len();
+                    IdeProjectCounts {
+                        bib_entries,
+                        assets,
+                        diagrams,
+                    }
+                })
+                .await;
+
+            let _ = this.update(cx, |shell, cx| {
+                if shell.project_files.sidebar_counts_gen != generation {
+                    return;
+                }
+                if shell.project_files.sidebar_counts != counts {
+                    shell.project_files.sidebar_counts = counts;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
 
     pub(super) fn render_ide_project_header(

@@ -30,16 +30,16 @@ impl FolioShell {
             .items_center()
             .justify_center()
             .gap_3()
-            .child(crate::shell::render::home::motion::breathing_pulse(
-                "home-hero-folio-glow",
-                0.28,
-                0.55,
-                2600,
-                gpui_kit::svg()
-                    .path("icons/folio/folio.svg")
-                    .size(px(52.0))
-                    .text_color(cx.theme().muted_foreground),
-            ))
+            .child(
+                div()
+                    .opacity(0.42)
+                    .child(
+                        gpui_kit::svg()
+                            .path("icons/folio/folio.svg")
+                            .size(px(52.0))
+                            .text_color(cx.theme().muted_foreground),
+                    ),
+            )
             .child(
                 div()
                     .v_flex()

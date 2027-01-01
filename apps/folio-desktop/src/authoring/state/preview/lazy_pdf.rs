@@ -3,7 +3,7 @@
 use crate::authoring::preview::PreviewContent;
 use crate::shell::FolioShell;
 use folio_authoring::engines::pdf_rasterizer::{
-    TempPdfFile, inspect_pdf_metadata, rasterize_pdf_page_png,
+    inspect_pdf_bytes_metadata, rasterize_pdf_bytes_page_png,
 };
 use folio_extensions::infrastructure::engine_registry::EngineRegistryPackage;
 use folio_kernel::{
@@ -46,13 +46,10 @@ impl FolioShell {
                 .spawn(async move {
                     match engine.export(&compiled_snapshot, resolver.as_ref(), ExportFormat::Pdf) {
                         Ok(pdf_bytes) => {
-                            let pdf = Arc::new(
-                                TempPdfFile::from_bytes(&pdf_bytes)
-                                    .map_err(|e| (e.to_string(), Vec::new()))?,
-                            );
-                            let meta = inspect_pdf_metadata(pdf.path())
+                            let pdf_bytes = Arc::new(pdf_bytes);
+                            let meta = inspect_pdf_bytes_metadata(&pdf_bytes)
                                 .map_err(|e| (e.to_string(), Vec::new()))?;
-                            Ok((pdf, meta))
+                            Ok((pdf_bytes, meta))
                         }
                         Err(err) => {
                             let diags = engine
@@ -72,7 +69,7 @@ impl FolioShell {
                 }
                 let is_active = shell.active_doc().as_ref() == Some(&doc_for_task);
                 match outcome {
-                    Ok((pdf, meta)) => {
+                    Ok((pdf_bytes, meta)) => {
                         Arc::make_mut(&mut shell.preview_pdf_cache)
                             .retain(|(id, _), _| id != &doc_for_task);
                         shell.preview_pdf_lru.retain(|(id, _)| id != &doc_for_task);
@@ -83,7 +80,7 @@ impl FolioShell {
 
                         let content = PreviewContent::LazyPdf {
                             doc_id: doc_for_task.clone(),
-                            pdf,
+                            pdf_bytes,
                             page_count: meta.page_count,
                             width_pt: meta.width_pt,
                             height_pt: meta.height_pt,
@@ -135,7 +132,9 @@ impl FolioShell {
         const MIN_CACHED_PAGES: usize = 24;
 
         let Some(PreviewContent::LazyPdf {
-            pdf, page_count, ..
+            pdf_bytes,
+            page_count,
+            ..
         }) = self.doc_previews.get(doc_id).cloned()
         else {
             return;
@@ -165,12 +164,12 @@ impl FolioShell {
                 continue;
             }
             self.preview_pdf_in_flight.insert(key.clone());
-            let pdf_ref = Arc::clone(&pdf);
+            let pdf_ref = Arc::clone(&pdf_bytes);
             let doc_for_task = doc_id.clone();
             cx.spawn(async move |this, cx| {
                 let png_res = cx
                     .background_executor()
-                    .spawn(async move { rasterize_pdf_page_png(pdf_ref.path(), idx, dpi) })
+                    .spawn(async move { rasterize_pdf_bytes_page_png(&pdf_ref, idx, dpi) })
                     .await;
                 let _ = this.update(cx, |shell, cx| {
                     if shell.preview_compile_generation.get(&doc_for_task).copied()
