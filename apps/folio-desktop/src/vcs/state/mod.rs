@@ -1,6 +1,8 @@
 //! Presentation/application state for the VCS bounded context.
 
 mod actions;
+pub(crate) mod clone;
+pub(crate) use clone::{ClonePhase, CloneState};
 
 use crate::avatars::{AvatarEntry, fetch_avatar_image, normalize_email};
 use crate::shell::{FolioShell, SidebarMode};
