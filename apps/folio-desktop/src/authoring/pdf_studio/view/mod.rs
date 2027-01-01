@@ -1,5 +1,7 @@
-//! PDF Studio view with virtualized on-demand page rasterization and top-level layout tabs.
+//! Style Studio view with full-width underline tabs (`Page Layout` | `Design & Blocks`),
+//! spacious responsive design workspace, and minimal live PDF preview.
 
+mod ast_rules;
 mod files_tab;
 mod layout_tab;
 
@@ -7,28 +9,37 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui_kit::assets::IconName as LucideIcon;
-use gpui_kit::base::{Disableable as _, Selectable as _, StyledExt as _};
+use gpui_kit::base::{Disableable as _, StyledExt as _};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::chart::AreaChart;
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::progress::Progress;
+use gpui_kit::component::resizable::{h_resizable, resizable_panel, v_resizable};
 use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _};
 use gpui_kit::{
-    App, ClickEvent, Context, Entity, FontWeight, IntoElement, ParentElement as _, SharedString,
-    Styled as _, Window, div, px,
+    App, ClickEvent, Context, Entity, FontWeight, InteractiveElement as _, IntoElement,
+    ParentElement as _, SharedString, Styled as _, Window, div, px,
 };
 
 use super::design_tab::{render_design_hover_popover, render_design_tab};
 use super::layout_section::render_color_popover;
-use super::model::{PdfStudioState, PdfStudioLabels, PdfStudioTab, PdfLayoutCallbacks, PdfStudioDrop, PdfColorTarget};
+use super::model::{
+    PdfColorTarget, PdfLayoutCallbacks, PdfStudioDrop, PdfStudioLabels, PdfStudioState,
+    PdfStudioTab,
+};
 
-/// Renders the 2-column PDF Studio view with tabbed sidebar and virtualized sheet list.
+/// Renders the full-width responsive Style Studio with `Page Layout` and `Design & Blocks`.
 #[expect(clippy::too_many_lines, clippy::too_many_arguments)]
 pub fn render_pdf_studio<V: 'static>(
     state: &PdfStudioState,
     labels: &PdfStudioLabels,
+    avail_w: f32,
+    viewport_h: f32,
     on_close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    on_apply_changes: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    on_discard_changes: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    on_ast_override: ast_rules::AstOverrideCb,
     on_export: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     on_select_tab: impl Fn(PdfStudioTab, &mut Window, &mut App) + 'static,
     on_cycle_paper: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
@@ -49,7 +60,7 @@ pub fn render_pdf_studio<V: 'static>(
     design_filter_input: &Entity<InputState>,
     layout_callbacks: PdfLayoutCallbacks,
     cx: &mut Context<V>,
-    make_row_handlers: impl Fn(
+    _make_row_handlers: impl Fn(
         usize,
     ) -> (
         Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>,
@@ -58,12 +69,15 @@ pub fn render_pdf_studio<V: 'static>(
 ) -> impl IntoElement {
     let has_typst_files = state.entries.iter().any(|e| !e.is_toc);
     let any_included = state.entries.iter().any(|e| !e.is_toc && e.included);
+    let stack_vertical = avail_w < 920.0;
 
-    let left_body = match state.active_tab {
-        PdfStudioTab::Files => {
-            files_tab::render_pdf_files_tab(state, labels, make_row_handlers, cx)
-        }
-        PdfStudioTab::Layout => layout_tab::render_pdf_layout_tab(
+    let active_tab = match state.active_tab {
+        PdfStudioTab::Design => PdfStudioTab::Design,
+        PdfStudioTab::Files | PdfStudioTab::Layout => PdfStudioTab::Layout,
+    };
+
+    let controls_body = match active_tab {
+        PdfStudioTab::Files | PdfStudioTab::Layout => layout_tab::render_pdf_layout_tab(
             state,
             labels,
             has_typst_files,
@@ -81,6 +95,7 @@ pub fn render_pdf_studio<V: 'static>(
             layout_callbacks.toggle_header,
             layout_callbacks.cycle_leading,
             layout_callbacks.toggle_justify,
+            &on_ast_override,
             cx,
         ),
         PdfStudioTab::Design => {
@@ -109,199 +124,52 @@ pub fn render_pdf_studio<V: 'static>(
         }
     };
 
-    let on_select_files = Arc::new(on_select_tab);
-    let on_select_layout = Arc::clone(&on_select_files);
-    let on_select_design = Arc::clone(&on_select_files);
+    let selected_idx = usize::from(active_tab == PdfStudioTab::Design);
+    let on_select = Arc::new(on_select_tab);
 
-    let left_panel = div()
-        .w(px(340.0))
-        .h_full()
+    let header = div()
+        .w_full()
+        .px_4()
+        .pt_3()
         .v_flex()
-        .border_r_1()
+        .gap_2()
+        .border_b_1()
         .border_color(cx.theme().border)
-        .bg(cx.theme().sidebar)
+        .bg(cx.theme().secondary.opacity(0.35))
         .child(
             div()
                 .w_full()
-                .h(px(40.0))
                 .h_flex()
                 .items_center()
                 .justify_between()
-                .px_3()
-                .border_b_1()
-                .border_color(cx.theme().border)
+                .gap_3()
                 .child(
                     div()
                         .h_flex()
                         .items_center()
                         .gap_2()
-                        .child(Icon::new(LucideIcon::FileText).xsmall())
+                        .child(
+                            Icon::new(LucideIcon::Palette)
+                                .small()
+                                .text_color(cx.theme().primary),
+                        )
                         .child(
                             div()
                                 .text_sm()
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(cx.theme().foreground)
-                                .child(labels.title.clone()),
+                                .child("Style Studio"),
                         ),
                 )
                 .child(
-                    Button::new("pdf-studio-close")
-                        .ghost()
-                        .xsmall()
-                        .icon(IconName::Close)
-                        .on_click(on_close),
-                ),
-        )
-        .child(
-            div()
-                .w_full()
-                .h_flex()
-                .gap_1()
-                .px_2()
-                .py_1p5()
-                .border_b_1()
-                .border_color(cx.theme().border)
-                .child(
-                    Button::new("pdf-tab-files")
-                        .ghost()
-                        .xsmall()
-                        .flex_1()
-                        .selected(state.active_tab == PdfStudioTab::Files)
-                        .label(labels.files_heading.clone())
-                        .on_click(move |_, win, app| {
-                            on_select_files(PdfStudioTab::Files, win, app);
-                        }),
-                )
-                .child(
-                    Button::new("pdf-tab-layout")
-                        .ghost()
-                        .xsmall()
-                        .flex_1()
-                        .selected(state.active_tab == PdfStudioTab::Layout)
-                        .label(labels.layout_heading.clone())
-                        .on_click(move |_, win, app| {
-                            on_select_layout(PdfStudioTab::Layout, win, app);
-                        }),
-                )
-                .child(
-                    Button::new("pdf-tab-design")
-                        .ghost()
-                        .xsmall()
-                        .flex_1()
-                        .selected(state.active_tab == PdfStudioTab::Design)
-                        .label(labels.section_design.clone())
-                        .on_click(move |_, win, app| {
-                            on_select_design(PdfStudioTab::Design, win, app);
-                        }),
-                ),
-        )
-        .child(
-            div()
-                .flex_1()
-                .min_h_0()
-                .p_3()
-                .overflow_y_scrollbar()
-                .child(left_body),
-        )
-        .child(
-            div()
-                .w_full()
-                .v_flex()
-                .gap_2()
-                .p_3()
-                .border_t_1()
-                .border_color(cx.theme().border)
-                .children((state.compile_history_ms.len() >= 2).then(|| {
-                    #[derive(Clone)]
-                    struct CompileSample {
-                        idx: SharedString,
-                        ms: f64,
-                    }
-                    #[expect(clippy::cast_precision_loss)]
-                    let samples: Vec<CompileSample> = state
-                        .compile_history_ms
-                        .iter()
-                        .enumerate()
-                        .map(|(i, &ms)| CompileSample {
-                            idx: format!("#{}", i + 1).into(),
-                            ms: ms as f64,
-                        })
-                        .collect();
-                    let last_ms = state.compile_history_ms.last().copied().unwrap_or(0);
                     div()
-                        .w_full()
-                        .v_flex()
-                        .gap_1()
-                        .p_2()
-                        .rounded(cx.theme().radius)
-                        .border_1()
-                        .border_color(cx.theme().border)
-                        .bg(cx.theme().background)
-                        .child(
-                            div()
-                                .w_full()
-                                .h_flex()
-                                .items_center()
-                                .justify_between()
-                                .text_size(px(10.0))
-                                .text_color(cx.theme().muted_foreground)
-                                .child("Compile Latency")
-                                .child(format!("{last_ms} ms")),
-                        )
-                        .child(
-                            div().w_full().h(px(56.0)).child(
-                                AreaChart::new(samples)
-                                    .id("pdf-compile-latency-chart")
-                                    .x(|s| s.idx.clone())
-                                    .y(|s| s.ms)
-                                    .stroke(cx.theme().primary)
-                                    .fill(cx.theme().primary.opacity(0.20))
-                                    .x_axis(false)
-                                    .grid(false)
-                                    .appear(false),
-                            ),
-                        )
-                }))
-                .children(
-                    state
-                        .exporting
-                        .then_some(state.export_progress_pct)
-                        .flatten()
-                        .map(|pct| {
-                            let export_phase = state
-                                .export_stage
-                                .as_deref()
-                                .unwrap_or("Exporting PDF…");
-                            div()
-                                .v_flex()
-                                .gap_1()
-                                .child(
-                                    div()
-                                        .h_flex()
-                                        .items_center()
-                                        .justify_between()
-                                        .text_xs()
-                                        .text_color(cx.theme().muted_foreground)
-                                        .child(SharedString::from(export_phase.to_owned()))
-                                        .child(SharedString::from(format!("{pct:.0}%"))),
-                                )
-                                .child(
-                                    Progress::new("pdf-export-progress")
-                                        .xsmall()
-                                        .value(pct)
-                                        .color(cx.theme().primary),
-                                )
-                        }),
-                )
-                .child(
-                    div()
-                        .w_full()
                         .h_flex()
+                        .items_center()
                         .gap_1p5()
                         .child(
                             Button::new("pdf-studio-export")
                                 .primary()
-                                .flex_1()
+                                .xsmall()
                                 .icon(LucideIcon::Download)
                                 .loading(state.exporting)
                                 .disabled(!any_included || state.compiling || state.exporting)
@@ -316,18 +184,142 @@ pub fn render_pdf_studio<V: 'static>(
                         .child(
                             Button::new("pdf-studio-export-word")
                                 .outline()
+                                .xsmall()
                                 .icon(LucideIcon::FileText)
                                 .disabled(!any_included || state.compiling || state.exporting)
                                 .label(labels.export_word_label.clone())
                                 .on_click(layout_callbacks.on_export_word),
+                        )
+                        .child(
+                            Button::new("pdf-studio-close")
+                                .ghost()
+                                .xsmall()
+                                .icon(IconName::Close)
+                                .on_click(on_close),
                         ),
                 ),
+        )
+        .children(
+            state
+                .exporting
+                .then_some(state.export_progress_pct)
+                .flatten()
+                .map(|pct| {
+                    let export_phase = state
+                        .export_stage
+                        .as_deref()
+                        .unwrap_or("Exporting PDF…");
+                    div()
+                        .w_full()
+                        .v_flex()
+                        .gap_1()
+                        .child(
+                            div()
+                                .h_flex()
+                                .items_center()
+                                .justify_between()
+                                .text_xs()
+                                .text_color(cx.theme().muted_foreground)
+                                .child(SharedString::from(export_phase.to_owned()))
+                                .child(SharedString::from(format!("{pct:.0}%"))),
+                        )
+                        .child(
+                            Progress::new("pdf-export-progress")
+                                .xsmall()
+                                .value(pct)
+                                .color(cx.theme().primary),
+                        )
+                }),
+        )
+        .child(
+            TabBar::new("style-studio-tabs")
+                .underline()
+                .selected_index(selected_idx)
+                .on_click(move |idx: &usize, win, app| {
+                    let tab = if *idx == 1 {
+                        PdfStudioTab::Design
+                    } else {
+                        PdfStudioTab::Layout
+                    };
+                    on_select(tab, win, app);
+                })
+                .child(Tab::new().label(labels.layout_heading.clone()))
+                .child(Tab::new().label(labels.section_design.clone())),
         );
 
+    let draft_bar = state.has_unsaved_changes.then(|| {
+        div()
+            .w_full()
+            .px_4()
+            .py_2()
+            .h_flex()
+            .items_center()
+            .justify_between()
+            .gap_3()
+            .border_b_1()
+            .border_color(cx.theme().primary.opacity(0.35))
+            .bg(cx.theme().primary.opacity(0.10))
+            .child(
+                div()
+                    .h_flex()
+                    .items_center()
+                    .gap_2()
+                    .child(
+                        div()
+                            .w(px(7.0))
+                            .h(px(7.0))
+                            .rounded_full()
+                            .bg(cx.theme().primary),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(cx.theme().foreground)
+                            .child("Unsaved style changes (preview only)"),
+                    ),
+            )
+            .child(
+                div()
+                    .h_flex()
+                    .items_center()
+                    .gap_1p5()
+                    .child(
+                        Button::new("style-studio-discard")
+                            .outline()
+                            .xsmall()
+                            .label("Discard")
+                            .on_click(on_discard_changes),
+                    )
+                    .child(
+                        Button::new("style-studio-apply")
+                            .primary()
+                            .xsmall()
+                            .label("Apply changes")
+                            .on_click(on_apply_changes),
+                    ),
+            )
+    });
+
+    let design_workspace = div()
+        .id("style-studio-workspace-scroll")
+        .size_full()
+        .min_w_0()
+        .min_h_0()
+        .overflow_y_scrollbar()
+        .bg(cx.theme().background)
+        .child(div().w_full().max_w_full().p_5().child(controls_body));
+
+    let preview_avail_w = if stack_vertical {
+        avail_w
+    } else {
+        (avail_w * 0.40).max(280.0)
+    };
     let right_panel = super::sheets_panel::render_pdf_sheets_panel(
         state,
         labels,
         has_typst_files,
+        preview_avail_w,
         on_zoom_out,
         on_zoom_reset,
         on_zoom_in,
@@ -342,6 +334,44 @@ pub fn render_pdf_studio<V: 'static>(
         layout_callbacks.end_selection,
         cx,
     );
+
+    let controls_w = (avail_w * 0.60).clamp(360.0, 1400.0);
+    let preview_w = (avail_w * 0.40).clamp(280.0, 960.0);
+    let controls_h = (viewport_h * 0.48).clamp(240.0, 560.0);
+    let preview_h = (viewport_h * 0.44).clamp(220.0, 560.0);
+
+    let body = if stack_vertical {
+        v_resizable("style-studio-split-v")
+            .child(
+                resizable_panel()
+                    .size(px(controls_h))
+                    .size_range(px(180.0)..px(viewport_h * 0.8))
+                    .child(design_workspace),
+            )
+            .child(
+                resizable_panel()
+                    .size(px(preview_h))
+                    .size_range(px(180.0)..px(viewport_h * 0.8))
+                    .child(right_panel),
+            )
+            .into_any_element()
+    } else {
+        h_resizable("style-studio-split-h")
+            .child(
+                resizable_panel()
+                    .size(px(controls_w))
+                    .size_range(px(320.0)..px((avail_w * 0.8).max(360.0)))
+                    .child(design_workspace),
+            )
+            .child(
+                resizable_panel()
+                    .size(px(preview_w))
+                    .size_range(px(260.0)..px((avail_w * 0.65).max(300.0)))
+                    .child(right_panel),
+            )
+            .into_any_element()
+    };
+
     let color_popover = state.color_picker_target.map(|target| {
         let active_hex = match target {
             PdfColorTarget::Accent => state.config.accent_color.as_str(),
@@ -363,13 +393,10 @@ pub fn render_pdf_studio<V: 'static>(
         .into_any_element()
     });
 
-    let design_hover_popover = (state.active_tab == PdfStudioTab::Design)
+    let design_hover_popover = (active_tab == PdfStudioTab::Design)
         .then(|| {
             let (pkg_id, cursor_pos) = state.hovered_design.as_ref()?;
-            let pkg = state
-                .design_catalog
-                .iter()
-                .find(|p| p.id == *pkg_id)?;
+            let pkg = state.design_catalog.iter().find(|p| p.id == *pkg_id)?;
             Some(render_design_hover_popover(state, pkg, *cursor_pos, cx))
         })
         .flatten();
@@ -377,10 +404,12 @@ pub fn render_pdf_studio<V: 'static>(
     div()
         .relative()
         .size_full()
-        .h_flex()
+        .v_flex()
         .overflow_hidden()
-        .child(left_panel)
-        .child(right_panel)
+        .bg(cx.theme().background)
+        .child(header)
+        .children(draft_bar)
+        .child(div().flex_1().min_h_0().w_full().overflow_hidden().child(body))
         .children(color_popover)
         .children(design_hover_popover)
 }

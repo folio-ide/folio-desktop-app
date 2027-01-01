@@ -14,6 +14,7 @@ use gpui_kit::{
 use super::super::model::{PdfActionCb, PdfClickCb, PdfStudioState};
 
 #[expect(clippy::too_many_lines)]
+#[expect(dead_code)]
 pub(super) fn render_pdf_outline_sidebar(
     state: &PdfStudioState,
     jump_cb: &Rc<PdfActionCb<usize>>,

@@ -23,10 +23,11 @@ use gpui_kit::{
 /// Active sidebar tab inside PDF Studio.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum PdfStudioTab {
-    /// Ordered list of workspace files to include.
-    #[default]
+    /// Ordered list of workspace files to include (managed in Project Settings).
+    #[expect(dead_code)]
     Files,
     /// Paper size, orientation, margins, font family, and font size.
+    #[default]
     Layout,
     /// Heading/callout presets and Typst Universe design libraries catalog.
     Design,
@@ -110,12 +111,20 @@ pub struct PdfStudioState {
     pub color_picker_target: Option<PdfColorTarget>,
     /// Ordered workspace documents.
     pub entries: Vec<PdfBundleEntry>,
-    /// Layout and paper options.
+    /// Layout and paper options (draft while editing in Style Studio).
     pub config: PdfBundleConfig,
+    /// Last persisted snapshot of `config`, restored on Discard or Close without Apply.
+    pub saved_config: Option<PdfBundleConfig>,
+    /// Whether `config` has unconfirmed draft changes not yet written to `style.typ`.
+    pub has_unsaved_changes: bool,
     /// Workspace-relative path to the active `style.typ` template, if discovered.
     pub style_template: Option<PathBuf>,
     /// Detected capabilities inside `style_template` (controls which UI sections appear).
     pub style_caps: StyleCapabilities,
+    /// Lossless AST-discovered tokens, `set` rules, and blocks from `style_template`.
+    pub style_ast: folio_authoring::typst::StyleAstModel,
+    /// Pending surgical byte-span overrides (`start -> (end, replacement)`) applied to `style.typ`.
+    pub style_overrides: std::collections::BTreeMap<usize, (usize, String)>,
     /// Workspace-relative path to the managed `main.typ` entry file, if active.
     pub entry_typ: Option<PathBuf>,
     /// Preview zoom percentage (`50` to `200`).
@@ -306,6 +315,7 @@ pub struct PdfStudioLabels {
     /// View title.
     pub title: SharedString,
     /// Files tab/section heading.
+    #[expect(dead_code)]
     pub files_heading: SharedString,
     /// Layout tab/section heading.
     pub layout_heading: SharedString,
@@ -446,9 +456,11 @@ pub struct DraggedPdfEntry {
     /// Original index of the dragged row.
     pub source_idx: usize,
     /// Display filename shown in the drag ghost pill.
+    #[expect(dead_code)]
     pub label: SharedString,
 }
 
+#[expect(dead_code)]
 pub(super) struct DragPdfEntryPreview {
     pub(super) label: SharedString,
 }

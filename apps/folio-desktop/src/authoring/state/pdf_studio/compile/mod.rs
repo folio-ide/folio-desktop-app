@@ -71,7 +71,12 @@ impl FolioShell {
 
     #[expect(clippy::too_many_lines)]
     pub(crate) fn recompile_pdf_studio(&mut self, cx: &mut Context<Self>) {
-        self.persist_pdf_studio();
+        self.pdf_studio.has_unsaved_changes = !self.pdf_studio.style_overrides.is_empty()
+            || self
+                .pdf_studio
+                .saved_config
+                .as_ref()
+                .is_some_and(|saved| saved != &self.pdf_studio.config);
         self.pdf_studio.generation += 1;
         let generation = self.pdf_studio.generation;
 
@@ -118,7 +123,29 @@ impl FolioShell {
             .resolved_engine("typst")
             .map(|tc| tc.binary_path);
         self.pdf_studio.config.workspace_root = Some(ws.root().to_path_buf());
-        let resolver = build_typst_resolver(ws, None);
+        let mut resolver = build_typst_resolver(ws, None);
+        if let Some(style_rel) = &self.pdf_studio.style_template {
+            let style_id = DocumentId::from_path(style_rel);
+            let existing = ws
+                .buffer(&style_id)
+                .map(folio_authoring::workspace::DocumentBuffer::text)
+                .or_else(|| {
+                    folio_authoring::workspace::read_workspace_doc_text(ws.root(), style_rel)
+                });
+            if let Some(src) = existing {
+                let with_overrides = folio_authoring::typst::apply_span_overrides(
+                    &src,
+                    &self.pdf_studio.style_overrides,
+                );
+                let draft_style = crate::authoring::state::pdf_studio::update_style_typ(
+                    &with_overrides,
+                    &self.pdf_studio.config,
+                );
+                resolver
+                    .open_buffers
+                    .insert(style_rel.clone(), draft_style.into_bytes());
+            }
+        }
         let config = self.pdf_studio.config.clone();
         self.pdf_studio.compiling = true;
         self.pdf_studio.error = None;

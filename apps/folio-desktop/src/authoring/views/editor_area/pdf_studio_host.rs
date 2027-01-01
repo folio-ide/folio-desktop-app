@@ -14,7 +14,7 @@ use gpui_kit::gpui::{ClickEvent, Context, IntoElement, SharedString, Window};
 
 impl FolioShell {
     #[expect(clippy::too_many_lines)]
-    pub(super) fn render_pdf_studio_host(&self, _window: &Window, cx: &mut Context<Self>) -> gpui_kit::AnyElement {
+    pub(super) fn render_pdf_studio_host(&self, window: &Window, cx: &mut Context<Self>) -> gpui_kit::AnyElement {
             let total = self.pdf_studio.page_count;
             let page_count_label = if total == 0 {
                 SharedString::default()
@@ -312,10 +312,28 @@ impl FolioShell {
                     }
                 }),
             };
+            let metrics = crate::layout_metrics::LayoutMetrics::from_window(window);
+            let avail_w =
+                metrics.available_width(self.sidebar_open, self.agent_panel.open, 0.0, 320.0);
+            let entity_for_ast = cx.entity().downgrade();
+            let on_ast_override: std::rc::Rc<
+                dyn Fn(usize, usize, String, &mut gpui_kit::Window, &mut gpui_kit::App),
+            > = std::rc::Rc::new(move |start, end, replacement, _, app| {
+                if let Some(entity) = entity_for_ast.upgrade() {
+                    entity.update(app, |this, cx| {
+                        this.set_style_ast_override(start, end, replacement, cx);
+                    });
+                }
+            });
             render_pdf_studio(
                 &self.pdf_studio,
                 &labels,
+                avail_w,
+                metrics.viewport_h,
                 cx.listener(Self::close_pdf_studio),
+                cx.listener(Self::apply_style_studio_changes),
+                cx.listener(Self::discard_style_studio_changes),
+                on_ast_override,
                 cx.listener(Self::export_pdf_studio),
                 move |tab: PdfStudioTab, _, app| {
                     entity_for_tab.update(app, |this, cx| {

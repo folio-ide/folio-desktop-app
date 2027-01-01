@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use folio_authoring::typst::PageOrientation;
 use gpui_kit::assets::IconName as LucideIcon;
-use gpui_kit::base::{Disableable as _, Selectable as _, StyledExt as _};
+use gpui_kit::base::{Disableable as _, StyledExt as _};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::progress::ProgressCircle;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _};
@@ -18,7 +18,7 @@ use gpui_kit::{
 
 
 mod outline_and_skeleton;
-use outline_and_skeleton::{render_pdf_outline_sidebar, render_pdf_sheet_skeleton, render_pdf_sheet_skeleton_inner};
+use outline_and_skeleton::{render_pdf_sheet_skeleton, render_pdf_sheet_skeleton_inner};
 use super::model::{
     PdfActionCb, PdfBeginSelectionCb, PdfClickCb, PdfStudioLabels, PdfStudioState, PdfUnitCb,
 };
@@ -28,14 +28,15 @@ pub(super) fn render_pdf_sheets_panel(
     state: &PdfStudioState,
     labels: &PdfStudioLabels,
     has_typst_files: bool,
+    preview_avail_w: f32,
     on_zoom_out: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     on_zoom_reset: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     on_zoom_in: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-    on_edit_source: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    _on_edit_source: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     on_request_visible_pages: impl Fn(std::ops::Range<usize>, &mut App) + 'static,
     on_create_main_typ: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-    on_toggle_outline: PdfClickCb,
-    on_jump_to_page: PdfActionCb<usize>,
+    _on_toggle_outline: PdfClickCb,
+    _on_jump_to_page: PdfActionCb<usize>,
     on_copy_selection: PdfClickCb,
     on_begin_selection: PdfBeginSelectionCb,
     on_update_selection: PdfActionCb<Point<Pixels>>,
@@ -43,9 +44,10 @@ pub(super) fn render_pdf_sheets_panel(
     cx: &App,
 ) -> AnyElement {
     let portrait_aspect = state.config.paper.portrait_aspect();
+    let max_fit_w = (preview_avail_w - 48.0).max(200.0);
     let (base_sheet_width, aspect) = match state.config.orientation {
-        PageOrientation::Portrait => (540.0_f32, portrait_aspect),
-        PageOrientation::Landscape => (720.0_f32, 1.0 / portrait_aspect),
+        PageOrientation::Portrait => (max_fit_w.min(640.0), portrait_aspect),
+        PageOrientation::Landscape => (max_fit_w.min(820.0), 1.0 / portrait_aspect),
     };
     let sheet_width = base_sheet_width * (f32::from(state.zoom_pct.clamp(50, 200)) / 100.0);
     let sheet_height = sheet_width / aspect;
@@ -321,13 +323,8 @@ pub(super) fn render_pdf_sheets_panel(
         .into_any_element()
     };
 
-    let toggle_outline_toolbar = Rc::new(on_toggle_outline);
-    let toggle_outline_close = Rc::clone(&toggle_outline_toolbar);
-    let jump_cb = Rc::new(on_jump_to_page);
     let update_sel_cb = Rc::new(on_update_selection);
     let end_sel_cb = Rc::new(on_end_selection);
-
-    let outline_sidebar = render_pdf_outline_sidebar(state, &jump_cb, toggle_outline_close, cx);
 
     let right_panel = div()
         .flex_1()
@@ -338,11 +335,11 @@ pub(super) fn render_pdf_sheets_panel(
         .child(
             div()
                 .w_full()
-                .h(px(40.0))
+                .h(px(36.0))
                 .h_flex()
                 .items_center()
                 .justify_between()
-                .px_4()
+                .px_3()
                 .border_b_1()
                 .border_color(cx.theme().border)
                 .bg(cx.theme().background)
@@ -351,28 +348,6 @@ pub(super) fn render_pdf_sheets_panel(
                         .h_flex()
                         .items_center()
                         .gap_2()
-                        .child(
-                            Button::new("pdf-toggle-outline")
-                                .ghost()
-                                .xsmall()
-                                .selected(state.outline_open)
-                                .icon(LucideIcon::ListTree)
-                                .tooltip("Toggle document outline")
-                                .on_click(move |ev, win, app| {
-                                    toggle_outline_toolbar(ev, win, app);
-                                }),
-                        )
-                        .child(
-                            div()
-                                .px_1p5()
-                                .py_0p5()
-                                .rounded(cx.theme().radius)
-                                .bg(cx.theme().secondary)
-                                .text_xs()
-                                .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                                .text_color(cx.theme().foreground)
-                                .child(state.active_engine.to_ascii_uppercase()),
-                        )
                         .child(
                             div()
                                 .text_xs()
@@ -436,15 +411,6 @@ pub(super) fn render_pdf_sheets_panel(
                                 .disabled(state.zoom_pct >= 200)
                                 .icon(LucideIcon::ZoomIn)
                                 .on_click(on_zoom_in),
-                        )
-                        .child(
-                            Button::new("pdf-edit-source")
-                                .outline()
-                                .xsmall()
-                                .icon(LucideIcon::Code)
-                                .label("Edit Source")
-                                .tooltip("Jump back to source editor")
-                                .on_click(on_edit_source),
                         ),
                 ),
         )
@@ -454,7 +420,6 @@ pub(super) fn render_pdf_sheets_panel(
                 .min_h_0()
                 .w_full()
                 .h_flex()
-                .children(outline_sidebar)
                 .child(
                     div()
                         .id("pdf-sheets-viewport")

@@ -11,6 +11,7 @@ use super::super::model::{
 };
 
 #[expect(clippy::too_many_lines)]
+#[expect(dead_code)]
 pub(super) fn render_pdf_files_tab<F>(
     state: &PdfStudioState,
     labels: &PdfStudioLabels,

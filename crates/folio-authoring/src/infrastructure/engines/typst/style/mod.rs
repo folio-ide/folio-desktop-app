@@ -1,8 +1,14 @@
 //! Bidirectional synchronization between PDF Studio settings and Typst `style.typ` templates.
 
+mod ast_model;
 mod design;
 mod entry;
 mod parser;
+
+pub use self::ast_model::{
+    StyleArgKind, StyleAstModel, StyleBlockDef, StyleColorToken, StyleSetArg, StyleSetRule,
+    StyleValueToken, apply_span_overrides, parse_style_ast,
+};
 
 pub use self::design::{
     apply_design_slot_in_style, parse_active_design_libraries, prune_missing_preset_imports,

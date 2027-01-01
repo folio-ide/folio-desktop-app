@@ -62,7 +62,7 @@ fn compose_bundle_items_checked(
     resolver: Option<&dyn WorkspaceFileResolver>,
 ) -> Result<String, CoreError> {
     let mut out = String::new();
-    if !emit_style_template_preamble(&mut out, config) {
+    if !emit_style_template_preamble(&mut out, config, resolver) {
         emit_bundle_preamble(&mut out, config);
     }
 
@@ -240,7 +240,11 @@ pub fn pandoc_markdown_to_typst(
     Ok(rebase_typst_paths(&typst, doc_dir, resolver))
 }
 
-fn emit_style_template_preamble(out: &mut String, config: &PdfBundleConfig) -> bool {
+fn emit_style_template_preamble(
+    out: &mut String,
+    config: &PdfBundleConfig,
+    resolver: Option<&dyn WorkspaceFileResolver>,
+) -> bool {
     let style_rel = config.style_template.clone().or_else(|| {
         config
             .workspace_root
@@ -250,11 +254,17 @@ fn emit_style_template_preamble(out: &mut String, config: &PdfBundleConfig) -> b
     let Some(style_rel) = style_rel else {
         return false;
     };
-    let style_src = config
+    let disk_src = config
         .workspace_root
         .as_deref()
         .and_then(|root| std::fs::read_to_string(root.join(&style_rel)).ok());
-    let Some(style_src) = style_src else {
+    let resolved_src = resolver
+        .and_then(|r| r.read_bytes(&style_rel).ok())
+        .and_then(|bytes| String::from_utf8(bytes).ok());
+    let is_draft_override = resolved_src
+        .as_deref()
+        .is_some_and(|draft| disk_src.as_deref() != Some(draft));
+    let Some(style_src) = resolved_src.or(disk_src) else {
         return false;
     };
     if style_src.trim().is_empty() {
@@ -267,10 +277,17 @@ fn emit_style_template_preamble(out: &mut String, config: &PdfBundleConfig) -> b
         .trim_start_matches('/')
         .to_owned();
     if style_src.contains("let project(") {
-        let _ = writeln!(
-            out,
-            "#import \"/{style_posix}\": project\n#show: project.with()\n"
-        );
+        if is_draft_override {
+            // Inline the unsaved draft template because the external `typst` CLI
+            // reads `/templates/style.typ` from disk rather than `resolver.open_buffers`.
+            out.push_str(&style_src);
+            out.push_str("\n#show: project.with()\n\n");
+        } else {
+            let _ = writeln!(
+                out,
+                "#import \"/{style_posix}\": project\n#show: project.with()\n"
+            );
+        }
     } else {
         out.push_str(&style_src);
         out.push_str("\n\n");
