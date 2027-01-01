@@ -1,20 +1,28 @@
-//! Dedicated Source Control Studio view hosted in the main editor area so the
-//! primary IDE sidebar and navigation remain visible at all times.
+//! Dedicated full-width Source Control Studio hosted in the main editor area.
+//!
+//! Keeps the primary IDE sidebar visible while placing global VCS actions and the
+//! horizontal underline `TabBar` across the top so each tab (`Changes`, `History`,
+//! `Graph`, `Charts`) uses the full workspace cleanly.
 
 use std::sync::Arc;
 
 use crate::avatars::{AvatarEntry, normalize_email};
 use crate::shell::FolioShell;
 use crate::vcs::CommitDiffStatus;
-use crate::vcs::panel::{CommitDetailActions, CommitDetailLabels, render_commit_detail};
+use crate::vcs::panel::{
+    CommitDetailActions, CommitDetailLabels, GitSidebarTab, render_commit_detail,
+};
 use folio_settings::i18n::LocalizedMessage;
 use folio_settings::i18n::locales::keys;
-use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::assets::IconName as LucideIcon;
+use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::diff::DiffMode;
 use gpui_kit::component::resizable::{h_resizable, resizable_panel};
+use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::gpui::{
-    AnyElement, App, Context, IntoElement as _, ParentElement as _, SharedString, Styled as _,
-    Window, div, px,
+    AnyElement, App, Context, FontWeight, InteractiveElement as _, IntoElement as _,
+    ParentElement as _, SharedString, Styled as _, Window, div, px,
 };
 
 impl FolioShell {
@@ -91,27 +99,138 @@ impl FolioShell {
         None
     }
 
-    /// Renders the full 2-column Source Control Studio inside the main editor area.
-    pub(super) fn render_vcs_studio(&self, cx: &mut Context<Self>) -> AnyElement {
-        let left_panel = self.render_source_control(cx).into_any_element();
-        let right_panel = self
-            .render_vcs_detail_if_active(cx)
-            .unwrap_or_else(|| self.render_full_git_graph_view(cx).into_any_element());
+    fn render_vcs_empty_detail(&self, cx: &App) -> AnyElement {
+        let message = match self.git_tab {
+            GitSidebarTab::Changes => self.t(&LocalizedMessage::new(keys::GIT_DIFF_EMPTY)),
+            _ => self.t(&LocalizedMessage::new(keys::GIT_HISTORY_EMPTY)),
+        };
+        div()
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .p_6()
+            .text_sm()
+            .text_color(cx.theme().muted_foreground)
+            .child(message)
+            .into_any_element()
+    }
 
-        let split = h_resizable("vcs-studio-split")
+    /// Renders the full-width Source Control Studio with top header, underline tabs,
+    /// and a tailored body per tab while keeping the full Git Graph intact.
+    pub(super) fn render_vcs_studio(&self, cx: &mut Context<Self>) -> AnyElement {
+        let title = self.t(&LocalizedMessage::new(keys::GIT_TITLE));
+
+        let header = div()
+            .w_full()
+            .px_4()
+            .pt_3()
+            .v_flex()
+            .gap_2()
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .bg(cx.theme().secondary.opacity(0.35))
             .child(
-                resizable_panel()
-                    .size(px(300.0))
-                    .size_range(px(220.0)..px(480.0))
-                    .child(left_panel),
+                div()
+                    .w_full()
+                    .h_flex()
+                    .items_center()
+                    .justify_between()
+                    .gap_3()
+                    .child(
+                        div()
+                            .h_flex()
+                            .items_center()
+                            .gap_2()
+                            .child(
+                                Icon::new(LucideIcon::GitBranch)
+                                    .small()
+                                    .text_color(cx.theme().primary),
+                            )
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(cx.theme().foreground)
+                                    .child(title),
+                            ),
+                    )
+                    .child(self.render_git_actions(cx)),
             )
-            .child(resizable_panel().child(right_panel));
+            .child(self.render_git_tabs(cx));
+
+        let body: AnyElement = match self.git_tab {
+            GitSidebarTab::Changes => {
+                let left = self.render_git_changes_pane(cx).into_any_element();
+                let right = self
+                    .render_vcs_detail_if_active(cx)
+                    .unwrap_or_else(|| self.render_vcs_empty_detail(cx));
+                h_resizable("vcs-changes-split")
+                    .child(
+                        resizable_panel()
+                            .size(px(320.0))
+                            .size_range(px(240.0)..px(520.0))
+                            .child(left),
+                    )
+                    .child(resizable_panel().child(right))
+                    .into_any_element()
+            }
+            GitSidebarTab::History => {
+                let left = div()
+                    .id("vcs-history-scroll")
+                    .size_full()
+                    .bg(cx.theme().sidebar)
+                    .border_r_1()
+                    .border_color(cx.theme().border)
+                    .p_3()
+                    .overflow_y_scrollbar()
+                    .child(self.render_git_history_list(cx))
+                    .into_any_element();
+                let right = self
+                    .render_vcs_detail_if_active(cx)
+                    .unwrap_or_else(|| self.render_vcs_empty_detail(cx));
+                h_resizable("vcs-history-split")
+                    .child(
+                        resizable_panel()
+                            .size(px(340.0))
+                            .size_range(px(260.0)..px(560.0))
+                            .child(left),
+                    )
+                    .child(resizable_panel().child(right))
+                    .into_any_element()
+            }
+            GitSidebarTab::Graph => {
+                let graph = self.render_full_git_graph_view(cx).into_any_element();
+                if let Some(detail) = self.render_vcs_detail_if_active(cx) {
+                    h_resizable("vcs-graph-split")
+                        .child(resizable_panel().child(graph))
+                        .child(
+                            resizable_panel()
+                                .size(px(480.0))
+                                .size_range(px(320.0)..px(820.0))
+                                .child(detail),
+                        )
+                        .into_any_element()
+                } else {
+                    graph
+                }
+            }
+            GitSidebarTab::Charts => div()
+                .id("vcs-charts-scroll")
+                .size_full()
+                .overflow_y_scrollbar()
+                .p_6()
+                .child(self.render_git_charts_tab(cx))
+                .into_any_element(),
+        };
 
         div()
             .size_full()
+            .v_flex()
             .bg(cx.theme().background)
             .overflow_hidden()
-            .child(split)
+            .child(header)
+            .child(div().flex_1().min_h_0().w_full().overflow_hidden().child(body))
             .into_any_element()
     }
 }
