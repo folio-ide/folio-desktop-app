@@ -48,7 +48,7 @@ pub(super) fn scaled_diagram_box(dims: Option<(f32, f32)>, zoom_pct: u16) -> (f3
     )
 }
 
-pub(super) fn sanitize_diagram_stem(raw: &str) -> String {
+pub(in crate::authoring::views::editor_area) fn sanitize_diagram_stem(raw: &str) -> String {
     let cleaned: String = raw
         .chars()
         .map(|c| {

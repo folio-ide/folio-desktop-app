@@ -3,6 +3,7 @@
 
 mod assets_catalog;
 mod bibliography_studio;
+mod charts_studio;
 mod diagrams_studio;
 mod document_viewer;
 mod pdf_studio_host;
@@ -12,6 +13,7 @@ pub(crate) use self::assets_catalog::{
     AssetsCatalogState, scan_workspace_assets,
 };
 pub(crate) use self::bibliography_studio::BibliographyState;
+pub(crate) use self::charts_studio::ChartsStudioState;
 pub(crate) use self::diagrams_studio::DiagramsStudioState;
 pub(crate) use self::document_viewer::DocViewerState;
 pub(crate) use self::project_settings::{
@@ -61,6 +63,9 @@ impl FolioShell {
         }
         if self.diagrams.open {
             return self.render_diagrams_studio(window, cx);
+        }
+        if self.charts.open {
+            return self.render_charts_studio(window, cx);
         }
         if self.doc_viewer.open {
             return self.render_document_viewer(window, cx);

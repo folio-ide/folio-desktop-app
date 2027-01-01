@@ -294,19 +294,33 @@ pub fn render_pdf_studio<V: 'static>(
                         }),
                 )
                 .child(
-                    Button::new("pdf-studio-export")
-                        .primary()
+                    div()
                         .w_full()
-                        .icon(LucideIcon::Download)
-                        .loading(state.exporting)
-                        .disabled(!any_included || state.compiling || state.exporting)
-                        .label(if state.exporting {
-                            let pct = state.export_progress_pct.unwrap_or(0.0);
-                            SharedString::from(format!("Exporting {pct:.0}%…"))
-                        } else {
-                            labels.export_label.clone()
-                        })
-                        .on_click(on_export),
+                        .h_flex()
+                        .gap_1p5()
+                        .child(
+                            Button::new("pdf-studio-export")
+                                .primary()
+                                .flex_1()
+                                .icon(LucideIcon::Download)
+                                .loading(state.exporting)
+                                .disabled(!any_included || state.compiling || state.exporting)
+                                .label(if state.exporting {
+                                    let pct = state.export_progress_pct.unwrap_or(0.0);
+                                    SharedString::from(format!("Exporting {pct:.0}%…"))
+                                } else {
+                                    labels.export_label.clone()
+                                })
+                                .on_click(on_export),
+                        )
+                        .child(
+                            Button::new("pdf-studio-export-word")
+                                .outline()
+                                .icon(LucideIcon::FileText)
+                                .disabled(!any_included || state.compiling || state.exporting)
+                                .label(labels.export_word_label.clone())
+                                .on_click(layout_callbacks.on_export_word),
+                        ),
                 ),
         );
 

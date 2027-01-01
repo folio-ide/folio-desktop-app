@@ -2,6 +2,7 @@
 
 mod charts;
 mod diagrams;
+mod docx_export;
 mod equations;
 mod figures;
 mod glossary;
@@ -21,7 +22,13 @@ use folio_kernel::{
     WorkspaceFileResolver,
 };
 
-pub use self::diagrams::{TextDiagramKind, render_text_diagram_svg};
+pub use self::diagrams::{
+    TextDiagramKind, collect_diagram_diagnostics, parse_diagram_attrs_and_body,
+    render_text_diagram_svg,
+};
+pub use self::docx_export::{
+    DocxExportReport, collect_bundle_diagram_failures, export_bundle_items_docx,
+};
 pub use self::figures::isolate_standalone_image_lines;
 pub use self::markdown::markdown_to_typst;
 use self::markdown::markdown_to_typst_with_resolver;
@@ -200,7 +207,10 @@ pub fn pandoc_markdown_to_typst(
     })?;
 
     let isolated = figures::isolate_standalone_image_lines(markdown);
-    let (protected_markdown, math_replacements) = equations::protect_typst_math_for_pandoc(&isolated);
+    let (protected_diagrams, diagram_replacements) =
+        diagrams::protect_diagrams_for_pandoc(&isolated);
+    let (protected_markdown, math_replacements) =
+        equations::protect_typst_math_for_pandoc(&protected_diagrams);
 
     if let Some(mut stdin) = child.stdin.take() {
         stdin
@@ -226,6 +236,7 @@ pub fn pandoc_markdown_to_typst(
 
     let typst = String::from_utf8_lossy(&output.stdout);
     let typst = equations::restore_typst_math_from_pandoc(typst.into_owned(), &math_replacements);
+    let typst = diagrams::restore_diagrams_from_pandoc(typst, &diagram_replacements);
     Ok(rebase_typst_paths(&typst, doc_dir, resolver))
 }
 

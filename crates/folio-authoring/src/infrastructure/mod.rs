@@ -1,5 +1,6 @@
 //! Infrastructure layer: Concrete workspace and Hexagonal document engine adapters.
 
+pub mod charts;
 pub mod engines;
 pub mod workspace;
 

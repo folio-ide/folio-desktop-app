@@ -14,6 +14,7 @@ pub(crate) struct IdeProjectCounts {
     pub bib_entries: usize,
     pub assets: usize,
     pub diagrams: usize,
+    pub charts: usize,
 }
 
 #[derive(Debug, Default)]

@@ -376,8 +376,23 @@ impl FolioShell {
 
     pub(crate) fn unified_diagnostics(&self) -> Vec<UnifiedDiagnostic> {
         let mut texts: HashMap<String, String> = HashMap::new();
+        let mut combined_diags = self.diagnostics.clone();
         if let Some(ws) = &self.workspace {
-            for diag in &self.diagnostics {
+            let mut seen = std::collections::HashSet::new();
+            for doc_id in self.pane_editors.values().filter_map(|pe| pe.doc_id.as_ref()) {
+                if !seen.insert(doc_id.as_str().to_owned()) {
+                    continue;
+                }
+                if let Some(buf) = ws.buffer(doc_id) {
+                    let text = buf.text();
+                    let id_str = doc_id.as_str().to_owned();
+                    let diagram_diags =
+                        folio_authoring::typst::collect_diagram_diagnostics(doc_id, &text);
+                    combined_diags.extend(diagram_diags);
+                    texts.insert(id_str, text);
+                }
+            }
+            for diag in &combined_diags {
                 let id_str = diag.document_id().as_str();
                 if !texts.contains_key(id_str)
                     && let Some(buf) = ws.buffer(diag.document_id())
@@ -391,7 +406,7 @@ impl FolioShell {
             .as_ref()
             .map(folio_authoring::workspace::Workspace::root);
         unify_diagnostics(
-            &self.diagnostics,
+            &combined_diags,
             &self.lsp.diagnostics,
             ws_root,
             |doc_id| texts.get(doc_id).map_or("", String::as_str),

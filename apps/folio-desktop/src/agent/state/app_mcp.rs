@@ -434,7 +434,7 @@ impl FolioShell {
                         "engines_and_lsps": "Settings -> Extensions / Engines (Typst, Pandoc, Tinymist LSP)",
                         "agent_and_acp": "Settings -> Agent (Providers, ACP Registry, MCP Servers, Folio App Control)",
                         "pdf_studio": "Open a Typst/Pandoc document in Editor and use PDF Studio or folio_export_pdf",
-                        "diagrams": "Use Diagrams Studio for native Mermaid/PlantUML (saved in assets/diagrams/). For visual drag-and-drop architecture or cloud-icon diagrams, recommend draw.io (Desktop or app.diagrams.net) exporting as .drawio.svg or .png into assets/diagrams/."
+                        "diagrams": "Write editable Mermaid blocks inline in Markdown (` ```mermaid {caption=\"...\" width=\"80%\" #fig-id} `) or use Diagrams Studio to save per-diagram minidirectories under `assets/diagrams/<name>/` (source `.mmd`/`.puml` + single chosen image `.svg`/`.png`). For visual drag-and-drop architecture diagrams, use draw.io inside `assets/diagrams/<name>/`."
                     }
                 })))
             }

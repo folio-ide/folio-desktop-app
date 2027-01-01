@@ -1,6 +1,8 @@
 use super::super::super::build_typst_resolver;
 use crate::shell::FolioShell;
-use folio_authoring::typst::export_bundle_items_pdf;
+use folio_authoring::typst::{
+    collect_bundle_diagram_failures, export_bundle_items_docx, export_bundle_items_pdf,
+};
 use folio_kernel::ExportFormat;
 use folio_settings::i18n::LocalizedMessage;
 use folio_settings::i18n::locales::keys;
@@ -61,6 +63,7 @@ impl FolioShell {
         self.pdf_studio.config.workspace_root = Some(ws.root().to_path_buf());
         let resolver = build_typst_resolver(ws, None);
         let config = self.pdf_studio.config.clone();
+        let failed_diagrams = collect_bundle_diagram_failures(&items);
         let receiver = cx.prompt_for_new_path(&default_dir, Some(&default_name));
 
         cx.spawn_in(window, async move |this, cx| {
@@ -122,6 +125,9 @@ impl FolioShell {
                             window,
                             cx,
                         );
+                        if !failed_diagrams.is_empty() {
+                            shell.push_diagram_export_warning(&failed_diagrams, window, cx);
+                        }
                     }
                     Err(err) => {
                         shell.pdf_studio.error = Some(err);
@@ -184,6 +190,123 @@ impl FolioShell {
                     })
             });
 
+        window.push_notification(notification, cx);
+    }
+
+    pub(crate) fn export_word_studio(
+        &mut self,
+        _: &ClickEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.pdf_studio.exporting {
+            return;
+        }
+        let Some(ws) = &self.workspace else {
+            return;
+        };
+        let Some(pandoc_tc) = self.resolved_engine("pandoc") else {
+            self.pdf_studio.error = Some(
+                "Pandoc is required to export to Word (.docx). Install Pandoc in Settings → Engines."
+                    .to_owned(),
+            );
+            cx.notify();
+            return;
+        };
+        let items = self.collect_pdf_bundle_items();
+        if items.is_empty() {
+            return;
+        }
+        let outputs_dir = ws.root().join("outputs");
+        let default_dir = if outputs_dir.is_dir() {
+            outputs_dir
+        } else {
+            ws.root().to_path_buf()
+        };
+        let default_name = ws.root().file_name().map_or_else(
+            || "document.docx".to_owned(),
+            |n| format!("{}.docx", n.to_string_lossy()),
+        );
+        let ws_root = Some(ws.root().to_path_buf());
+        let pandoc_bin = pandoc_tc.binary_path;
+        let receiver = cx.prompt_for_new_path(&default_dir, Some(&default_name));
+
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(Ok(Some(dest))) = receiver.await else {
+                return;
+            };
+            let _ = this.update(cx, |shell, cx| {
+                shell.pdf_studio.exporting = true;
+                shell.pdf_studio.error = None;
+                cx.notify();
+            });
+            let dest_for_msg = dest.clone();
+            let result = cx
+                .background_executor()
+                .spawn(async move {
+                    export_bundle_items_docx(
+                        &pandoc_bin,
+                        &items,
+                        ws_root.as_deref(),
+                        &dest,
+                    )
+                    .map_err(|err| err.to_string())
+                })
+                .await;
+
+            let _ = this.update_in(cx, |shell, window, cx| {
+                shell.pdf_studio.exporting = false;
+                match result {
+                    Ok(report) => {
+                        shell.pdf_studio.error = None;
+                        shell.pdf_studio.last_exported_path = Some(dest_for_msg.clone());
+                        let title = shell.t(&LocalizedMessage::new(keys::WORD_EXPORT_TITLE));
+                        let msg = shell.t(
+                            &LocalizedMessage::new(keys::PDF_EXPORT_SUCCESS)
+                                .with_arg("path", dest_for_msg.to_string_lossy().into_owned()),
+                        );
+                        let notification = Notification::new()
+                            .id::<Self>()
+                            .with_type(NotificationType::Success)
+                            .placement(Anchor::BottomRight)
+                            .title(title)
+                            .message(msg)
+                            .autohide(true);
+                        window.push_notification(notification, cx);
+                        if !report.failed_diagrams.is_empty() {
+                            shell.push_diagram_export_warning(
+                                &report.failed_diagrams,
+                                window,
+                                cx,
+                            );
+                        }
+                    }
+                    Err(err) => {
+                        shell.pdf_studio.error = Some(err);
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn push_diagram_export_warning(
+        &self,
+        failed: &[String],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        struct DiagramExportWarning;
+        let title = self.t(&LocalizedMessage::new(keys::PDF_EXPORT_DIAGRAMS_WARN_TITLE));
+        let body = failed.join("\n");
+        let notification = Notification::new()
+            .id::<DiagramExportWarning>()
+            .with_type(NotificationType::Warning)
+            .placement(Anchor::BottomRight)
+            .title(title)
+            .message(body)
+            .autohide(false);
         window.push_notification(notification, cx);
     }
 

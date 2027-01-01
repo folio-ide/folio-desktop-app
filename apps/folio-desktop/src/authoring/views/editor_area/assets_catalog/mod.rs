@@ -100,6 +100,7 @@ impl FolioShell {
         self.bibliography.open = false;
         self.project_settings_open = false;
         self.diagrams.open = false;
+        self.charts.open = false;
         self.doc_viewer.open = false;
         self.pdf_studio.open = false;
         self.settings_open = false;

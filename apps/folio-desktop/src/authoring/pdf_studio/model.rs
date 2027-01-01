@@ -333,6 +333,8 @@ pub struct PdfStudioLabels {
     pub compiling_label: SharedString,
     /// Export button label.
     pub export_label: SharedString,
+    /// Word (.docx) export button label.
+    pub export_word_label: SharedString,
     /// Formatted page count.
     pub page_count_label: SharedString,
     /// Engine row label.
@@ -434,6 +436,8 @@ pub struct PdfLayoutCallbacks {
     pub update_selection: PdfActionCb<Point<Pixels>>,
     /// Finish active text selection drag.
     pub end_selection: PdfUnitCb,
+    /// Export the document bundle to Word (`.docx`).
+    pub on_export_word: PdfClickCb,
 }
 
 /// Payload carried while dragging a document row inside PDF Studio.

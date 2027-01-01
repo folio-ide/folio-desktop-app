@@ -3,13 +3,14 @@ use super::svg::{
     sanitize_diagram_stem, svg_to_png,
 };
 use folio_authoring::workspace::{
-    ensure_diagrams_dir, open_external_url, read_diagram_bytes, save_diagram_asset,
+    DiagramBundleEntry, delete_diagram_bundle, ensure_diagrams_dir, open_external_url,
+    read_diagram_bytes, read_file_text, save_diagram_bundle,
 };
 use super::{DiagramKind, DiagramOutputFormat, DiagramsRightTab};
 use crate::shell::FolioShell;
 use folio_settings::i18n::LocalizedMessage;
 use folio_settings::i18n::locales::keys;
-use gpui_kit::gpui::Context;
+use gpui_kit::gpui::{Context, Window};
 use std::path::PathBuf;
 
 struct DiagramRenderOutput {
@@ -22,6 +23,7 @@ impl FolioShell {
     /// Opens the native Diagrams Studio view.
     pub(crate) fn open_diagrams_studio(&mut self, cx: &mut Context<Self>) {
         self.diagrams.open = true;
+        self.charts.open = false;
         self.bibliography.open = false;
         self.project_settings_open = false;
         self.assets_catalog.open = false;
@@ -127,9 +129,15 @@ impl FolioShell {
         };
         let raw_name = self.diagrams.filename_input.read(cx).value().trim().to_owned();
         let stem = sanitize_diagram_stem(&raw_name);
-        let ext = self.diagrams.output_format.slug();
-        match save_diagram_asset(ws.root(), &stem, ext, bytes) {
-            Ok(rel_path) => {
+        let source_text = self.diagrams.source_input.read(cx).value().to_string();
+        let source_ext = match self.diagrams.engine {
+            DiagramKind::Mermaid => "mmd",
+            DiagramKind::PlantUml => "puml",
+        };
+        let img_ext = self.diagrams.output_format.slug();
+        match save_diagram_bundle(ws.root(), &stem, source_ext, &source_text, img_ext, bytes) {
+            Ok(entry) => {
+                let rel_path = entry.primary_rel.to_string_lossy().into_owned();
                 self.diagrams.status_note = Some(
                     self.t(
                         &LocalizedMessage::new(keys::IDE_DIAGRAMS_SAVED_NOTE)
@@ -165,31 +173,80 @@ impl FolioShell {
         }
     }
 
-    pub(crate) fn load_diagram_from_assets(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        let is_raw_drawio = path
-            .extension()
-            .and_then(|e| e.to_str())
-            .is_some_and(|e| e.eq_ignore_ascii_case("drawio"));
-        if is_raw_drawio {
-            self.open_drawio_action(Some(path), cx);
+    pub(crate) fn load_diagram_bundle(
+        &mut self,
+        entry: DiagramBundleEntry,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if entry.source_ext.as_deref() == Some("drawio")
+            && let Some(src_path) = entry.source_path.clone()
+        {
+            self.open_drawio_action(Some(src_path), cx);
             return;
         }
-        let Ok(bytes) = read_diagram_bytes(&path) else {
-            self.diagrams.error = Some(format!("Failed reading {}", path.display()));
+        if let Some(src_path) = entry.source_path.as_ref()
+            && let Some(src_text) = read_file_text(src_path)
+        {
+            self.diagrams.engine = match entry.source_ext.as_deref() {
+                Some("puml" | "plantuml") => DiagramKind::PlantUml,
+                _ => DiagramKind::Mermaid,
+            };
+            self.diagrams.source_input.update(cx, |state, cx| {
+                state.set_value(&src_text, window, cx);
+            });
+            self.diagrams.filename_input.update(cx, |state, cx| {
+                state.set_value(&entry.name, window, cx);
+            });
+        }
+        let Some(img_path) = entry.image_path else {
+            self.diagrams.right_tab = DiagramsRightTab::Preview;
+            self.render_diagram(cx);
+            return;
+        };
+        let Ok(bytes) = read_diagram_bytes(&img_path) else {
+            self.diagrams.error = Some(format!("Failed reading {}", img_path.display()));
             cx.notify();
             return;
         };
-        let ext = path
+        let ext = img_path
             .extension()
             .and_then(|e| e.to_str())
             .unwrap_or("svg")
             .to_ascii_lowercase();
-        let dims = detect_diagram_dimensions(&path, &bytes, &ext);
-        self.diagrams.saved_preview_path = Some(path);
+        let dims = detect_diagram_dimensions(&img_path, &bytes, &ext);
+        self.diagrams.output_format = if ext == "png" {
+            DiagramOutputFormat::Png
+        } else {
+            DiagramOutputFormat::Svg
+        };
+        self.diagrams.saved_preview_path = Some(img_path);
         self.diagrams.saved_preview_dims = dims;
         self.diagrams.saved_zoom_pct = compute_fit_zoom_pct(dims, 720.0, 560.0);
         self.diagrams.right_tab = DiagramsRightTab::Saved;
         self.diagrams.error = None;
+        cx.notify();
+    }
+
+    pub(crate) fn delete_diagram_bundle_action(
+        &mut self,
+        entry: DiagramBundleEntry,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(ws) = self.workspace.as_ref() else {
+            return;
+        };
+        if let Err(err) = delete_diagram_bundle(ws.root(), &entry) {
+            self.diagrams.error = Some(format!("Failed deleting diagram: {err}"));
+        } else {
+            if self.diagrams.saved_preview_path.as_ref() == entry.image_path.as_ref() {
+                self.diagrams.saved_preview_path = None;
+                self.diagrams.saved_preview_dims = None;
+            }
+            self.diagrams.error = None;
+            self.sync_explorer_tree(cx);
+            self.refresh_assets_catalog_if_open();
+        }
         cx.notify();
     }
 

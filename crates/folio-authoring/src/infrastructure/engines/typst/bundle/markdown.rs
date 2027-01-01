@@ -10,7 +10,9 @@ use std::path::Path;
 use folio_kernel::WorkspaceFileResolver;
 
 use super::charts::render_typst_chart;
-use super::diagrams::{TextDiagramKind, render_typst_inline_diagram};
+use super::diagrams::{
+    TextDiagramKind, parse_diagram_attrs_and_body, render_typst_inline_diagram_with_attrs,
+};
 use super::equations::{EquationPlacement, render_typst_equation};
 use super::figures::{
     emit_figure_note, emit_typst_figure_image, emit_typst_subfigures,
@@ -72,18 +74,17 @@ pub(super) fn markdown_to_typst_with_resolver(
                     out.push('\n');
                 }
             } else if info != "{=html}" {
-                let lang = info.split_whitespace().next().unwrap_or("");
-                if lang.eq_ignore_ascii_case("mermaid") {
-                    out.push_str(&render_typst_inline_diagram(
-                        TextDiagramKind::Mermaid,
-                        &body.join("\n"),
-                    ));
-                } else if lang.eq_ignore_ascii_case("plantuml")
-                    || lang.eq_ignore_ascii_case("puml")
-                {
-                    out.push_str(&render_typst_inline_diagram(
-                        TextDiagramKind::PlantUml,
-                        &body.join("\n"),
+                let lang = info
+                    .split(|c: char| c.is_whitespace() || c == '{')
+                    .next()
+                    .unwrap_or("");
+                if let Some(kind) = TextDiagramKind::from_lang(lang) {
+                    let (attrs, clean_body) =
+                        parse_diagram_attrs_and_body(info, &body.join("\n"));
+                    out.push_str(&render_typst_inline_diagram_with_attrs(
+                        kind,
+                        &clean_body,
+                        &attrs,
                     ));
                 } else if lang.eq_ignore_ascii_case("chart") {
                     out.push_str(&render_typst_chart(&body.join("\n")));

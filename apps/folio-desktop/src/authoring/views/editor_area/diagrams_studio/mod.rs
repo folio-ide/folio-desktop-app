@@ -3,7 +3,7 @@
 mod actions;
 mod gallery;
 mod render;
-mod svg;
+pub(super) mod svg;
 
 use crate::shell::FolioShell;
 use gpui_kit::component::ActiveTheme as _;

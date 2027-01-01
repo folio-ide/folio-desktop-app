@@ -48,6 +48,7 @@ impl FolioShell {
                 empty_selection: self.t(&LocalizedMessage::new(keys::PDF_EMPTY_SELECTION)),
                 compiling_label: self.t(&LocalizedMessage::new(keys::PREVIEW_COMPILING)),
                 export_label: self.t(&LocalizedMessage::new(keys::PDF_ACTION_EXPORT)),
+                export_word_label: self.t(&LocalizedMessage::new(keys::PDF_ACTION_EXPORT_WORD)),
                 page_count_label,
                 engine_label: self.t(&LocalizedMessage::new(keys::PDF_ENGINE_LABEL)),
                 no_typst_files_hint: self.t(&LocalizedMessage::new(keys::PDF_NO_TYPST_FILES)),
@@ -285,6 +286,7 @@ impl FolioShell {
                         });
                     }
                 }),
+                on_export_word: Box::new(cx.listener(Self::export_word_studio)),
                 begin_selection: Box::new({
                     let ent = cx.entity();
                     move |page_0, pos, _, app| {

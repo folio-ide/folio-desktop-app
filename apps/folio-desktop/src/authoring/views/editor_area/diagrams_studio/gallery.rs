@@ -1,10 +1,11 @@
 use super::svg::scaled_diagram_box;
 use crate::shell::FolioShell;
+use folio_authoring::workspace::DiagramBundleEntry;
 use folio_settings::i18n::LocalizedMessage;
 use folio_settings::i18n::locales::keys;
 use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::button::Button;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::tag::Tag;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
@@ -13,7 +14,6 @@ use gpui_kit::gpui::{
     ParentElement as _, StatefulInteractiveElement as _, Styled as _, StyledImage as _, div, img,
     px,
 };
-use std::path::PathBuf;
 
 impl FolioShell {
     pub(super) fn render_zoomable_diagram_canvas(
@@ -57,7 +57,7 @@ impl FolioShell {
 
     #[expect(clippy::too_many_lines)]
     pub(super) fn render_diagrams_gallery_view(
-        files: Vec<PathBuf>,
+        entries: Vec<DiagramBundleEntry>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         div()
@@ -89,7 +89,7 @@ impl FolioShell {
                                     .text_color(cx.theme().foreground)
                                     .child("assets/diagrams/"),
                             )
-                            .child(Tag::secondary().xsmall().child(files.len().to_string())),
+                            .child(Tag::secondary().xsmall().child(entries.len().to_string())),
                     )
                     .child(
                         Button::new("diagrams-gallery-drawio-btn")
@@ -108,18 +108,29 @@ impl FolioShell {
                     .flex()
                     .flex_wrap()
                     .gap_3()
-                    .children(files.into_iter().enumerate().map(|(idx, file_path)| {
-                        let file_name = file_path
-                            .file_name()
-                            .and_then(|n| n.to_str())
-                            .unwrap_or("diagram")
-                            .to_owned();
-                        let ext_label = file_path
-                            .extension()
+                    .children(entries.into_iter().enumerate().map(|(idx, entry)| {
+                        let display_name = entry.name.clone();
+                        let src_tag = entry
+                            .source_ext
+                            .as_deref()
+                            .map(str::to_ascii_uppercase)
+                            .unwrap_or_default();
+                        let img_tag = entry
+                            .image_path
+                            .as_ref()
+                            .and_then(|p| p.extension())
                             .and_then(|e| e.to_str())
-                            .unwrap_or("")
-                            .to_ascii_uppercase();
-                        let thumb: AnyElement = if ext_label == "DRAWIO" {
+                            .map(str::to_ascii_uppercase)
+                            .unwrap_or_default();
+                        let badge = match (src_tag.is_empty(), img_tag.is_empty()) {
+                            (false, false) if src_tag != img_tag => format!("{src_tag} · {img_tag}"),
+                            (false, _) => src_tag,
+                            (_, false) => img_tag,
+                            _ => "DIR".to_owned(),
+                        };
+                        let thumb: AnyElement = if entry.source_ext.as_deref() == Some("drawio")
+                            && entry.image_path.is_none()
+                        {
                             div()
                                 .size_full()
                                 .flex()
@@ -131,16 +142,30 @@ impl FolioShell {
                                         .text_color(cx.theme().muted_foreground),
                                 )
                                 .into_any_element()
-                        } else {
-                            img(file_path.clone())
+                        } else if let Some(ref img_path) = entry.image_path {
+                            img(img_path.clone())
                                 .w(px(156.0))
                                 .h(px(96.0))
                                 .object_fit(ObjectFit::Contain)
                                 .into_any_element()
+                        } else {
+                            div()
+                                .size_full()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(
+                                    Icon::new(LucideIcon::FileCode)
+                                        .small()
+                                        .text_color(cx.theme().muted_foreground),
+                                )
+                                .into_any_element()
                         };
+                        let entry_for_load = entry.clone();
+                        let entry_for_del = entry;
                         div()
                             .id(("diagrams-gallery-card", idx))
-                            .w(px(176.0))
+                            .w(px(184.0))
                             .p_2()
                             .rounded(cx.theme().radius_lg)
                             .border_1()
@@ -150,8 +175,8 @@ impl FolioShell {
                             .cursor_pointer()
                             .v_flex()
                             .gap_2()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.load_diagram_from_assets(file_path.clone(), cx);
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.load_diagram_bundle(entry_for_load.clone(), window, cx);
                             }))
                             .child(
                                 div()
@@ -181,9 +206,22 @@ impl FolioShell {
                                             .font_weight(FontWeight::MEDIUM)
                                             .text_color(cx.theme().foreground)
                                             .truncate()
-                                            .child(file_name),
+                                            .child(display_name),
                                     )
-                                    .child(Tag::secondary().xsmall().child(ext_label)),
+                                    .child(Tag::secondary().xsmall().child(badge))
+                                    .child(
+                                        Button::new(("diagrams-gallery-del", idx))
+                                            .ghost()
+                                            .xsmall()
+                                            .icon(Icon::new(LucideIcon::Trash).xsmall())
+                                            .on_click(cx.listener(move |this, _, _, cx| {
+                                                cx.stop_propagation();
+                                                this.delete_diagram_bundle_action(
+                                                    entry_for_del.clone(),
+                                                    cx,
+                                                );
+                                            })),
+                                    ),
                             )
                     })),
             )

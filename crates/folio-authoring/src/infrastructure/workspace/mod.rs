@@ -3,6 +3,7 @@
 mod assets;
 mod bibtex;
 mod buffer;
+mod diagrams;
 mod error;
 mod manifest;
 mod platform;
@@ -24,6 +25,9 @@ pub use bibtex::{
     has_bib_backup, restore_bib_backup, sync_bib_backup,
 };
 pub use buffer::DocumentBuffer;
+pub use diagrams::{
+    DiagramBundleEntry, delete_diagram_bundle, save_diagram_bundle, scan_diagram_bundles,
+};
 pub use error::WorkspaceError;
 pub use folio_kernel;
 pub use manifest::{
