@@ -61,7 +61,7 @@ pub(super) fn render_pdf_sheets_panel(
             .child(
                 div()
                     .w_full()
-                    .max_w(px(640.0))
+                    .max_w_full()
                     .v_flex()
                     .gap_2()
                     .p_3()
