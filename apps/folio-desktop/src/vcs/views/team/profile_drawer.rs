@@ -140,6 +140,49 @@ impl FolioShell {
                             .h_flex()
                             .items_center()
                             .gap_1()
+                            .children(
+                                loaded_profile
+                                    .is_some_and(|p| p.readme_markdown.is_some())
+                                    .then(|| {
+                                        let zoom_pct =
+                                            format!("{}%", (self.team_profile_zoom * 100.0).round() as u32);
+                                        div()
+                                            .h_flex()
+                                            .items_center()
+                                            .gap_0p5()
+                                            .mr_1()
+                                            .child(
+                                                Button::new("team-profile-zoom-out")
+                                                    .ghost()
+                                                    .xsmall()
+                                                    .icon(LucideIcon::Minus)
+                                                    .tooltip("Zoom out")
+                                                    .on_click(cx.listener(|this, _, _, cx| {
+                                                        this.adjust_team_profile_zoom(-0.1, cx);
+                                                    })),
+                                            )
+                                            .child(
+                                                Button::new("team-profile-zoom-reset")
+                                                    .ghost()
+                                                    .xsmall()
+                                                    .label(zoom_pct)
+                                                    .tooltip("Reset zoom (100%)")
+                                                    .on_click(cx.listener(|this, _, _, cx| {
+                                                        this.set_team_profile_zoom(1.0, cx);
+                                                    })),
+                                            )
+                                            .child(
+                                                Button::new("team-profile-zoom-in")
+                                                    .ghost()
+                                                    .xsmall()
+                                                    .icon(LucideIcon::Plus)
+                                                    .tooltip("Zoom in")
+                                                    .on_click(cx.listener(|this, _, _, cx| {
+                                                        this.adjust_team_profile_zoom(0.1, cx);
+                                                    })),
+                                            )
+                                    }),
+                            )
                             .children(member.github_username.as_ref().map(|_| {
                                 Button::new("team-profile-refresh")
                                     .ghost()
@@ -320,7 +363,8 @@ impl FolioShell {
     ) -> AnyElement {
         let is_dark = cx.theme().mode.is_dark();
         let blocks = parse_profile_readme_blocks(markdown, login, is_dark);
-        let content_w = (drawer_w - 36.0).clamp(260.0, 920.0);
+        let content_w = ((drawer_w - 36.0).clamp(260.0, 920.0) * self.team_profile_zoom as f32)
+            .clamp(200.0, 1200.0);
 
         let mut pending_urls = Vec::new();
         for block in &blocks {

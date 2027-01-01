@@ -284,6 +284,7 @@ pub struct FolioShell {
     pub(crate) team_readme_webview: Option<Entity<gpui_webview::WebView>>,
     pub(crate) team_readme_webview_key: Option<String>,
     pub(crate) team_webview_error: Option<String>,
+    pub(crate) team_profile_zoom: f64,
     pub(crate) markdown_image_cache: HashMap<String, AvatarEntry>,
     pub(crate) markdown_image_lru: std::collections::VecDeque<String>,
     pub(crate) markdown_remote_images: Arc<HashMap<String, Arc<Image>>>,

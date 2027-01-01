@@ -49,6 +49,22 @@ impl FolioShell {
         cx.notify();
     }
 
+    /// Adjusts the profile README WebView zoom by `delta`, clamped to `50%..=150%`.
+    pub(crate) fn adjust_team_profile_zoom(&mut self, delta: f64, cx: &mut Context<Self>) {
+        let next = (self.team_profile_zoom + delta).clamp(0.5, 1.5);
+        self.set_team_profile_zoom(next, cx);
+    }
+
+    /// Sets the profile README WebView zoom to an exact factor (e.g. `1.0` for 100%).
+    pub(crate) fn set_team_profile_zoom(&mut self, zoom: f64, cx: &mut Context<Self>) {
+        let clamped = (zoom.clamp(0.5, 1.5) * 100.0).round() / 100.0;
+        self.team_profile_zoom = clamped;
+        if let Some(entity) = &self.team_readme_webview {
+            let _ = entity.read(cx).set_zoom(clamped);
+        }
+        cx.notify();
+    }
+
     /// Forces a fresh network download for the currently selected contributor's GitHub profile.
     pub(crate) fn refresh_selected_team_profile(
         &mut self,
@@ -155,7 +171,9 @@ impl FolioShell {
         }
 
         if let Some(entity) = &self.team_readme_webview {
-            let handle = entity.read(cx).handle();
+            let webview = entity.read(cx);
+            let _ = webview.set_zoom(self.team_profile_zoom);
+            let handle = webview.handle();
             let _ = handle.raw().load_html(&html);
             self.team_readme_webview_key = Some(loaded_key);
         }

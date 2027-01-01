@@ -370,6 +370,7 @@ impl FolioShell {
             team_readme_webview: None,
             team_readme_webview_key: None,
             team_webview_error: None,
+            team_profile_zoom: 0.85,
             markdown_image_cache: HashMap::new(),
             markdown_image_lru: VecDeque::new(),
             markdown_remote_images: Arc::new(HashMap::new()),
