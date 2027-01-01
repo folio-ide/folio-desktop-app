@@ -1,5 +1,6 @@
 mod compose;
 mod convert_folder;
+pub(crate) mod logo_animation;
 pub(crate) mod motion;
 pub(crate) mod proposal;
 mod sections;
