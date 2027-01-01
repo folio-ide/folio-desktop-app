@@ -194,7 +194,12 @@ impl FolioShell {
                     cx.notify();
                     return;
                 };
-                let first_file = detail.file_stats.first().map(|s| s.path.clone());
+                let first_file = detail
+                    .file_stats
+                    .iter()
+                    .find(|s| s.additions.is_some() || s.deletions.is_some())
+                    .or_else(|| detail.file_stats.first())
+                    .map(|s| s.path.clone());
                 let author_name = detail.summary.author_name.clone();
                 let author_email = detail.summary.author_email.clone();
                 shell.selected_commit = Some(detail);
