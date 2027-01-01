@@ -161,7 +161,7 @@ impl FolioShell {
             .gap_3()
             .child(
                 svg()
-                    .path("icons/folio/folio.svg")
+                    .path(crate::icons::FolioIcon::BrandMark.asset_path())
                     .size(px(28.0))
                     .text_color(cx.theme().primary),
             )

@@ -35,7 +35,7 @@ impl FolioShell {
                     .opacity(0.42)
                     .child(
                         gpui_kit::svg()
-                            .path("icons/folio/folio.svg")
+                            .path(crate::icons::FolioIcon::BrandMark.asset_path())
                             .size(px(52.0))
                             .text_color(cx.theme().muted_foreground),
                     ),

@@ -34,6 +34,10 @@ fn svg_uses_current_color(disk_path: &PathBuf) -> bool {
 /// Custom SVG icon identifiers bundled into `folio-desktop`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FolioIcon {
+    /// Folio square brand mark (`512x512`).
+    BrandMark,
+    /// Folio full horizontal wordmark (`1110x330`).
+    BrandWordmark,
     /// Google Gemini 4-point sparkle.
     Gemini,
     /// Anthropic Claude starburst.
@@ -57,14 +61,16 @@ impl FolioIcon {
     #[must_use]
     pub const fn asset_path(self) -> &'static str {
         match self {
-            Self::Gemini => "icons/folio/gemini.svg",
-            Self::Claude => "icons/folio/claude.svg",
-            Self::OpenAi => "icons/folio/openai.svg",
-            Self::Antigravity => "icons/folio/antigravity.svg",
-            Self::Linux => "icons/folio/os-linux.svg",
-            Self::MacOs => "icons/folio/os-macos.svg",
-            Self::Windows => "icons/folio/os-windows.svg",
-            Self::SkillsSh => "icons/folio/skills-sh.svg",
+            Self::BrandMark => "icons/brand/folio.svg",
+            Self::BrandWordmark => "icons/brand/folio-large.svg",
+            Self::Gemini => "icons/providers/gemini.svg",
+            Self::Claude => "icons/providers/claude.svg",
+            Self::OpenAi => "icons/providers/openai.svg",
+            Self::Antigravity => "icons/providers/antigravity.svg",
+            Self::Linux => "icons/platforms/os-linux.svg",
+            Self::MacOs => "icons/platforms/os-macos.svg",
+            Self::Windows => "icons/platforms/os-windows.svg",
+            Self::SkillsSh => "icons/integrations/skills-sh.svg",
         }
     }
 }
@@ -81,17 +87,38 @@ pub struct FolioAssets;
 impl AssetSource for FolioAssets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
         let bytes: Option<&'static [u8]> = match path {
-            "icons/folio/folio.svg" => Some(include_bytes!("../assets/icons/folio.svg")),
-            "icons/folio/gemini.svg" => Some(include_bytes!("../assets/icons/gemini.svg")),
-            "icons/folio/claude.svg" => Some(include_bytes!("../assets/icons/claude.svg")),
-            "icons/folio/openai.svg" => Some(include_bytes!("../assets/icons/openai.svg")),
-            "icons/folio/antigravity.svg" => {
-                Some(include_bytes!("../assets/icons/antigravity.svg"))
+            // Brand marks
+            "icons/brand/folio.svg" => Some(include_bytes!("../assets/icons/brand/folio.svg")),
+            "icons/brand/folio-large.svg" => {
+                Some(include_bytes!("../assets/icons/brand/folio-large.svg"))
             }
-            "icons/folio/os-linux.svg" => Some(include_bytes!("../assets/icons/os-linux.svg")),
-            "icons/folio/os-macos.svg" => Some(include_bytes!("../assets/icons/os-macos.svg")),
-            "icons/folio/os-windows.svg" => Some(include_bytes!("../assets/icons/os-windows.svg")),
-            "icons/folio/skills-sh.svg" => Some(include_bytes!("../assets/icons/skills-sh.svg")),
+            // Provider fallback icons
+            "icons/providers/gemini.svg" => {
+                Some(include_bytes!("../assets/icons/providers/gemini.svg"))
+            }
+            "icons/providers/claude.svg" => {
+                Some(include_bytes!("../assets/icons/providers/claude.svg"))
+            }
+            "icons/providers/openai.svg" => {
+                Some(include_bytes!("../assets/icons/providers/openai.svg"))
+            }
+            "icons/providers/antigravity.svg" => {
+                Some(include_bytes!("../assets/icons/providers/antigravity.svg"))
+            }
+            // Platform badges
+            "icons/platforms/os-linux.svg" => {
+                Some(include_bytes!("../assets/icons/platforms/os-linux.svg"))
+            }
+            "icons/platforms/os-macos.svg" => {
+                Some(include_bytes!("../assets/icons/platforms/os-macos.svg"))
+            }
+            "icons/platforms/os-windows.svg" => {
+                Some(include_bytes!("../assets/icons/platforms/os-windows.svg"))
+            }
+            // Integrations
+            "icons/integrations/skills-sh.svg" => {
+                Some(include_bytes!("../assets/icons/integrations/skills-sh.svg"))
+            }
             _ => None,
         };
         if let Some(data) = bytes {
@@ -130,11 +157,16 @@ impl AssetSource for FolioAssets {
     fn list(&self, path: &str) -> Result<Vec<SharedString>> {
         let mut items = AllAssets.list(path)?;
         for custom in [
-            "icons/folio/folio.svg",
-            "icons/folio/gemini.svg",
-            "icons/folio/claude.svg",
-            "icons/folio/openai.svg",
-            "icons/folio/antigravity.svg",
+            FolioIcon::BrandMark.asset_path(),
+            FolioIcon::BrandWordmark.asset_path(),
+            FolioIcon::Gemini.asset_path(),
+            FolioIcon::Claude.asset_path(),
+            FolioIcon::OpenAi.asset_path(),
+            FolioIcon::Antigravity.asset_path(),
+            FolioIcon::Linux.asset_path(),
+            FolioIcon::MacOs.asset_path(),
+            FolioIcon::Windows.asset_path(),
+            FolioIcon::SkillsSh.asset_path(),
         ] {
             if custom.starts_with(path) {
                 items.push(SharedString::from(custom));

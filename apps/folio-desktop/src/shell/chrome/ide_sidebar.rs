@@ -134,7 +134,7 @@ impl FolioShell {
                                     .flex_shrink_0()
                                     .child(
                                         gpui_kit::svg()
-                                            .path("icons/folio/folio.svg")
+                                            .path(crate::icons::FolioIcon::BrandMark.asset_path())
                                             .size(px(14.0))
                                             .text_color(cx.theme().primary),
                                     ),

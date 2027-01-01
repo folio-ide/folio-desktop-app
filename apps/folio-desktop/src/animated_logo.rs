@@ -9,7 +9,7 @@ use gpui_kit::gpui::{
 };
 
 /// Embedded Folio SVG icon shared with [`crate::icons::FolioAssets`].
-pub(crate) const FOLIO_LOGO_SVG: &str = include_str!("../assets/icons/folio.svg");
+pub(crate) const FOLIO_LOGO_SVG: &str = include_str!("../assets/icons/brand/folio.svg");
 
 /// Smooth cubic ease-in-out curve for `t` in `0.0..=1.0`.
 pub(crate) fn ease_in_out_cubic(t: f32) -> f32 {
