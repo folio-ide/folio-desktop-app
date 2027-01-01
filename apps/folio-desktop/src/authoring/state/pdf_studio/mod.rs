@@ -104,6 +104,7 @@ impl FolioShell {
         self.pdf_studio.open = true;
         self.pdf_studio.saved_config = Some(self.pdf_studio.config.clone());
         self.pdf_studio.has_unsaved_changes = false;
+        self.refresh_style_ast();
         self.pdf_studio.status_note = None;
         self.settings_open = false;
         self.app_menu_open = false;
@@ -328,6 +329,29 @@ impl FolioShell {
         config
     }
 
+    /// Refreshes the lossless AST model discovered from the active `style.typ` template.
+    pub(crate) fn refresh_style_ast(&mut self) {
+        let Some(ws) = &self.workspace else {
+            self.pdf_studio.style_ast = folio_authoring::typst::StyleAstModel::default();
+            return;
+        };
+        let Some(style_rel) = &self.pdf_studio.style_template else {
+            self.pdf_studio.style_ast = folio_authoring::typst::StyleAstModel::default();
+            return;
+        };
+        let style_id = DocumentId::from_path(style_rel);
+        let src = ws
+            .buffer(&style_id)
+            .map(folio_authoring::workspace::DocumentBuffer::text)
+            .or_else(|| {
+                folio_authoring::workspace::read_workspace_doc_text(ws.root(), style_rel)
+            });
+        self.pdf_studio.style_ast = src
+            .as_deref()
+            .map(folio_authoring::typst::parse_style_ast)
+            .unwrap_or_default();
+    }
+
     /// Commits pending Style Studio draft changes permanently to `templates/style.typ`.
     pub(crate) fn apply_style_studio_changes(
         &mut self,
@@ -336,6 +360,7 @@ impl FolioShell {
         cx: &mut Context<Self>,
     ) {
         self.persist_pdf_studio();
+        self.refresh_style_ast();
         self.pdf_studio.saved_config = Some(self.pdf_studio.config.clone());
         self.pdf_studio.has_unsaved_changes = false;
         cx.notify();

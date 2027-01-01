@@ -121,6 +121,8 @@ pub struct PdfStudioState {
     pub style_template: Option<PathBuf>,
     /// Detected capabilities inside `style_template` (controls which UI sections appear).
     pub style_caps: StyleCapabilities,
+    /// Lossless AST-discovered tokens, `set` rules, and blocks from `style_template`.
+    pub style_ast: folio_authoring::typst::StyleAstModel,
     /// Workspace-relative path to the managed `main.typ` entry file, if active.
     pub entry_typ: Option<PathBuf>,
     /// Preview zoom percentage (`50` to `200`).

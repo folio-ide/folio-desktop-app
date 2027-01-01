@@ -496,39 +496,173 @@ pub(super) fn render_pdf_layout_tab<V: 'static>(
         ));
     }
 
-    // 4. Colors: large visual swatch cards side-by-side
-    if state.style_caps.has_theme {
-        let colors_grid = div()
-            .w_full()
-            .h_flex()
-            .flex_wrap()
-            .gap_3()
-            .child(render_swatch_card(
-                "pdf-color-accent",
-                labels.accent_color_label.clone(),
-                &state.config.accent_color,
-                state.color_picker_target == Some(PdfColorTarget::Accent),
-                {
-                    let cb = Rc::clone(&on_open_color);
-                    move |_, win, app| cb(PdfColorTarget::Accent, win, app)
-                },
-                cx,
-            ))
-            .child(render_swatch_card(
-                "pdf-color-text",
-                labels.text_color_label.clone(),
-                &state.config.text_color,
-                state.color_picker_target == Some(PdfColorTarget::Text),
-                {
-                    let cb = Rc::clone(&on_open_color);
-                    move |_, win, app| cb(PdfColorTarget::Text, win, app)
-                },
-                cx,
-            ));
+    // 4. Colors: primary swatch cards + all dynamically discovered `#let color = rgb(...)` tokens
+    if state.style_caps.has_theme || !state.style_ast.color_tokens.is_empty() {
+        let mut colors_grid = div().w_full().h_flex().flex_wrap().gap_3();
+        if state.style_caps.has_theme {
+            colors_grid = colors_grid
+                .child(render_swatch_card(
+                    "pdf-color-accent",
+                    labels.accent_color_label.clone(),
+                    &state.config.accent_color,
+                    state.color_picker_target == Some(PdfColorTarget::Accent),
+                    {
+                        let cb = Rc::clone(&on_open_color);
+                        move |_, win, app| cb(PdfColorTarget::Accent, win, app)
+                    },
+                    cx,
+                ))
+                .child(render_swatch_card(
+                    "pdf-color-text",
+                    labels.text_color_label.clone(),
+                    &state.config.text_color,
+                    state.color_picker_target == Some(PdfColorTarget::Text),
+                    {
+                        let cb = Rc::clone(&on_open_color);
+                        move |_, win, app| cb(PdfColorTarget::Text, win, app)
+                    },
+                    cx,
+                ));
+        }
+
+        for (idx, token) in state.style_ast.color_tokens.iter().enumerate() {
+            let color = rgb(parse_hex_rgb(&token.hex, 0x334155));
+            colors_grid = colors_grid.child(
+                div()
+                    .id(ElementId::Name(format!("style-ast-color-{idx}").into()))
+                    .flex_1()
+                    .min_w(px(160.0))
+                    .h_flex()
+                    .items_center()
+                    .gap_2p5()
+                    .p_2p5()
+                    .rounded(cx.theme().radius_lg)
+                    .border_1()
+                    .border_color(cx.theme().border)
+                    .bg(cx.theme().background)
+                    .child(
+                        div()
+                            .w(px(28.0))
+                            .h(px(28.0))
+                            .flex_shrink_0()
+                            .rounded(cx.theme().radius)
+                            .border_1()
+                            .border_color(cx.theme().border)
+                            .bg(color),
+                    )
+                    .child(
+                        div()
+                            .v_flex()
+                            .gap_0p5()
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(cx.theme().foreground)
+                                    .truncate()
+                                    .child(SharedString::from(token.label.clone())),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(10.0))
+                                    .text_color(cx.theme().muted_foreground)
+                                    .truncate()
+                                    .child(SharedString::from(format!(
+                                        "{} · {}",
+                                        token.name, token.hex
+                                    ))),
+                            ),
+                    ),
+            );
+        }
 
         root = root.child(render_card(
             labels.section_colors.clone(),
             colors_grid.into_any_element(),
+            cx,
+        ));
+    }
+
+    // 5. Discovered template rules & blocks (project-agnostic, parsed via `typst-syntax`)
+    if !state.style_ast.set_rules.is_empty() || !state.style_ast.blocks.is_empty() {
+        let mut overview = div().w_full().v_flex().gap_2p5();
+
+        if !state.style_ast.set_rules.is_empty() {
+            let mut rules_wrap = div().w_full().h_flex().flex_wrap().gap_1p5();
+            for rule in &state.style_ast.set_rules {
+                let heading = match &rule.show_selector {
+                    Some(sel) => format!("show {sel}: set {}", rule.target),
+                    None => format!("set {}", rule.target),
+                };
+                let args_preview = rule
+                    .args
+                    .iter()
+                    .map(|a| format!("{}: {}", a.name, a.value))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                rules_wrap = rules_wrap.child(
+                    div()
+                        .v_flex()
+                        .gap_0p5()
+                        .px_2p5()
+                        .py_1p5()
+                        .rounded(cx.theme().radius)
+                        .border_1()
+                        .border_color(cx.theme().border)
+                        .bg(cx.theme().background)
+                        .child(
+                            div()
+                                .text_xs()
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(cx.theme().foreground)
+                                .child(SharedString::from(heading)),
+                        )
+                        .children((!args_preview.is_empty()).then(|| {
+                            div()
+                                .text_size(px(10.0))
+                                .text_color(cx.theme().muted_foreground)
+                                .child(SharedString::from(args_preview))
+                        })),
+                );
+            }
+            overview = overview.child(rules_wrap);
+        }
+
+        if !state.style_ast.blocks.is_empty() {
+            let mut blocks_wrap = div().w_full().h_flex().flex_wrap().gap_1p5();
+            for block in &state.style_ast.blocks {
+                blocks_wrap = blocks_wrap.child(
+                    div()
+                        .px_2()
+                        .py_1()
+                        .rounded(cx.theme().radius)
+                        .border_1()
+                        .border_color(cx.theme().border)
+                        .bg(cx.theme().secondary.opacity(0.6))
+                        .text_xs()
+                        .text_color(cx.theme().foreground)
+                        .child(SharedString::from(format!("#{}()", block.name))),
+                );
+            }
+            overview = overview.child(
+                div()
+                    .v_flex()
+                    .gap_1()
+                    .child(
+                        div()
+                            .text_size(px(10.0))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(cx.theme().muted_foreground)
+                            .child("Template blocks"),
+                    )
+                    .child(blocks_wrap),
+            );
+        }
+
+        root = root.child(render_card(
+            SharedString::from("Discovered template rules"),
+            overview.into_any_element(),
             cx,
         ));
     }
