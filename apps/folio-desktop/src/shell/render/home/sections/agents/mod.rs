@@ -13,6 +13,7 @@ use gpui_kit::gpui::ClickEvent;
 impl FolioShell {
     pub(in crate::shell::render::home) fn render_home_agents(
         &self,
+        max_w: f32,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let title = self.t(&LocalizedMessage::new(keys::HOME_NAV_AGENTS));
@@ -48,7 +49,7 @@ impl FolioShell {
         if self.home_agents_tab == 1 {
             return div()
                 .w_full()
-                .max_w(px(840.0))
+                .max_w(px(max_w))
                 .h_full()
                 .min_h_0()
                 .v_flex()
@@ -74,7 +75,7 @@ impl FolioShell {
             let catalog_title = self.t(&LocalizedMessage::new(keys::AGENTS_CATALOG_TITLE));
             return div()
                 .w_full()
-                .max_w(px(840.0))
+                .max_w(px(max_w))
                 .h_full()
                 .min_h_0()
                 .v_flex()
@@ -132,7 +133,7 @@ impl FolioShell {
 
         div()
             .w_full()
-            .max_w(px(840.0))
+            .max_w(px(max_w))
             .h_full()
             .min_h_0()
             .v_flex()

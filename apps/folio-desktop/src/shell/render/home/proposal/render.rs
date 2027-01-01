@@ -71,9 +71,10 @@ impl FolioShell {
 
         let right_col = self.render_proposal_structure_panel(cx);
 
+        let metrics = crate::layout_metrics::LayoutMetrics::from_window(window);
         div()
             .w_full()
-            .max_w(px(960.0))
+            .max_w(px(metrics.onboarding_max_width()))
             .h_full()
             .min_h_0()
             .v_flex()

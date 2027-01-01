@@ -6,7 +6,11 @@ use gpui_kit::component::list::ListItem;
 use gpui_kit::gpui::ClickEvent;
 
 impl FolioShell {
-    pub(in crate::shell::render::home) fn render_home_styles(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(in crate::shell::render::home) fn render_home_styles(
+        &self,
+        max_w: f32,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let title = self.t(&LocalizedMessage::new(keys::HOME_NAV_STYLES));
         let lang = self.default_document_language();
 
@@ -42,7 +46,7 @@ impl FolioShell {
 
         div()
             .w_full()
-            .max_w(px(640.0))
+            .max_w(px(max_w))
             .v_flex()
             .gap_4()
             .child(render_section_header(title, action, cx))

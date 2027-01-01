@@ -14,6 +14,7 @@ use gpui_kit::component::scroll::ScrollableElement as _;
 impl FolioShell {
     pub(in crate::shell::render::home) fn render_home_projects(
         &self,
+        max_w: f32,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let title = self.t(&LocalizedMessage::new(keys::HOME_NAV_PROJECTS));
@@ -80,7 +81,7 @@ impl FolioShell {
 
         div()
             .w_full()
-            .max_w(px(760.0))
+            .max_w(px(max_w))
             .h_full()
             .min_h_0()
             .v_flex()
