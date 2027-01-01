@@ -20,6 +20,7 @@ impl FolioShell {
     pub(super) fn render_onboarding_sidebar(
         &self,
         step: usize,
+        sidebar_w: f32,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let items = [
@@ -75,7 +76,7 @@ impl FolioShell {
             }));
 
         div()
-            .w(px(280.0))
+            .w(px(sidebar_w))
             .flex_shrink_0()
             .h_full()
             .border_r_1()
@@ -188,6 +189,7 @@ impl FolioShell {
     pub(super) fn render_onboarding_bottom_bar(
         &self,
         step: usize,
+        max_w: f32,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let counter = self.t(
@@ -204,7 +206,7 @@ impl FolioShell {
             .child(
                 div()
                     .w_full()
-                    .max_w(px(1020.0))
+                    .max_w(px(max_w))
                     .mx_auto()
                     .px_8()
                     .py_3()

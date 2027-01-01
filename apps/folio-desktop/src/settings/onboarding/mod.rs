@@ -65,12 +65,13 @@ impl FolioShell {
     /// Renders the full-screen Onboarding workspace view (or initial first-run splash) inside the main shell area.
     pub(crate) fn render_onboarding_wizard(
         &self,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         if self.onboarding_splash {
             return self.render_onboarding_splash(self.onboarding_splash_progress, cx);
         }
+        let metrics = crate::layout_metrics::LayoutMetrics::from_window(window);
         let step = self.onboarding_step.min(TOTAL_STEPS - 1);
 
         let body = match step {
@@ -90,7 +91,11 @@ impl FolioShell {
                     this.complete_onboarding(window, cx);
                 }
             }))
-            .child(self.render_onboarding_sidebar(step, cx))
+            .child(self.render_onboarding_sidebar(
+                step,
+                metrics.onboarding_sidebar_width(),
+                cx,
+            ))
             .child(
                 div()
                     .flex_1()
@@ -107,7 +112,7 @@ impl FolioShell {
                                 div()
                                     .w_full()
                                     .min_w_0()
-                                    .max_w(px(960.0))
+                                    .max_w(px(metrics.onboarding_max_width()))
                                     .mx_auto()
                                     .px_8()
                                     .py_6()
@@ -116,7 +121,11 @@ impl FolioShell {
                                     .child(body),
                             ),
                     )
-                    .child(self.render_onboarding_bottom_bar(step, cx)),
+                    .child(self.render_onboarding_bottom_bar(
+                        step,
+                        metrics.onboarding_max_width(),
+                        cx,
+                    )),
             )
             .into_any_element()
     }
