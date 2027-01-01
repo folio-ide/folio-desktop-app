@@ -38,18 +38,36 @@ impl FolioShell {
             return;
         };
 
-        let text = ed.value();
-        let line_count = text.lines().count();
+        let rope = ed.text();
+        let line_count = rope.len_lines();
         let mut matched: Option<(String, std::path::PathBuf, Point<Pixels>)> = None;
         let doc_dir = Path::new(doc_id.as_str()).parent();
 
-        for (idx, line) in text.lines().enumerate() {
-            let off = ed.text().line_start_offset(idx);
-            if let Some(lb) = ed.range_to_bounds(&(off..off))
-                && mouse_pos.y >= lb.origin.y
-                && mouse_pos.y <= lb.origin.y + line_h
-                && let Some(target) = extract_line_image_target(line)
-            {
+        // Binary search the line under `mouse_pos.y` instead of scanning the full file on every mouse move.
+        let mut lo = 0usize;
+        let mut hi = line_count;
+        let mut hit: Option<(usize, gpui_kit::Bounds<Pixels>)> = None;
+        while lo < hi {
+            let mid = lo + (hi - lo) / 2;
+            let off = rope.line_start_offset(mid);
+            let Some(lb) = ed.range_to_bounds(&(off..off)) else {
+                // Soft-wrapped/scrolled line outside layout cache: fall back cleanly without allocating.
+                break;
+            };
+            if mouse_pos.y < lb.origin.y {
+                hi = mid;
+            } else if mouse_pos.y > lb.origin.y + line_h {
+                lo = mid + 1;
+            } else {
+                hit = Some((mid, lb));
+                break;
+            }
+        }
+
+        if let Some((idx, lb)) = hit {
+            let line = rope.line(idx);
+            let line_str = line.to_string();
+            if let Some(target) = extract_line_image_target(&line_str) {
                 let rel_cand = doc_dir
                     .filter(|d| !d.as_os_str().is_empty())
                     .map_or_else(|| std::path::PathBuf::from(&target), |d| d.join(&target));
@@ -73,10 +91,6 @@ impl FolioShell {
                     };
                     matched = Some((target, abs, gpui_kit::point(x, y)));
                 }
-                break;
-            }
-            if idx + 1 >= line_count {
-                break;
             }
         }
 
