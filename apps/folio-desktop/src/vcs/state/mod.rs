@@ -2,6 +2,7 @@
 
 mod actions;
 pub(crate) mod clone;
+mod team;
 pub(crate) use clone::{ClonePhase, CloneState};
 
 use crate::avatars::{AvatarEntry, fetch_avatar_image, normalize_email};
@@ -95,6 +96,7 @@ impl FolioShell {
 
     pub(crate) fn toggle_git_view(&mut self, _: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
         if self.sidebar_mode == SidebarMode::SourceControl {
+            self.hide_team_webview(cx);
             self.sidebar_mode = SidebarMode::Explorer;
         } else {
             self.sidebar_mode = SidebarMode::SourceControl;

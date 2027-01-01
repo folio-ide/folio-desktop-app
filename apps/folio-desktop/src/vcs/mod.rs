@@ -3,6 +3,7 @@
 pub(crate) mod blame;
 pub(crate) mod charts;
 pub(crate) mod panel;
+pub(crate) mod profiles;
 pub(crate) mod state;
 pub(crate) mod views;
 

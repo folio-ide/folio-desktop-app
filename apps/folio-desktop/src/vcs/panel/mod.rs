@@ -17,6 +17,8 @@ pub enum GitSidebarTab {
     Graph,
     /// Interactive Git analytics plots (`AreaChart`, `BarChart`, `PieChart`, `LineChart`).
     Charts,
+    /// Project contributors / team directory with cached GitHub profiles and READMEs.
+    Team,
 }
 
 /// Selected plot filter inside the Git Charts view.

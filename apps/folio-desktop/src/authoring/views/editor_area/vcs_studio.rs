@@ -328,6 +328,7 @@ impl FolioShell {
                 .p_6()
                 .child(self.render_git_charts_tab(cx))
                 .into_any_element(),
+            GitSidebarTab::Team => self.render_team_studio(window, cx),
         };
 
         div()

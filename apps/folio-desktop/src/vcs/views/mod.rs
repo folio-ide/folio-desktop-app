@@ -5,3 +5,4 @@ mod commit_graph;
 mod diff_pane;
 mod history;
 mod source_control;
+mod team;

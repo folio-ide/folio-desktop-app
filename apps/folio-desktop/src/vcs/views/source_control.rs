@@ -22,16 +22,21 @@ impl FolioShell {
             GitSidebarTab::History => 1,
             GitSidebarTab::Graph => 2,
             GitSidebarTab::Charts => 3,
+            GitSidebarTab::Team => 4,
         };
         let changes_label = self.t(&LocalizedMessage::new(keys::GIT_TAB_CHANGES));
         let history_label = self.t(&LocalizedMessage::new(keys::GIT_TAB_HISTORY));
         let graph_label = self.t(&LocalizedMessage::new(keys::GIT_TAB_GRAPH));
         let charts_label = self.t(&LocalizedMessage::new(keys::IDE_NAV_CHARTS));
+        let team_label = self.t(&LocalizedMessage::new(keys::GIT_TAB_TEAM));
 
         TabBar::new("git-tabs")
             .underline()
             .selected_index(selected_idx)
             .on_click(cx.listener(|this, idx: &usize, window, cx| {
+                if *idx != 4 {
+                    this.hide_team_webview(cx);
+                }
                 match *idx {
                     0 => this.git_tab = GitSidebarTab::Changes,
                     1 => {
@@ -47,6 +52,10 @@ impl FolioShell {
                         this.refresh_git_status(window, cx);
                         this.refresh_repo_insights(cx);
                     }
+                    4 => {
+                        this.git_tab = GitSidebarTab::Team;
+                        this.refresh_git_status(window, cx);
+                    }
                     _ => {}
                 }
                 cx.notify();
@@ -55,6 +64,7 @@ impl FolioShell {
             .child(Tab::new().label(history_label))
             .child(Tab::new().label(graph_label))
             .child(Tab::new().label(charts_label))
+            .child(Tab::new().label(team_label))
     }
 
     /// Renders the VCS global toolbar actions (tree toggle, pull, push, refresh).
