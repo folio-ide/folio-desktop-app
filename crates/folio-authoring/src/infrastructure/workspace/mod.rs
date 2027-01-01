@@ -19,8 +19,9 @@ pub use assets::{
     write_temp_diagram_preview, write_workspace_doc_text,
 };
 pub use bibtex::{
-    BibSourceRow, append_bib_entry_to_workspace, collect_bib_source_rows, create_empty_bib_file,
-    delete_bib_entry_from_workspace, has_bib_backup, restore_bib_backup, sync_bib_backup,
+    BibSourceRow, append_bib_entry_to_workspace, collect_bib_source_rows,
+    collect_bib_source_rows_from_docs, create_empty_bib_file, delete_bib_entry_from_workspace,
+    has_bib_backup, restore_bib_backup, sync_bib_backup,
 };
 pub use buffer::DocumentBuffer;
 pub use error::WorkspaceError;
