@@ -47,7 +47,7 @@ pub(crate) struct AssetsCatalogState {
     pub(crate) filter: String,
     pub(crate) _filter_sub: gpui_kit::gpui::Subscription,
     pub(crate) items: Vec<AssetCatalogItem>,
-    pub(crate) usages_cache: std::collections::HashMap<String, Vec<String>>,
+    pub(crate) usages_cache: Arc<std::collections::HashMap<String, Vec<String>>>,
     pub(crate) thumb_cache: std::collections::HashMap<PathBuf, Arc<gpui_kit::gpui::RenderImage>>,
     pub(crate) thumb_lru: std::collections::VecDeque<PathBuf>,
     pub(crate) thumb_loading: std::collections::BTreeSet<PathBuf>,
@@ -72,7 +72,7 @@ impl AssetsCatalogState {
             filter: String::new(),
             _filter_sub: filter_sub,
             items: Vec::new(),
-            usages_cache: std::collections::HashMap::new(),
+            usages_cache: Arc::new(std::collections::HashMap::new()),
             thumb_cache: std::collections::HashMap::new(),
             thumb_lru: std::collections::VecDeque::new(),
             thumb_loading: std::collections::BTreeSet::new(),
@@ -143,42 +143,41 @@ impl FolioShell {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let usages = &self.assets_catalog.usages_cache;
-        let format_matched: Vec<AssetCatalogItem> = self
-            .assets_catalog.items
-            .iter()
-            .filter(|item| match self.assets_catalog.format_filter {
+        let mut all_usage_count = 0usize;
+        let mut in_use_count = 0usize;
+        let query = self.assets_catalog.filter.trim().to_lowercase();
+        let mut filtered: Vec<AssetCatalogItem> = Vec::new();
+        for item in &self.assets_catalog.items {
+            let matches_format = match self.assets_catalog.format_filter {
                 AssetsFormatFilter::All => true,
                 AssetsFormatFilter::Raster => !item.is_vector,
                 AssetsFormatFilter::Vector => item.is_vector,
-            })
-            .cloned()
-            .collect();
-
-        let all_usage_count = format_matched.len();
-        let in_use_count = format_matched
-            .iter()
-            .filter(|it| usages.get(&it.rel_path).is_some_and(|u| !u.is_empty()))
-            .count();
+            };
+            if !matches_format {
+                continue;
+            }
+            let is_used = usages.get(&item.rel_path).is_some_and(|u| !u.is_empty());
+            all_usage_count += 1;
+            if is_used {
+                in_use_count += 1;
+            }
+            let matches_usage = match self.assets_catalog.usage_filter {
+                AssetsUsageFilter::All => true,
+                AssetsUsageFilter::InUse => is_used,
+                AssetsUsageFilter::Unused => !is_used,
+            };
+            if !matches_usage {
+                continue;
+            }
+            let matches_query = query.is_empty()
+                || item.file_name.to_lowercase().contains(&query)
+                || item.rel_path.to_lowercase().contains(&query)
+                || item.format_badge.to_lowercase().contains(&query);
+            if matches_query {
+                filtered.push(item.clone());
+            }
+        }
         let unused_count = all_usage_count.saturating_sub(in_use_count);
-
-        let query = self.assets_catalog.filter.trim().to_lowercase();
-        let filtered: Vec<AssetCatalogItem> = format_matched
-            .into_iter()
-            .filter(|item| {
-                let is_used = usages.get(&item.rel_path).is_some_and(|u| !u.is_empty());
-                match self.assets_catalog.usage_filter {
-                    AssetsUsageFilter::All => true,
-                    AssetsUsageFilter::InUse => is_used,
-                    AssetsUsageFilter::Unused => !is_used,
-                }
-            })
-            .filter(|item| {
-                query.is_empty()
-                    || item.file_name.to_lowercase().contains(&query)
-                    || item.rel_path.to_lowercase().contains(&query)
-                    || item.format_badge.to_lowercase().contains(&query)
-            })
-            .collect();
 
         let header = self.render_assets_catalog_header(
             filtered.len(),
@@ -190,7 +189,7 @@ impl FolioShell {
         let empty_lbl = self.t(&LocalizedMessage::new(keys::IDE_ASSETS_EMPTY));
         let copy_lbl = self.t(&LocalizedMessage::new(keys::IDE_ASSETS_COPY_PATH));
         let delete_lbl = self.t(&LocalizedMessage::new(keys::ASSETS_DELETE_ACTION));
-        let usages_arc = Arc::new(self.assets_catalog.usages_cache.clone());
+        let usages_arc = Arc::clone(&self.assets_catalog.usages_cache);
 
         let body: AnyElement = if filtered.is_empty() {
             div()
@@ -291,7 +290,7 @@ impl FolioShell {
 
     pub(crate) fn refresh_assets_usages_async(&mut self, cx: &mut Context<Self>) {
         let Some(ws) = self.workspace.as_ref() else {
-            self.assets_catalog.usages_cache.clear();
+            self.assets_catalog.usages_cache = Arc::new(std::collections::HashMap::new());
             return;
         };
         let ws_root = ws.root().to_path_buf();
@@ -319,7 +318,7 @@ impl FolioShell {
                 .await;
 
             let _ = this.update(cx, |shell, cx| {
-                shell.assets_catalog.usages_cache = computed;
+                shell.assets_catalog.usages_cache = Arc::new(computed);
                 cx.notify();
             });
         })
