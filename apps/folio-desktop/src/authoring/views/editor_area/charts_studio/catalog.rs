@@ -11,6 +11,7 @@ use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::tag::Tag;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::gpui::{
@@ -430,23 +431,28 @@ impl FolioShell {
                     .p_6()
                     .v_flex()
                     .gap_6()
-                    .child(
-                        div()
-                            .w_full()
-                            .h_flex()
-                            .flex_wrap()
-                            .items_center()
-                            .gap_2()
+                    .child({
+                        let selected_filter_idx = self
+                            .charts
+                            .catalog_filter
+                            .and_then(|kind| ChartKind::ALL.iter().position(|&k| k == kind))
+                            .map_or(0, |i| i + 1);
+                        TabBar::new("charts-catalog-filter")
+                            .underline()
+                            .selected_index(selected_filter_idx)
+                            .on_click(cx.listener(|this, idx: &usize, _, cx| {
+                                this.charts.catalog_filter = if *idx == 0 {
+                                    None
+                                } else {
+                                    ChartKind::ALL.get(*idx - 1).copied()
+                                };
+                                cx.notify();
+                            }))
                             .child(
-                                Button::new("charts-filter-all")
-                                    .outline()
-                                    .xsmall()
-                                    .when(self.charts.catalog_filter.is_none(), |b| b.primary())
-                                    .label(format!("All ({})", self.charts.catalog_thumbs.len()))
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.charts.catalog_filter = None;
-                                        cx.notify();
-                                    })),
+                                Tab::new().label(format!(
+                                    "All ({})",
+                                    self.charts.catalog_thumbs.len()
+                                )),
                             )
                             .children(ChartKind::ALL.into_iter().map(|kind| {
                                 let count = self
@@ -455,18 +461,9 @@ impl FolioShell {
                                     .iter()
                                     .filter(|(p, _)| p.kind == kind)
                                     .count();
-                                let active = self.charts.catalog_filter == Some(kind);
-                                Button::new(("charts-filter-kind", kind as usize))
-                                    .outline()
-                                    .xsmall()
-                                    .when(active, |b| b.primary())
-                                    .label(format!("{} ({count})", kind.label()))
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.charts.catalog_filter = Some(kind);
-                                        cx.notify();
-                                    }))
-                            })),
-                    )
+                                Tab::new().label(format!("{} ({count})", kind.label()))
+                            }))
+                    })
                     .child(
                         div()
                             .w_full()
