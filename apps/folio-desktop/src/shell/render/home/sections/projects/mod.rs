@@ -1,4 +1,5 @@
 mod actions;
+mod clone_dialog;
 mod featured;
 mod list;
 mod new_project;
@@ -35,6 +36,14 @@ impl FolioShell {
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.open_convert_folder_view(cx);
                     })),
+            )
+            .child(
+                Button::new("home-projects-clone")
+                    .outline()
+                    .small()
+                    .icon(Icon::new(LucideIcon::GitBranch).small())
+                    .label(self.t(&LocalizedMessage::new(keys::HOME_CLONE_REPO_BTN)))
+                    .on_click(cx.listener(Self::open_clone_dialog)),
             )
             .child(
                 Button::new("home-projects-open")
@@ -80,6 +89,7 @@ impl FolioShell {
             .child(body_section);
 
         div()
+            .relative()
             .w_full()
             .max_w(px(max_w))
             .h_full()
@@ -88,5 +98,6 @@ impl FolioShell {
             .gap_4()
             .child(render_section_header(title, actions, cx))
             .child(list)
+            .children(self.render_clone_overlay(cx))
     }
 }
