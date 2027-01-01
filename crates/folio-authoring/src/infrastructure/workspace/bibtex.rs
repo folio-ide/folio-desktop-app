@@ -50,17 +50,38 @@ pub fn restore_bib_backup(ws_root: &Path) -> bool {
 /// Collects all `references.bib` entries sorted by descending citation count across the workspace.
 #[must_use]
 pub fn collect_bib_source_rows(ws: &Workspace) -> Vec<BibSourceRow> {
-    sync_bib_backup(ws.root());
-    let bib_raw = std::fs::read_to_string(ws.root().join("references.bib")).unwrap_or_default();
+    let ws_root = ws.root();
+    let docs: Vec<(DocumentFormat, std::path::PathBuf, Option<String>)> = ws
+        .entries()
+        .map(|doc| {
+            let text = ws.buffer(doc.id()).map(|b| b.text().to_owned());
+            (
+                doc.format().clone(),
+                ws_root.join(doc.relative_path()),
+                text,
+            )
+        })
+        .collect();
+    collect_bib_source_rows_from_docs(ws_root, &docs)
+}
+
+/// Background-safe variant of [`collect_bib_source_rows`] that accepts pre-snapshotted
+/// `(format, abs_path, open_buffer_text)` tuples so callers never block the UI thread.
+#[must_use]
+pub fn collect_bib_source_rows_from_docs(
+    ws_root: &Path,
+    docs: &[(DocumentFormat, std::path::PathBuf, Option<String>)],
+) -> Vec<BibSourceRow> {
+    sync_bib_backup(ws_root);
+    let bib_raw = std::fs::read_to_string(ws_root.join("references.bib")).unwrap_or_default();
     let entries = parse_bibtex_entries(&bib_raw);
     let mut counts: HashMap<String, usize> = HashMap::new();
 
-    for doc in ws.entries() {
-        let is_md = doc.format() == &DocumentFormat::MARKDOWN;
-        let text = ws
-            .buffer(doc.id())
-            .map(|b| b.text().to_owned())
-            .or_else(|| std::fs::read_to_string(ws.root().join(doc.relative_path())).ok())
+    for (format, abs_path, open_text) in docs {
+        let is_md = format == &DocumentFormat::MARKDOWN;
+        let text = open_text
+            .clone()
+            .or_else(|| std::fs::read_to_string(abs_path).ok())
             .unwrap_or_default();
         for hit in extract_citation_hits(&text, is_md) {
             *counts.entry(hit.key).or_insert(0) += 1;

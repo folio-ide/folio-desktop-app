@@ -53,6 +53,8 @@ pub(crate) struct AssetsCatalogState {
     pub(crate) thumb_loading: std::collections::BTreeSet<PathBuf>,
     pub(crate) thumb_failed: std::collections::BTreeSet<PathBuf>,
     pub(crate) image_cache: gpui_kit::gpui::Entity<gpui_kit::gpui::RetainAllImageCache>,
+    pub(crate) lightbox_view:
+        Option<gpui_kit::gpui::Entity<crate::authoring::views::panes::image_lightbox::ImageLightboxView>>,
     pub(crate) scroll: gpui_kit::gpui::UniformListScrollHandle,
 }
 
@@ -76,6 +78,7 @@ impl AssetsCatalogState {
             thumb_loading: std::collections::BTreeSet::new(),
             thumb_failed: std::collections::BTreeSet::new(),
             image_cache: gpui_kit::gpui::RetainAllImageCache::new(cx),
+            lightbox_view: None,
             scroll: gpui_kit::gpui::UniformListScrollHandle::new(),
         }
     }

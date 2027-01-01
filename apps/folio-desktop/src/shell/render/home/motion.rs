@@ -78,6 +78,7 @@ pub(crate) fn section_fade_in(id: impl Into<ElementId>, child: impl IntoElement)
 }
 
 /// Applies a subtle continuous breathing opacity pulse (for hero emblem / live indicators).
+#[allow(dead_code)]
 pub(crate) fn breathing_pulse(
     id: impl Into<ElementId>,
     min_alpha: f32,

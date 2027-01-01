@@ -94,6 +94,7 @@ impl FolioShell {
                                                     &ws_root,
                                                     entry,
                                                 );
+                                                s.refresh_bibliography_async(cx);
                                                 cx.notify();
                                             }
                                         });

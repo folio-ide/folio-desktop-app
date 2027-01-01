@@ -2,8 +2,8 @@ use std::path::Path;
 
 use crate::shell::FolioShell;
 use folio_authoring::workspace::{
-    BibSourceRow, collect_bib_source_rows, create_empty_bib_file, delete_bib_entry_from_workspace,
-    has_bib_backup, restore_bib_backup, sync_bib_backup,
+    BibSourceRow, collect_bib_source_rows_from_docs, create_empty_bib_file,
+    delete_bib_entry_from_workspace, has_bib_backup, restore_bib_backup, sync_bib_backup,
 };
 use folio_settings::i18n::LocalizedMessage;
 use folio_settings::i18n::locales::keys;
@@ -22,7 +22,6 @@ impl FolioShell {
         &self,
         ix: usize,
         row: &BibSourceRow,
-        with_top_border: bool,
         cx: &Context<Self>,
     ) -> impl IntoElement {
         let theme = cx.theme();
@@ -68,18 +67,19 @@ impl FolioShell {
         let key_for_menu = row.entry.key.clone();
         let shell_ent = cx.entity();
 
-        let mut container = h_flex()
+        let container = h_flex()
+            .id(("bib-row", ix))
             .w_full()
             .px(px(14.))
             .py(px(11.))
             .items_center()
             .justify_between()
             .gap(px(12.))
-            .hover(|s| s.bg(theme.list_hover));
-
-        if with_top_border {
-            container = container.border_t_1().border_color(theme.border);
-        }
+            .rounded(theme.radius_lg)
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.popover)
+            .hover(|s| s.border_color(theme.primary.opacity(0.6)));
 
         container
             .child(
@@ -203,6 +203,7 @@ impl FolioShell {
                 gpui_kit::component::notification::Notification::success(msg),
                 cx,
             );
+            self.refresh_bibliography_async(cx);
             cx.notify();
         }
     }
@@ -212,14 +213,58 @@ impl FolioShell {
             return;
         };
         let _ = create_empty_bib_file(&ws_root);
+        self.refresh_bibliography_async(cx);
         cx.notify();
     }
 
-    pub(super) fn collect_bib_source_rows(&self) -> Vec<BibSourceRow> {
-        self.workspace
-            .as_ref()
-            .map(collect_bib_source_rows)
-            .unwrap_or_default()
+    pub(crate) fn refresh_bibliography_async(&mut self, cx: &mut Context<Self>) {
+        let Some(ws) = self.workspace.as_ref() else {
+            self.bibliography.rows.clear();
+            self.bibliography.bib_exists = false;
+            self.bibliography.bib_has_backup = false;
+            return;
+        };
+        self.bibliography.refresh_gen = self.bibliography.refresh_gen.wrapping_add(1);
+        let generation = self.bibliography.refresh_gen;
+        let ws_root = ws.root().to_path_buf();
+        let docs: Vec<(folio_kernel::DocumentFormat, std::path::PathBuf, Option<String>)> = ws
+            .entries()
+            .map(|doc| {
+                let text = ws.buffer(doc.id()).map(|b| b.text().to_owned());
+                (
+                    doc.format().clone(),
+                    ws_root.join(doc.relative_path()),
+                    text,
+                )
+            })
+            .collect();
+
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_executor()
+                .spawn(async move {
+                    let bib_exists = ws_root.join("references.bib").exists();
+                    let bib_has_backup = if bib_exists {
+                        false
+                    } else {
+                        has_bib_backup(&ws_root)
+                    };
+                    let rows = collect_bib_source_rows_from_docs(&ws_root, &docs);
+                    (rows, bib_exists, bib_has_backup)
+                })
+                .await;
+
+            let _ = this.update(cx, |shell, cx| {
+                if shell.bibliography.refresh_gen != generation {
+                    return;
+                }
+                shell.bibliography.rows = result.0;
+                shell.bibliography.bib_exists = result.1;
+                shell.bibliography.bib_has_backup = result.2;
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     fn insert_citation_into_active_editor(
@@ -246,6 +291,7 @@ impl FolioShell {
             return;
         };
         if delete_bib_entry_from_workspace(&ws_root, key) {
+            self.refresh_bibliography_async(cx);
             cx.notify();
         }
     }

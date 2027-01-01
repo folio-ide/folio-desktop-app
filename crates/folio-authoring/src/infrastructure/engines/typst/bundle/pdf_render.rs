@@ -2,8 +2,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use super::{compose_bundle_items_checked, BundleInputFile, BundleItem, PdfBundleConfig};
 use super::super::super::pdf_rasterizer::{
-    PdfOutlineItem, PdfPageTextLayer, TempPdfFile, extract_pdf_outline,
-    extract_pdf_page_text_layer, inspect_pdf_page_count, rasterize_pdf_page_png,
+    PdfOutlineItem, PdfPageTextLayer, TempPdfFile, extract_pdf_bytes_outline,
+    extract_pdf_outline, extract_pdf_page_text_layer, inspect_pdf_bytes_metadata,
+    rasterize_pdf_bytes_page_png, rasterize_pdf_page_png,
 };
 use folio_kernel::{
     CoreError, Diagnostic, DiagnosticCode, DiagnosticSource, DocumentEngine, DocumentFormat,
@@ -36,7 +37,7 @@ impl CompiledPdfDocument {
     #[must_use]
     pub fn render_page_png(&self, page_index: usize, dpi: u16) -> Option<Vec<u8>> {
         if let Some(ref bytes) = self.pdf_bytes
-            && let Some(png) = render_pdf_bytes_page_png(bytes, page_index, dpi)
+            && let Ok(png) = rasterize_pdf_bytes_page_png(bytes, page_index, dpi)
         {
             return Some(png);
         }
@@ -105,14 +106,14 @@ pub fn compile_snapshot_to_pdf_document(
     let source = snapshot.text().to_owned();
     match engine.export(snapshot, resolver, ExportFormat::Pdf) {
         Ok(pdf_bytes) => {
-            let pdf_file = Arc::new(TempPdfFile::from_bytes(&pdf_bytes)?);
-            let page_count = inspect_pdf_page_count(pdf_file.path())?;
+            let arc_bytes = Arc::new(pdf_bytes);
+            let meta = inspect_pdf_bytes_metadata(&arc_bytes)?;
             Ok(CompiledPdfDocument {
-                pdf_file: Some(pdf_file),
-                pdf_bytes: None,
+                pdf_file: None,
+                pdf_bytes: Some(arc_bytes),
                 typst_bin: None,
                 workspace_root: None,
-                page_count,
+                page_count: meta.page_count,
                 diagnostics: Vec::new(),
                 typst_source: source,
             })
@@ -210,150 +211,6 @@ pub fn compile_bundle_items(
         }
     }
     compile_snapshot_to_pdf_document(engine, &snapshot, resolver)
-}
-
-fn render_pdf_bytes_page_png(
-    pdf_bytes: &Arc<Vec<u8>>,
-    page_index: usize,
-    dpi: u16,
-) -> Option<Vec<u8>> {
-    let pdf = hayro::hayro_syntax::Pdf::new(Arc::clone(pdf_bytes)).ok()?;
-    let page = pdf.pages().get(page_index)?;
-    let scale = f32::from(dpi.clamp(24, 300)) / 72.0;
-    let cache = hayro::RenderCache::new();
-    let pixmap = hayro::render(
-        page,
-        &cache,
-        &hayro::hayro_interpret::InterpreterSettings::default(),
-        &hayro::RenderSettings::default(),
-        &hayro::PixmapSettings {
-            x_scale: scale,
-            y_scale: scale,
-            bg_color: hayro::vello_cpu::color::palette::css::WHITE,
-        },
-    );
-    let w = u32::from(pixmap.width());
-    let h = u32::from(pixmap.height());
-    if w == 0 || h == 0 {
-        return None;
-    }
-    let mut png_buf = Vec::new();
-    let mut encoder = png::Encoder::new(&mut png_buf, w, h);
-    encoder.set_color(png::ColorType::Rgba);
-    encoder.set_depth(png::BitDepth::Eight);
-    encoder.set_compression(png::Compression::Fast);
-    let mut writer = encoder.write_header().ok()?;
-    writer.write_image_data(pixmap.data_as_u8_slice()).ok()?;
-    writer.finish().ok()?;
-    Some(png_buf)
-}
-
-fn decode_pdf_string(raw: &[u8]) -> String {
-    if let Some(rest) = raw.strip_prefix(&[0xFE, 0xFF]) {
-        let u16s: Vec<u16> = rest
-            .chunks_exact(2)
-            .map(|c| u16::from_be_bytes([c[0], c[1]]))
-            .collect();
-        String::from_utf16_lossy(&u16s)
-    } else {
-        String::from_utf8_lossy(raw).into_owned()
-    }
-}
-
-fn resolve_outline_dest_page(
-    item: &hayro::hayro_syntax::object::Dict<'_>,
-    page_map: &std::collections::HashMap<hayro::hayro_syntax::object::ObjectIdentifier, usize>,
-) -> Option<usize> {
-    use hayro::hayro_syntax::object::{Array, Dict, MaybeRef};
-    let arr = item.get::<Array<'_>>(b"Dest").or_else(|| {
-        let action = item.get::<Dict<'_>>(b"A")?;
-        action.get::<Array<'_>>(b"D")
-    })?;
-    let first_ref = arr.raw_iter().next().and_then(|obj| match obj {
-        MaybeRef::Ref(r) => Some(r.into()),
-        MaybeRef::NotRef(_) => None,
-    })?;
-    page_map.get(&first_ref).copied()
-}
-
-fn walk_pdf_outline(
-    mut current_ref: Option<hayro::hayro_syntax::object::ObjRef>,
-    level: usize,
-    xref: &hayro::hayro_syntax::xref::XRef,
-    page_map: &std::collections::HashMap<hayro::hayro_syntax::object::ObjectIdentifier, usize>,
-    visited: &mut std::collections::HashSet<hayro::hayro_syntax::object::ObjectIdentifier>,
-    out: &mut Vec<PdfOutlineItem>,
-) {
-    use hayro::hayro_syntax::object::{Dict, ObjectIdentifier, String as PdfString};
-    if level > 6 {
-        return;
-    }
-    while let Some(obj_ref) = current_ref {
-        let id: ObjectIdentifier = obj_ref.into();
-        if !visited.insert(id) {
-            break;
-        }
-        let Some(dict) = xref.get::<Dict<'_>>(id) else {
-            break;
-        };
-        let title = dict
-            .get::<PdfString<'_>>(b"Title")
-            .map(|s| decode_pdf_string(s.as_bytes()).trim().to_owned())
-            .unwrap_or_default();
-        if !title.is_empty()
-            && let Some(page_1) = resolve_outline_dest_page(&dict, page_map)
-        {
-            out.push(PdfOutlineItem {
-                title,
-                page_1,
-                level,
-            });
-        }
-        walk_pdf_outline(
-            dict.get_ref(b"First"),
-            level + 1,
-            xref,
-            page_map,
-            visited,
-            out,
-        );
-        current_ref = dict.get_ref(b"Next");
-    }
-}
-
-fn extract_pdf_bytes_outline(pdf_bytes: &Arc<Vec<u8>>) -> Vec<PdfOutlineItem> {
-    use hayro::hayro_syntax::object::{Dict, ObjectIdentifier};
-    use std::collections::{HashMap, HashSet};
-
-    let Ok(pdf) = hayro::hayro_syntax::Pdf::new(Arc::clone(pdf_bytes)) else {
-        return Vec::new();
-    };
-    let xref = pdf.xref();
-    let mut page_map: HashMap<ObjectIdentifier, usize> = HashMap::new();
-    for (idx, page) in pdf.pages().iter().enumerate() {
-        if let Some(id) = page.raw().obj_id() {
-            page_map.insert(id, idx + 1);
-        }
-    }
-
-    let Some(catalog) = xref.get::<Dict<'_>>(xref.root_id()) else {
-        return Vec::new();
-    };
-    let Some(outlines_root) = catalog.get::<Dict<'_>>(b"Outlines") else {
-        return Vec::new();
-    };
-
-    let mut items = Vec::new();
-    let mut visited = HashSet::new();
-    walk_pdf_outline(
-        outlines_root.get_ref(b"First"),
-        1,
-        xref,
-        &page_map,
-        &mut visited,
-        &mut items,
-    );
-    items
 }
 
 fn render_typst_page_png(
