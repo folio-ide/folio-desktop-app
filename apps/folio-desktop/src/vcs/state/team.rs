@@ -28,13 +28,11 @@ impl FolioShell {
         self.ensure_avatar_loaded(&member.name, &member.email, cx);
         let username = member.github_username.clone();
         self.selected_team_member = Some(member);
-        self.team_readme_webview_key = None;
+        self.hide_team_webview(cx);
         self.team_webview_error = None;
         if let Some(login) = username {
             self.fetch_github_profile(&login, false, cx);
             self.sync_team_readme_webview(&login, window, cx);
-        } else {
-            self.hide_team_webview(cx);
         }
         cx.notify();
     }
@@ -136,9 +134,11 @@ impl FolioShell {
     ) {
         let key = login.trim().to_ascii_lowercase();
         let Some(ProfileEntry::Loaded(profile)) = self.github_profile_cache.get(&key) else {
+            self.hide_team_webview(cx);
             return;
         };
         let Some(markdown) = profile.readme_markdown.clone() else {
+            self.hide_team_webview(cx);
             return;
         };
         let bg_hex = hsla_to_hex(cx.theme().background);
