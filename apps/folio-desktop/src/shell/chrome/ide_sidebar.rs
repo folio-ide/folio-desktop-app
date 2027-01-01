@@ -10,8 +10,7 @@ use gpui_kit::component::list::ListItem;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    Context, FontWeight, IntoElement, ParentElement as _, SharedString, Styled as _,
-    StyledImage as _, div, px,
+    Context, FontWeight, IntoElement, ParentElement as _, SharedString, Styled as _, div, px,
 };
 
 use super::FolioShell;
@@ -125,14 +124,20 @@ impl FolioShell {
                             .min_w_0()
                             .flex_1()
                             .child(
-                                gpui_kit::img(gpui_kit::ImageSource::Resource(
-                                    gpui_kit::Resource::Embedded(SharedString::from(
-                                        crate::icons::FolioIcon::BrandMark.asset_path(),
-                                    )),
-                                ))
-                                .size(px(24.0))
-                                .object_fit(gpui_kit::ObjectFit::Contain)
-                                .flex_shrink_0(),
+                                div()
+                                    .size(px(26.0))
+                                    .rounded(cx.theme().radius)
+                                    .bg(cx.theme().primary)
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .flex_shrink_0()
+                                    .child(
+                                        gpui_kit::svg()
+                                            .path(crate::icons::FolioIcon::BrandGlyph.asset_path())
+                                            .size(px(26.0))
+                                            .text_color(cx.theme().primary_foreground),
+                                    ),
                             )
                             .child(
                                 div()

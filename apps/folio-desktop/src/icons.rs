@@ -36,6 +36,8 @@ fn svg_uses_current_color(disk_path: &PathBuf) -> bool {
 pub enum FolioIcon {
     /// Folio square brand mark (`512x512`).
     BrandMark,
+    /// Folio monochrome pixel «F» glyph extracted for theme-adaptive rendering (`512x512`).
+    BrandGlyph,
     /// Folio full horizontal wordmark (`1110x330`).
     BrandWordmark,
     /// Folio final animation wordmark (`443x132`, crisp vector match for Home).
@@ -64,6 +66,7 @@ impl FolioIcon {
     pub const fn asset_path(self) -> &'static str {
         match self {
             Self::BrandMark => "icons/brand/folio.svg",
+            Self::BrandGlyph => "icons/brand/folio-glyph.svg",
             Self::BrandWordmark => "icons/brand/folio-large.svg",
             Self::BrandWordmarkFinal => "icons/brand/folio-wordmark.svg",
             Self::Gemini => "icons/providers/gemini.svg",
@@ -92,6 +95,9 @@ impl AssetSource for FolioAssets {
         let bytes: Option<&'static [u8]> = match path {
             // Brand marks
             "icons/brand/folio.svg" => Some(include_bytes!("../assets/icons/brand/folio.svg")),
+            "icons/brand/folio-glyph.svg" => {
+                Some(include_bytes!("../assets/icons/brand/folio-glyph.svg"))
+            }
             "icons/brand/folio-large.svg" => {
                 Some(include_bytes!("../assets/icons/brand/folio-large.svg"))
             }
@@ -164,6 +170,7 @@ impl AssetSource for FolioAssets {
         let mut items = AllAssets.list(path)?;
         for custom in [
             FolioIcon::BrandMark.asset_path(),
+            FolioIcon::BrandGlyph.asset_path(),
             FolioIcon::BrandWordmark.asset_path(),
             FolioIcon::BrandWordmarkFinal.asset_path(),
             FolioIcon::Gemini.asset_path(),

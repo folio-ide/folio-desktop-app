@@ -161,10 +161,20 @@ impl FolioShell {
             .items_center()
             .gap_3()
             .child(
-                svg()
-                    .path(crate::icons::FolioIcon::BrandMark.asset_path())
-                    .size(px(28.0))
-                    .text_color(cx.theme().primary),
+                div()
+                    .size(px(32.0))
+                    .rounded(cx.theme().radius)
+                    .bg(cx.theme().primary)
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .flex_shrink_0()
+                    .child(
+                        svg()
+                            .path(crate::icons::FolioIcon::BrandGlyph.asset_path())
+                            .size(px(32.0))
+                            .text_color(cx.theme().primary_foreground),
+                    ),
             )
             .child(
                 div()
