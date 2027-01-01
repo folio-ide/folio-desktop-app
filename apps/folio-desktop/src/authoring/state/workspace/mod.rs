@@ -352,6 +352,7 @@ impl FolioShell {
         self.diagrams.error = None;
         self.diagrams.status_note = None;
         self.workspace = Some(workspace);
+        self.refresh_ide_project_counts_async(cx);
         self.sync_active_engine_paths();
         if let Some(ws) = &self.workspace {
             let tree = FileTree::from_workspace(ws);

@@ -261,6 +261,7 @@ impl FolioShell {
                 shell.bibliography.rows = result.0;
                 shell.bibliography.bib_exists = result.1;
                 shell.bibliography.bib_has_backup = result.2;
+                shell.project_files.sidebar_counts.bib_entries = shell.bibliography.rows.len();
                 cx.notify();
             });
         })

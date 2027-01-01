@@ -15,7 +15,8 @@ pub(crate) use self::bibliography_studio::BibliographyState;
 pub(crate) use self::diagrams_studio::DiagramsStudioState;
 pub(crate) use self::document_viewer::DocViewerState;
 pub(crate) use self::project_settings::{
-    ProjectFilesState, compare_by_part_and_name, describe_uncommitted_order_change,
+    IdeProjectCounts, ProjectFilesState, compare_by_part_and_name,
+    describe_uncommitted_order_change,
 };
 use crate::authoring::pane_tree::PaneTab;
 use crate::authoring::preview::render_preview_pane;
