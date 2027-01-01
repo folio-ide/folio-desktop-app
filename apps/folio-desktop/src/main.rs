@@ -10,6 +10,7 @@ mod extensions;
 mod icons;
 mod intelligence;
 mod keybindings;
+mod layout_metrics;
 mod shell;
 mod terminal;
 mod updater;

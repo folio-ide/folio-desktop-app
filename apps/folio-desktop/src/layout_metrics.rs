@@ -1,0 +1,130 @@
+//! Centralized responsive window metrics and desktop breakpoints for Folio.
+//!
+//! Keeps layout adaptation consistent across Home, Onboarding, and catalog grids
+//! without duplicating `window.viewport_size()` math in individual views.
+
+use gpui_kit::gpui::Window;
+
+/// Window width tiers for desktop responsive adaptation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LayoutTier {
+    /// Narrow windows (`< 768 px`).
+    Compact,
+    /// Standard laptop/desktop windows (`768..=1280 px`).
+    Medium,
+    /// Wide desktop monitors (`> 1280 px`).
+    Expanded,
+}
+
+/// Snapshot of logical viewport dimensions and derived fluid sizes.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct LayoutMetrics {
+    /// Logical window viewport width in pixels.
+    pub viewport_w: f32,
+    /// Logical window viewport height in pixels.
+    pub viewport_h: f32,
+    /// Active responsive tier derived from `viewport_w`.
+    pub tier: LayoutTier,
+}
+
+impl LayoutMetrics {
+    /// Reads the current window's logical viewport dimensions.
+    #[must_use]
+    pub(crate) fn from_window(window: &Window) -> Self {
+        let size = window.viewport_size();
+        Self::from_dimensions(f32::from(size.width), f32::from(size.height))
+    }
+
+    /// Computes metrics from explicit logical dimensions (also used by unit tests).
+    #[must_use]
+    pub(crate) fn from_dimensions(viewport_w: f32, viewport_h: f32) -> Self {
+        let w = viewport_w.max(320.0);
+        let h = viewport_h.max(240.0);
+        let tier = if w < 768.0 {
+            LayoutTier::Compact
+        } else if w <= 1280.0 {
+            LayoutTier::Medium
+        } else {
+            LayoutTier::Expanded
+        };
+        Self {
+            viewport_w: w,
+            viewport_h: h,
+            tier,
+        }
+    }
+
+    /// Fluid width for the animated Folio wordmark in Home.
+    #[must_use]
+    pub(crate) fn home_logo_width(self) -> f32 {
+        (self.viewport_w * 0.24).clamp(180.0, 340.0)
+    }
+
+    /// Fluid `max_w` for the Home composer and hero text block.
+    #[must_use]
+    pub(crate) fn home_composer_max_width(self) -> f32 {
+        (self.viewport_w * 0.62).clamp(480.0, 780.0)
+    }
+
+    /// Fluid sidebar width for the onboarding flow.
+    #[must_use]
+    pub(crate) fn onboarding_sidebar_width(self) -> f32 {
+        (self.viewport_w * 0.22).clamp(220.0, 300.0)
+    }
+
+    /// Fluid maximum container width for onboarding content and footer.
+    #[must_use]
+    pub(crate) fn onboarding_max_width(self) -> f32 {
+        (self.viewport_w * 0.80).clamp(640.0, 1120.0)
+    }
+
+    /// Computes responsive column count for a card grid given available width,
+    /// minimum/target card width, gap, and optional upper bound.
+    #[must_use]
+    pub(crate) fn grid_columns(
+        avail_w: f32,
+        card_w: f32,
+        gap: f32,
+        max_cols: Option<usize>,
+    ) -> usize {
+        let safe_avail = avail_w.max(card_w);
+        #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let raw = ((safe_avail + gap) / (card_w + gap)).floor().max(1.0) as usize;
+        match max_cols {
+            Some(cap) => raw.min(cap.max(1)),
+            None => raw,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn classifies_tiers_and_clamps_fluid_sizes() {
+        let compact = LayoutMetrics::from_dimensions(640.0, 480.0);
+        assert_eq!(compact.tier, LayoutTier::Compact);
+        assert_eq!(compact.home_logo_width(), 180.0);
+        assert_eq!(compact.home_composer_max_width(), 480.0);
+        assert_eq!(compact.onboarding_sidebar_width(), 220.0);
+
+        let medium = LayoutMetrics::from_dimensions(1100.0, 720.0);
+        assert_eq!(medium.tier, LayoutTier::Medium);
+        assert!(medium.home_logo_width() > 240.0 && medium.home_logo_width() < 280.0);
+
+        let expanded = LayoutMetrics::from_dimensions(1920.0, 1080.0);
+        assert_eq!(expanded.tier, LayoutTier::Expanded);
+        assert_eq!(expanded.home_logo_width(), 340.0);
+        assert_eq!(expanded.home_composer_max_width(), 780.0);
+        assert_eq!(expanded.onboarding_max_width(), 1120.0);
+    }
+
+    #[test]
+    fn computes_grid_columns_with_and_without_cap() {
+        assert_eq!(LayoutMetrics::grid_columns(300.0, 360.0, 16.0, Some(3)), 1);
+        assert_eq!(LayoutMetrics::grid_columns(760.0, 360.0, 16.0, Some(3)), 2);
+        assert_eq!(LayoutMetrics::grid_columns(1600.0, 360.0, 16.0, Some(3)), 3);
+        assert_eq!(LayoutMetrics::grid_columns(1600.0, 360.0, 16.0, None), 4);
+    }
+}
