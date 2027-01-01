@@ -96,6 +96,7 @@ impl FolioShell {
 
     pub(crate) fn toggle_git_view(&mut self, _: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
         if self.sidebar_mode == SidebarMode::SourceControl {
+            self.hide_team_webview(cx);
             self.sidebar_mode = SidebarMode::Explorer;
         } else {
             self.sidebar_mode = SidebarMode::SourceControl;

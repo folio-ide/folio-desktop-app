@@ -33,8 +33,20 @@ impl FolioShell {
         if let Some(login) = username {
             self.fetch_github_profile(&login, false, cx);
             self.sync_team_readme_webview(&login, window, cx);
+        } else {
+            self.hide_team_webview(cx);
         }
         cx.notify();
+    }
+
+    /// Hides and drops the embedded profile WebView so native child windows never linger.
+    pub(crate) fn hide_team_webview(&mut self, cx: &mut Context<Self>) {
+        if let Some(entity) = self.team_readme_webview.take() {
+            entity.update(cx, |webview, _| {
+                webview.hide();
+            });
+        }
+        self.team_readme_webview_key = None;
     }
 
     /// Closes the Team member profile drawer.
@@ -45,7 +57,7 @@ impl FolioShell {
         cx: &mut Context<Self>,
     ) {
         self.selected_team_member = None;
-        self.team_readme_webview_key = None;
+        self.hide_team_webview(cx);
         cx.notify();
     }
 

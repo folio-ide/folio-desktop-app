@@ -34,6 +34,9 @@ impl FolioShell {
             .underline()
             .selected_index(selected_idx)
             .on_click(cx.listener(|this, idx: &usize, window, cx| {
+                if *idx != 4 {
+                    this.hide_team_webview(cx);
+                }
                 match *idx {
                     0 => this.git_tab = GitSidebarTab::Changes,
                     1 => {
