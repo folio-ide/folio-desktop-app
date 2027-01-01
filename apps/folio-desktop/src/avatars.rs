@@ -164,9 +164,22 @@ pub fn detect_image_format(bytes: &[u8]) -> Option<ImageFormat> {
         Some(ImageFormat::Webp)
     } else if bytes.starts_with(b"GIF8") {
         Some(ImageFormat::Gif)
+    } else if looks_like_svg(bytes) {
+        Some(ImageFormat::Svg)
     } else {
         None
     }
+}
+
+fn looks_like_svg(bytes: &[u8]) -> bool {
+    let prefix = &bytes[..bytes.len().min(512)];
+    let Ok(text) = std::str::from_utf8(prefix) else {
+        return false;
+    };
+    let trimmed = text.trim_start();
+    trimmed.starts_with("<svg")
+        || (trimmed.starts_with("<?xml") && trimmed.contains("<svg"))
+        || (trimmed.starts_with("<!--") && trimmed.contains("<svg"))
 }
 
 fn cache_path_for_email(email: &str) -> Option<PathBuf> {

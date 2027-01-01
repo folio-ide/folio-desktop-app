@@ -1,7 +1,10 @@
 //! Converts GitHub-flavored profile Markdown (including embedded HTML and animated SVGs)
-//! into a theme-matched, self-contained HTML document for `gpui-webview`.
+//! into a theme-matched HTML document using external templates under `assets/templates/`.
 
 use pulldown_cmark::{Options, Parser, html};
+
+const HTML_TEMPLATE: &str = include_str!("../../../assets/templates/github_readme.html");
+const CSS_TEMPLATE: &str = include_str!("../../../assets/templates/github_readme.css");
 
 /// Theme colors injected into the embedded GitHub README stylesheet.
 #[derive(Debug, Clone, Copy)]
@@ -39,109 +42,16 @@ pub(crate) fn render_profile_readme_html(
     html::push_html(&mut body_html, parser);
 
     let base_url = format!("https://raw.githubusercontent.com/{username}/{username}/HEAD/");
-    let ReadmeTheme {
-        bg,
-        fg,
-        muted,
-        border,
-        link,
-        surface,
-    } = theme;
+    let css = CSS_TEMPLATE
+        .replace("{{bg}}", theme.bg)
+        .replace("{{fg}}", theme.fg)
+        .replace("{{muted}}", theme.muted)
+        .replace("{{border}}", theme.border)
+        .replace("{{link}}", theme.link)
+        .replace("{{surface}}", theme.surface);
 
-    format!(
-        r#"<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<base href="{base_url}">
-<style>
-  :root {{
-    color-scheme: dark light;
-  }}
-  * {{
-    box-sizing: border-box;
-  }}
-  body {{
-    margin: 0;
-    padding: 16px 20px 32px;
-    background: {bg};
-    color: {fg};
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
-    font-size: 14px;
-    line-height: 1.6;
-    word-wrap: break-word;
-  }}
-  a {{
-    color: {link};
-    text-decoration: none;
-  }}
-  a:hover {{
-    text-decoration: underline;
-  }}
-  h1, h2, h3, h4, h5, h6 {{
-    margin: 1.1em 0 0.5em;
-    font-weight: 600;
-    line-height: 1.25;
-  }}
-  h1 {{ font-size: 1.6em; border-bottom: 1px solid {border}; padding-bottom: 0.3em; }}
-  h2 {{ font-size: 1.3em; border-bottom: 1px solid {border}; padding-bottom: 0.25em; }}
-  h3 {{ font-size: 1.1em; }}
-  p, ul, ol, blockquote, table, pre {{
-    margin: 0 0 12px;
-  }}
-  img, svg, picture {{
-    max-width: 100%;
-    height: auto;
-  }}
-  hr {{
-    border: 0;
-    border-top: 1px solid {border};
-    margin: 18px 0;
-  }}
-  code {{
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 85%;
-    padding: 0.15em 0.4em;
-    background: {surface};
-    border-radius: 6px;
-  }}
-  pre {{
-    background: {surface};
-    border: 1px solid {border};
-    border-radius: 8px;
-    padding: 12px;
-    overflow-x: auto;
-  }}
-  pre code {{
-    background: transparent;
-    padding: 0;
-    font-size: 12px;
-  }}
-  blockquote {{
-    padding: 0 12px;
-    color: {muted};
-    border-left: 3px solid {border};
-  }}
-  table {{
-    border-collapse: collapse;
-    width: 100%;
-    display: block;
-    overflow-x: auto;
-  }}
-  th, td {{
-    border: 1px solid {border};
-    padding: 6px 10px;
-  }}
-  th {{
-    background: {surface};
-    font-weight: 600;
-  }}
-</style>
-</head>
-<body>
-{body_html}
-</body>
-</html>"#
-    )
+    HTML_TEMPLATE
+        .replace("{{base_url}}", &base_url)
+        .replace("{{css}}", &css)
+        .replace("{{body}}", &body_html)
 }

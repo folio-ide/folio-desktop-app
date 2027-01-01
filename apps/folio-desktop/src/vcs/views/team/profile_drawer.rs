@@ -1,4 +1,5 @@
-//! Contributor profile detail drawer with cached GitHub metadata and `gpui-webview` README.
+//! Contributor profile detail drawer with cached GitHub metadata,
+//! `gpui-webview` (macOS/Windows/Linux X11), and native GPUI fallback (Linux Wayland).
 
 use std::sync::Arc;
 
@@ -10,17 +11,21 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _};
 use gpui_kit::gpui::{
-    AnyElement, Context, FontWeight, IntoElement as _, ParentElement as _, SharedString,
-    Styled as _, Window, div,
+    AnyElement, Context, ElementId, FontWeight, InteractiveElement as _, IntoElement as _,
+    ObjectFit, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _,
+    StyledImage as _, Window, div, img, relative,
 };
 
 use super::render_avatar_circle;
 use crate::avatars::{AvatarEntry, normalize_email};
 use crate::shell::FolioShell;
-use crate::vcs::profiles::{CollaboratorSummary, GithubProfile, ProfileEntry};
+use crate::vcs::profiles::{
+    CollaboratorSummary, GithubProfile, ProfileBlock, ProfileEntry, ProfileImage,
+    parse_profile_readme_blocks,
+};
 
 impl FolioShell {
-    /// Renders the contributor profile drawer, synchronizing the embedded WebView README.
+    /// Renders the contributor profile drawer, synchronizing WebView or native assets.
     pub(super) fn render_team_profile_drawer(
         &self,
         member: &CollaboratorSummary,
@@ -44,8 +49,9 @@ impl FolioShell {
             _ => None,
         };
 
-        // Schedule WebView sync on the UI thread when a loaded README isn't mounted yet.
-        if let Some(profile) = loaded_profile
+        // Schedule WebView sync on the UI thread when WebView is not yet known to be unavailable.
+        if self.team_webview_error.is_none()
+            && let Some(profile) = loaded_profile
             && profile.readme_markdown.is_some()
         {
             let login_to_sync = profile.login.clone();
@@ -63,9 +69,12 @@ impl FolioShell {
             }
         }
 
-        let github_url = loaded_profile
-            .map(|p| p.html_url.clone())
-            .or_else(|| member.github_username.as_deref().map(|u| format!("https://github.com/{u}")));
+        let github_url = loaded_profile.map(|p| p.html_url.clone()).or_else(|| {
+            member
+                .github_username
+                .as_deref()
+                .map(|u| format!("https://github.com/{u}"))
+        });
         let display_name = loaded_profile
             .and_then(|p| p.name.clone())
             .unwrap_or_else(|| member.name.clone());
@@ -168,7 +177,7 @@ impl FolioShell {
             }))
             .child(self.render_profile_meta_row(member, loaded_profile, commits_label, cx));
 
-        let readme_area = self.render_profile_readme_body(profile_entry, cx);
+        let readme_area = self.render_profile_readme_body(profile_entry, window, cx);
 
         div()
             .size_full()
@@ -246,7 +255,8 @@ impl FolioShell {
     fn render_profile_readme_body(
         &self,
         entry: Option<&ProfileEntry>,
-        cx: &Context<Self>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
     ) -> AnyElement {
         match entry {
             Some(ProfileEntry::Loading) => div()
@@ -283,31 +293,7 @@ impl FolioShell {
                         .into_any_element();
                 }
 
-                let notice = self.t(&LocalizedMessage::new(keys::GIT_TEAM_WEBVIEW_FALLBACK));
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scrollbar()
-                    .p_4()
-                    .v_flex()
-                    .gap_2()
-                    .children(self.team_webview_error.is_some().then(|| {
-                        div()
-                            .px_3()
-                            .py_2()
-                            .rounded(cx.theme().radius)
-                            .bg(cx.theme().secondary)
-                            .text_xs()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(notice)
-                    }))
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(cx.theme().foreground)
-                            .child(markdown.clone()),
-                    )
-                    .into_any_element()
+                self.render_native_profile_readme(markdown, &profile.login, window, cx)
             }
             Some(ProfileEntry::Missing) | None => div()
                 .flex_1()
@@ -320,5 +306,132 @@ impl FolioShell {
                 .child(self.t(&LocalizedMessage::new(keys::GIT_TEAM_NO_README)))
                 .into_any_element(),
         }
+    }
+
+    fn render_native_profile_readme(
+        &self,
+        markdown: &str,
+        login: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let is_dark = cx.theme().mode.is_dark();
+        let blocks = parse_profile_readme_blocks(markdown, login, is_dark);
+
+        let mut pending_urls = Vec::new();
+        for block in &blocks {
+            if let ProfileBlock::ImageRow { images, .. } = block {
+                for item in images {
+                    if !self.markdown_image_cache.contains_key(&item.url) {
+                        pending_urls.push(item.url.clone());
+                    }
+                }
+            }
+        }
+        if !pending_urls.is_empty() {
+            let this = cx.entity().downgrade();
+            window.defer(cx, move |_, cx| {
+                let _ = this.update(cx, |shell, cx| {
+                    for url in pending_urls {
+                        shell.ensure_markdown_image_loaded(&url, cx);
+                    }
+                });
+            });
+        }
+
+        let mut content = div().v_flex().gap_2p5().w_full().p_4();
+        for (idx, block) in blocks.into_iter().enumerate() {
+            match block {
+                ProfileBlock::ImageRow { centered, images } => {
+                    let mut row = div().w_full().h_flex().flex_wrap().items_center().gap_1p5();
+                    if centered {
+                        row = row.justify_center();
+                    }
+                    for (img_idx, item) in images.into_iter().enumerate() {
+                        row = row.child(self.render_profile_image(
+                            item,
+                            format!("team-img:{idx}:{img_idx}"),
+                            cx,
+                        ));
+                    }
+                    content = content.child(row);
+                }
+                ProfileBlock::Heading { level, text } => {
+                    let mut heading = div()
+                        .w_full()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(cx.theme().foreground);
+                    heading = match level {
+                        1 => heading.text_xl(),
+                        2 => heading.text_lg(),
+                        _ => heading.text_base(),
+                    };
+                    content = content.child(heading.child(text));
+                }
+                ProfileBlock::Paragraph { centered, text } => {
+                    let mut p = div().w_full().text_sm().text_color(cx.theme().foreground);
+                    if centered {
+                        p = p.flex().justify_center();
+                    }
+                    content = content.child(p.child(text));
+                }
+                ProfileBlock::Rule => {
+                    content = content.child(div().w_full().h_px().bg(cx.theme().border));
+                }
+            }
+        }
+
+        div()
+            .id("team-native-readme-scroll")
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scrollbar()
+            .child(content)
+            .into_any_element()
+    }
+
+    fn render_profile_image(
+        &self,
+        item: ProfileImage,
+        id_str: String,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let cached = self
+            .markdown_image_cache
+            .get(&item.url)
+            .and_then(|entry| match entry {
+                AvatarEntry::Loaded(image) => Some(Arc::clone(image)),
+                AvatarEntry::Loading | AvatarEntry::Missing => None,
+            });
+
+        let inner: AnyElement = if let Some(image) = cached {
+            img(image)
+                .w_full()
+                .object_fit(ObjectFit::Contain)
+                .into_any_element()
+        } else if !item.alt.trim().is_empty() {
+            div()
+                .px_2p5()
+                .py_1()
+                .rounded(cx.theme().radius)
+                .bg(cx.theme().secondary)
+                .text_xs()
+                .text_color(cx.theme().muted_foreground)
+                .child(item.alt)
+                .into_any_element()
+        } else {
+            return div().into_any_element();
+        };
+
+        let mut wrapper = div().id(ElementId::Name(id_str.into())).min_w_0();
+        if let Some(frac) = item.width_fraction {
+            wrapper = wrapper.w(relative(frac));
+        }
+        if let Some(url) = item.link {
+            wrapper = wrapper.cursor_pointer().on_click(move |_, _, cx| {
+                cx.open_url(&url);
+            });
+        }
+        wrapper.child(inner).into_any_element()
     }
 }
