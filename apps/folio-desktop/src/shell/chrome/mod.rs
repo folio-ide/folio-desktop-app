@@ -1,6 +1,7 @@
 //! Minimalist, theme-aware desktop App Shell with workspace explorer, editor, and live preview.
 
 mod ide_sidebar;
+mod ide_sidebar_collapsed;
 mod sidebar;
 mod status_bar;
 
