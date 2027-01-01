@@ -327,8 +327,9 @@ impl FolioShell {
             .workspace
             .as_ref()
             .map_or(Vec::new(), |ws| scan_chart_bundles(ws.root()).1);
-        let avail_w = (window.viewport_size().width.as_f32() - 320.0).max(340.0);
-        let cols = (avail_w / 360.0).floor().clamp(1.0, 3.0) as usize;
+        let metrics = crate::layout_metrics::LayoutMetrics::from_window(window);
+        let avail_w = (metrics.viewport_w - 320.0).max(340.0);
+        let cols = crate::layout_metrics::LayoutMetrics::grid_columns(avail_w, 360.0, 20.0, Some(3));
         let preview_h = ((avail_w / cols as f32) * 0.54).clamp(220.0, 300.0);
         let outer_radius = 0.0_f32;
         let filtered_thumbs: Vec<&ChartCatalogPreset> = self
