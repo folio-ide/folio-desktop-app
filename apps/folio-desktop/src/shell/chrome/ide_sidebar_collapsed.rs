@@ -1,15 +1,19 @@
 //! Compact icon-only IDE sidebar rendered via `gpui_kit::component::sidebar::Sidebar`.
 
+use folio_settings::config::DockSide;
 use folio_settings::i18n::LocalizedMessage;
 use folio_settings::i18n::locales::keys;
 use gpui_kit::assets::IconName as LucideIcon;
+use gpui_kit::base::StyledExt as _;
+use gpui_kit::base::motion::{Presence, Transition};
+use gpui_kit::component::resizable::{h_resizable, resizable_panel};
 use gpui_kit::component::sidebar::{
     Sidebar, SidebarCollapsible, SidebarHeader, SidebarMenu, SidebarMenuItem,
 };
 use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::{
-    Context, InteractiveElement as _, IntoElement, ParentElement as _,
-    StatefulInteractiveElement as _, Styled as _, div, px,
+    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _,
+    StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 
 use super::FolioShell;
@@ -143,5 +147,91 @@ impl FolioShell {
             .header(header)
             .child(nav_menu)
             .child(footer_menu)
+    }
+
+    /// Wraps the workspace body with the IDE sidebar, animating smoothly between
+    /// the compact `48 px` icon rail and the full `240 px` resizable panel.
+    pub(crate) fn render_workspace_with_sidebar_motion(
+        &self,
+        center_and_agent: AnyElement,
+        sidebar_side: DockSide,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let motion = cx.theme().motion_tokens().clone();
+        let sb_sample = Presence::new("ide-sidebar-motion", self.sidebar_open)
+            .transition(Transition::new(motion.duration_fast).easing(motion.easing_move))
+            .sample(window, cx);
+        let sb_progress = sb_sample.progress.clamp(0.0, 1.0);
+        let sb_animating = sb_sample.progress > 0.001 && sb_sample.progress < 0.999;
+
+        if sb_animating {
+            let anim_w = 48.0 + (240.0 - 48.0) * sb_progress;
+            let sb_body = if sb_progress >= 0.45 {
+                self.render_sidebar(cx).into_any_element()
+            } else {
+                self.render_ide_collapsed_sidebar(cx).into_any_element()
+            };
+            let sb_el = div()
+                .w(px(anim_w))
+                .flex_shrink_0()
+                .h_full()
+                .overflow_hidden()
+                .child(sb_body);
+            let main = div().flex_1().min_w_0().h_full().child(center_and_agent);
+            return match sidebar_side {
+                DockSide::Left => div()
+                    .size_full()
+                    .h_flex()
+                    .overflow_hidden()
+                    .child(sb_el)
+                    .child(main)
+                    .into_any_element(),
+                DockSide::Right => div()
+                    .size_full()
+                    .h_flex()
+                    .overflow_hidden()
+                    .child(main)
+                    .child(sb_el)
+                    .into_any_element(),
+            };
+        }
+
+        if self.sidebar_open {
+            let sidebar_res = resizable_panel()
+                .size(px(240.0))
+                .size_range(px(180.0)..px(420.0))
+                .child(self.render_sidebar(cx));
+            let main_res = resizable_panel().child(center_and_agent);
+            return match sidebar_side {
+                DockSide::Left => h_resizable("shell-workspace-split")
+                    .child(sidebar_res)
+                    .child(main_res)
+                    .into_any_element(),
+                DockSide::Right => h_resizable("shell-workspace-split")
+                    .child(main_res)
+                    .child(sidebar_res)
+                    .into_any_element(),
+            };
+        }
+
+        let collapsed = self.render_ide_collapsed_sidebar(cx);
+        let main = div().flex_1().min_w_0().h_full().child(center_and_agent);
+        match sidebar_side {
+            DockSide::Left => div()
+                .size_full()
+                .h_flex()
+                .overflow_hidden()
+                .child(collapsed)
+                .child(main)
+                .into_any_element(),
+            DockSide::Right => div()
+                .size_full()
+                .h_flex()
+                .overflow_hidden()
+                .child(main)
+                .child(collapsed)
+                .into_any_element(),
+        }
     }
 }
