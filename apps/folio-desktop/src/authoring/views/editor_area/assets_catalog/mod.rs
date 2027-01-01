@@ -107,6 +107,7 @@ impl FolioShell {
         self.active_diff = None;
         self.selected_commit = None;
         self.refresh_assets_usages_async(cx);
+        self.refresh_ide_project_counts_async(cx);
         cx.notify();
     }
 
