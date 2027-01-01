@@ -71,11 +71,12 @@ impl FolioShell {
 
     #[expect(clippy::too_many_lines)]
     pub(crate) fn recompile_pdf_studio(&mut self, cx: &mut Context<Self>) {
-        self.pdf_studio.has_unsaved_changes = self
-            .pdf_studio
-            .saved_config
-            .as_ref()
-            .is_some_and(|saved| saved != &self.pdf_studio.config);
+        self.pdf_studio.has_unsaved_changes = !self.pdf_studio.style_overrides.is_empty()
+            || self
+                .pdf_studio
+                .saved_config
+                .as_ref()
+                .is_some_and(|saved| saved != &self.pdf_studio.config);
         self.pdf_studio.generation += 1;
         let generation = self.pdf_studio.generation;
 
@@ -132,8 +133,14 @@ impl FolioShell {
                     folio_authoring::workspace::read_workspace_doc_text(ws.root(), style_rel)
                 });
             if let Some(src) = existing {
-                let draft_style =
-                    crate::authoring::state::pdf_studio::update_style_typ(&src, &self.pdf_studio.config);
+                let with_overrides = folio_authoring::typst::apply_span_overrides(
+                    &src,
+                    &self.pdf_studio.style_overrides,
+                );
+                let draft_style = crate::authoring::state::pdf_studio::update_style_typ(
+                    &with_overrides,
+                    &self.pdf_studio.config,
+                );
                 resolver
                     .open_buffers
                     .insert(style_rel.clone(), draft_style.into_bytes());

@@ -1,6 +1,7 @@
 //! Style Studio view with full-width underline tabs (`Page Layout` | `Design & Blocks`),
 //! spacious responsive design workspace, and minimal live PDF preview.
 
+mod ast_rules;
 mod files_tab;
 mod layout_tab;
 
@@ -38,6 +39,7 @@ pub fn render_pdf_studio<V: 'static>(
     on_close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     on_apply_changes: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     on_discard_changes: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    on_ast_override: ast_rules::AstOverrideCb,
     on_export: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     on_select_tab: impl Fn(PdfStudioTab, &mut Window, &mut App) + 'static,
     on_cycle_paper: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
@@ -93,6 +95,7 @@ pub fn render_pdf_studio<V: 'static>(
             layout_callbacks.toggle_header,
             layout_callbacks.cycle_leading,
             layout_callbacks.toggle_justify,
+            &on_ast_override,
             cx,
         ),
         PdfStudioTab::Design => {

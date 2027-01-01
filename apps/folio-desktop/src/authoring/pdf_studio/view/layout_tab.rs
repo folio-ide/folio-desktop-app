@@ -252,6 +252,7 @@ pub(super) fn render_pdf_layout_tab<V: 'static>(
     toggle_header: PdfToggleCb,
     cycle_leading: PdfClickCb,
     toggle_justify: PdfToggleCb,
+    on_ast_override: &super::ast_rules::AstOverrideCb,
     cx: &Context<V>,
 ) -> AnyElement {
     let paper_value = match state.config.paper {
@@ -584,85 +585,12 @@ pub(super) fn render_pdf_layout_tab<V: 'static>(
         ));
     }
 
-    // 5. Discovered template rules & blocks (project-agnostic, parsed via `typst-syntax`)
-    if !state.style_ast.set_rules.is_empty() || !state.style_ast.blocks.is_empty() {
-        let mut overview = div().w_full().v_flex().gap_2p5();
-
-        if !state.style_ast.set_rules.is_empty() {
-            let mut rules_wrap = div().w_full().h_flex().flex_wrap().gap_1p5();
-            for rule in &state.style_ast.set_rules {
-                let heading = match &rule.show_selector {
-                    Some(sel) => format!("show {sel}: set {}", rule.target),
-                    None => format!("set {}", rule.target),
-                };
-                let args_preview = rule
-                    .args
-                    .iter()
-                    .map(|a| format!("{}: {}", a.name, a.value))
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                rules_wrap = rules_wrap.child(
-                    div()
-                        .v_flex()
-                        .gap_0p5()
-                        .px_2p5()
-                        .py_1p5()
-                        .rounded(cx.theme().radius)
-                        .border_1()
-                        .border_color(cx.theme().border)
-                        .bg(cx.theme().background)
-                        .child(
-                            div()
-                                .text_xs()
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(cx.theme().foreground)
-                                .child(SharedString::from(heading)),
-                        )
-                        .children((!args_preview.is_empty()).then(|| {
-                            div()
-                                .text_size(px(10.0))
-                                .text_color(cx.theme().muted_foreground)
-                                .child(SharedString::from(args_preview))
-                        })),
-                );
-            }
-            overview = overview.child(rules_wrap);
-        }
-
-        if !state.style_ast.blocks.is_empty() {
-            let mut blocks_wrap = div().w_full().h_flex().flex_wrap().gap_1p5();
-            for block in &state.style_ast.blocks {
-                blocks_wrap = blocks_wrap.child(
-                    div()
-                        .px_2()
-                        .py_1()
-                        .rounded(cx.theme().radius)
-                        .border_1()
-                        .border_color(cx.theme().border)
-                        .bg(cx.theme().secondary.opacity(0.6))
-                        .text_xs()
-                        .text_color(cx.theme().foreground)
-                        .child(SharedString::from(format!("#{}()", block.name))),
-                );
-            }
-            overview = overview.child(
-                div()
-                    .v_flex()
-                    .gap_1()
-                    .child(
-                        div()
-                            .text_size(px(10.0))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(cx.theme().muted_foreground)
-                            .child("Template blocks"),
-                    )
-                    .child(blocks_wrap),
-            );
-        }
-
+    // 5. Interactive discovered template rules & blocks (project-agnostic via `typst-syntax`)
+    if let Some(rules_ui) = super::ast_rules::render_ast_rules_overview(state, on_ast_override, cx)
+    {
         root = root.child(render_card(
             SharedString::from("Discovered template rules"),
-            overview.into_any_element(),
+            rules_ui,
             cx,
         ));
     }

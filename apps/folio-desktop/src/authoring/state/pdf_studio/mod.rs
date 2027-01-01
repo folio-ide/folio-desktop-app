@@ -103,6 +103,7 @@ impl FolioShell {
         self.project_settings_open = false;
         self.pdf_studio.open = true;
         self.pdf_studio.saved_config = Some(self.pdf_studio.config.clone());
+        self.pdf_studio.style_overrides.clear();
         self.pdf_studio.has_unsaved_changes = false;
         self.refresh_style_ast();
         self.pdf_studio.status_note = None;
@@ -352,6 +353,21 @@ impl FolioShell {
             .unwrap_or_default();
     }
 
+    /// Records a surgical AST span override for the active draft `style.typ` and refreshes preview.
+    pub(crate) fn set_style_ast_override(
+        &mut self,
+        start: usize,
+        end: usize,
+        replacement: String,
+        cx: &mut Context<Self>,
+    ) {
+        self.pdf_studio
+            .style_overrides
+            .insert(start, (end, replacement));
+        self.recompile_pdf_studio(cx);
+        cx.notify();
+    }
+
     /// Commits pending Style Studio draft changes permanently to `templates/style.typ`.
     pub(crate) fn apply_style_studio_changes(
         &mut self,
@@ -360,6 +376,7 @@ impl FolioShell {
         cx: &mut Context<Self>,
     ) {
         self.persist_pdf_studio();
+        self.pdf_studio.style_overrides.clear();
         self.refresh_style_ast();
         self.pdf_studio.saved_config = Some(self.pdf_studio.config.clone());
         self.pdf_studio.has_unsaved_changes = false;
@@ -376,16 +393,18 @@ impl FolioShell {
         if let Some(saved) = self.pdf_studio.saved_config.clone() {
             self.pdf_studio.config = saved;
         }
+        self.pdf_studio.style_overrides.clear();
         self.pdf_studio.has_unsaved_changes = false;
         self.recompile_pdf_studio(cx);
         cx.notify();
     }
 
     pub(crate) fn close_pdf_studio(&mut self, _: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if self.pdf_studio.has_unsaved_changes
-            && let Some(saved) = self.pdf_studio.saved_config.clone()
-        {
-            self.pdf_studio.config = saved;
+        if self.pdf_studio.has_unsaved_changes {
+            if let Some(saved) = self.pdf_studio.saved_config.clone() {
+                self.pdf_studio.config = saved;
+            }
+            self.pdf_studio.style_overrides.clear();
             self.pdf_studio.has_unsaved_changes = false;
         }
         self.pdf_studio.open = false;
@@ -528,7 +547,11 @@ impl FolioShell {
                     folio_authoring::workspace::read_workspace_doc_text(ws.root(), style_rel)
                 });
             if let Some(src) = existing {
-                let updated = update_style_typ(&src, &self.pdf_studio.config);
+                let with_overrides = folio_authoring::typst::apply_span_overrides(
+                    &src,
+                    &self.pdf_studio.style_overrides,
+                );
+                let updated = update_style_typ(&with_overrides, &self.pdf_studio.config);
                 if updated != src {
                     let _ = folio_authoring::workspace::write_workspace_doc_text(
                         ws.root(),

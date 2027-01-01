@@ -315,6 +315,16 @@ impl FolioShell {
             let metrics = crate::layout_metrics::LayoutMetrics::from_window(window);
             let avail_w =
                 metrics.available_width(self.sidebar_open, self.agent_panel.open, 0.0, 320.0);
+            let entity_for_ast = cx.entity().downgrade();
+            let on_ast_override: std::rc::Rc<
+                dyn Fn(usize, usize, String, &mut gpui_kit::Window, &mut gpui_kit::App),
+            > = std::rc::Rc::new(move |start, end, replacement, _, app| {
+                if let Some(entity) = entity_for_ast.upgrade() {
+                    entity.update(app, |this, cx| {
+                        this.set_style_ast_override(start, end, replacement, cx);
+                    });
+                }
+            });
             render_pdf_studio(
                 &self.pdf_studio,
                 &labels,
@@ -323,6 +333,7 @@ impl FolioShell {
                 cx.listener(Self::close_pdf_studio),
                 cx.listener(Self::apply_style_studio_changes),
                 cx.listener(Self::discard_style_studio_changes),
+                on_ast_override,
                 cx.listener(Self::export_pdf_studio),
                 move |tab: PdfStudioTab, _, app| {
                     entity_for_tab.update(app, |this, cx| {
