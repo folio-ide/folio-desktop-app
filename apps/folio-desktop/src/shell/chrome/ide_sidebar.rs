@@ -17,7 +17,84 @@ use super::FolioShell;
 
 pub(super) use crate::authoring::views::editor_area::IdeProjectCounts;
 
+/// Active section flags shared by the expanded and collapsed IDE sidebars.
+#[derive(Debug, Clone, Copy)]
+#[expect(clippy::struct_excessive_bools)]
+pub(super) struct IdeNavState {
+    pub in_doc: bool,
+    pub in_bib: bool,
+    pub in_assets: bool,
+    pub in_diagrams: bool,
+    pub in_charts: bool,
+    pub in_style: bool,
+    pub in_git: bool,
+    pub in_proj_cfg: bool,
+}
+
 impl FolioShell {
+    /// Computes which IDE section is currently active (single source of truth).
+    pub(super) fn ide_nav_state(&self) -> IdeNavState {
+        let active_rel = self
+            .active_doc()
+            .map(|id| id.as_str().to_owned())
+            .unwrap_or_default();
+        let in_bib = !self.settings_open
+            && !self.project_settings_open
+            && !self.assets_catalog.open
+            && !self.diagrams.open
+            && self.bibliography.open;
+        let in_style = !self.settings_open
+            && !self.assets_catalog.open
+            && !self.diagrams.open
+            && !self.bibliography.open
+            && !self.project_settings_open
+            && (self.pdf_studio.open || active_rel.ends_with("style.typ"));
+        let in_proj_cfg = !self.settings_open
+            && !self.assets_catalog.open
+            && !self.diagrams.open
+            && !self.bibliography.open
+            && (self.project_settings_open
+                || active_rel == ".folio/config.toml"
+                || active_rel == "doc.toml");
+        let in_doc = !self.settings_open
+            && !self.assets_catalog.open
+            && !self.diagrams.open
+            && !self.bibliography.open
+            && !self.project_settings_open
+            && self.doc_viewer.open;
+        let in_assets =
+            !self.settings_open && !self.project_settings_open && self.assets_catalog.open;
+        let in_diagrams =
+            !self.settings_open && !self.project_settings_open && self.diagrams.open;
+        let in_charts = self.charts.open
+            && !self.settings_open
+            && !self.assets_catalog.open
+            && !self.bibliography.open
+            && !self.project_settings_open
+            && !self.diagrams.open
+            && !self.doc_viewer.open
+            && !self.pdf_studio.open;
+        let in_git = self.sidebar_mode == super::SidebarMode::SourceControl
+            && !self.settings_open
+            && !self.assets_catalog.open
+            && !self.bibliography.open
+            && !self.project_settings_open
+            && !self.diagrams.open
+            && !self.charts.open
+            && !self.doc_viewer.open
+            && !self.pdf_studio.open;
+        IdeNavState {
+            in_doc,
+            in_bib,
+            in_assets,
+            in_diagrams,
+            in_charts,
+            in_style,
+            in_git,
+            in_proj_cfg,
+        }
+    }
+
     /// Returns the cached sidebar counts without performing any disk I/O during render.
     pub(super) fn collect_ide_project_counts(&self) -> IdeProjectCounts {
         if self.workspace.is_none() {
@@ -125,18 +202,18 @@ impl FolioShell {
                             .flex_1()
                             .child(
                                 div()
-                                    .size(px(24.0))
+                                    .size(px(26.0))
                                     .rounded(cx.theme().radius)
-                                    .bg(cx.theme().primary.opacity(0.14))
+                                    .bg(cx.theme().primary)
                                     .flex()
                                     .items_center()
                                     .justify_center()
                                     .flex_shrink_0()
                                     .child(
                                         gpui_kit::svg()
-                                            .path("icons/folio/folio.svg")
-                                            .size(px(14.0))
-                                            .text_color(cx.theme().primary),
+                                            .path(crate::icons::FolioIcon::BrandGlyph.asset_path())
+                                            .size(px(26.0))
+                                            .text_color(cx.theme().primary_foreground),
                                     ),
                             )
                             .child(
@@ -175,36 +252,16 @@ impl FolioShell {
         counts: &IdeProjectCounts,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        let active_rel = self
-            .active_doc()
-            .map(|id| id.as_str().to_owned())
-            .unwrap_or_default();
-        let in_bib = !self.settings_open
-            && !self.project_settings_open
-            && !self.assets_catalog.open
-            && !self.diagrams.open
-            && self.bibliography.open;
-        let in_style = !self.settings_open
-            && !self.assets_catalog.open
-            && !self.diagrams.open
-            && !self.bibliography.open
-            && !self.project_settings_open
-            && (self.pdf_studio.open || active_rel.ends_with("style.typ"));
-        let in_proj_cfg = !self.settings_open
-            && !self.assets_catalog.open
-            && !self.diagrams.open
-            && !self.bibliography.open
-            && (self.project_settings_open
-                || active_rel == ".folio/config.toml"
-                || active_rel == "doc.toml");
-        let in_doc = !self.settings_open
-            && !self.assets_catalog.open
-            && !self.diagrams.open
-            && !self.bibliography.open
-            && !self.project_settings_open
-            && self.doc_viewer.open;
-        let in_assets = !self.settings_open && !self.project_settings_open && self.assets_catalog.open;
-        let in_diagrams = !self.settings_open && !self.project_settings_open && self.diagrams.open;
+        let nav = self.ide_nav_state();
+        let in_doc = nav.in_doc;
+        let in_bib = nav.in_bib;
+        let in_assets = nav.in_assets;
+        let in_diagrams = nav.in_diagrams;
+        let in_charts = nav.in_charts;
+        let in_style = nav.in_style;
+        let in_git = nav.in_git;
+        let in_proj_cfg = nav.in_proj_cfg;
+        let git_changes = self.git_change_count();
 
         div()
             .w_full()
@@ -265,14 +322,7 @@ impl FolioShell {
                 Icon::new(LucideIcon::ChartBar),
                 self.t(&LocalizedMessage::new(keys::IDE_NAV_CHARTS)),
                 (counts.charts > 0).then_some(counts.charts),
-                self.charts.open
-                    && !self.settings_open
-                    && !self.assets_catalog.open
-                    && !self.bibliography.open
-                    && !self.project_settings_open
-                    && !self.diagrams.open
-                    && !self.doc_viewer.open
-                    && !self.pdf_studio.open,
+                in_charts,
                 cx.listener(|this, _, window, cx| {
                     this.open_charts_studio(window, cx);
                 }),
@@ -293,6 +343,15 @@ impl FolioShell {
                         this.open_pdf_studio(ev, win, cx);
                     }
                 }),
+                cx,
+            ))
+            .child(render_ide_nav_row(
+                "ide-nav-git",
+                Icon::new(LucideIcon::GitBranch),
+                self.t(&LocalizedMessage::new(keys::GIT_TITLE)),
+                (git_changes > 0).then_some(git_changes),
+                in_git,
+                cx.listener(Self::toggle_git_view),
                 cx,
             ))
             .child(render_ide_nav_row(

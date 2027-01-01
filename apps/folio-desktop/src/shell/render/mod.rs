@@ -208,25 +208,12 @@ impl Render for FolioShell {
             center_with_bottom
         };
 
-        let workspace = if self.sidebar_open {
-            let sidebar_res = resizable_panel()
-                .size(px(240.0))
-                .size_range(px(180.0)..px(420.0))
-                .child(self.render_sidebar(cx));
-            let main_res = resizable_panel().child(center_and_agent);
-            match agent_dock_side.opposite() {
-                DockSide::Left => h_resizable("shell-workspace-split")
-                    .child(sidebar_res)
-                    .child(main_res)
-                    .into_any_element(),
-                DockSide::Right => h_resizable("shell-workspace-split")
-                    .child(main_res)
-                    .child(sidebar_res)
-                    .into_any_element(),
-            }
-        } else {
-            center_and_agent
-        };
+        let workspace = self.render_workspace_with_sidebar_motion(
+            center_and_agent,
+            agent_dock_side.opposite(),
+            window,
+            cx,
+        );
 
         let title_bar = self.render_title_bar(window, cx).into_any_element();
         let status_bar = self.render_status_bar(cx).into_any_element();

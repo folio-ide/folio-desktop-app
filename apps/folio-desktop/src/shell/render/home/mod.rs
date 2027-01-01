@@ -1,5 +1,7 @@
 mod compose;
 mod convert_folder;
+pub(crate) mod logo_animation;
+mod logo_pixels;
 pub(crate) mod motion;
 pub(crate) mod proposal;
 mod sections;
@@ -164,19 +166,28 @@ impl FolioShell {
         let sidebar = self.render_home_sidebar(window, cx);
         let window_controls_bar = self.render_home_window_bar(window, cx);
 
+        let metrics = crate::layout_metrics::LayoutMetrics::from_window(window);
         let is_compose = self.home_section == HomeSection::Compose;
         let raw_body = match self.home_section {
             HomeSection::Compose => self.render_home_compose(window, cx).into_any_element(),
-            HomeSection::Projects => self.render_home_projects(cx).into_any_element(),
-            HomeSection::NewProject => self.render_home_new_project(cx).into_any_element(),
+            HomeSection::Projects => self
+                .render_home_projects(metrics.page_content_max_width(), cx)
+                .into_any_element(),
+            HomeSection::NewProject => self
+                .render_home_new_project(metrics.modal_max_width(), cx)
+                .into_any_element(),
             HomeSection::ConvertFolder => {
                 self.render_home_convert_folder(window, cx).into_any_element()
             }
             HomeSection::DocumentProposal => {
                 self.render_home_document_proposal(window, cx).into_any_element()
             }
-            HomeSection::Styles => self.render_home_styles(cx).into_any_element(),
-            HomeSection::Agents => self.render_home_agents(cx).into_any_element(),
+            HomeSection::Styles => self
+                .render_home_styles(metrics.home_composer_max_width(), cx)
+                .into_any_element(),
+            HomeSection::Agents => self
+                .render_home_agents(metrics.page_content_max_width(), cx)
+                .into_any_element(),
         };
         let section_id = match self.home_section {
             HomeSection::Compose => "home-sec-compose",

@@ -142,16 +142,16 @@ impl FolioShell {
             );
         }
 
-        let viewport = window.viewport_size();
-        let drop_w = 270.0;
-        let drop_h = 310.0;
+        let metrics = crate::layout_metrics::LayoutMetrics::from_window(window);
+        let drop_w = (metrics.viewport_w * 0.25).clamp(240.0, 320.0);
+        let drop_h = (metrics.viewport_h * 0.42).clamp(240.0, 360.0);
         let anchor = self
             .font_picker_anchor
-            .unwrap_or_else(|| point(px(f32::from(viewport.width) * 0.5), px(120.0)));
+            .unwrap_or_else(|| point(px(metrics.viewport_w * 0.5), px(120.0)));
         let left = (f32::from(anchor.x) - drop_w + 28.0)
-            .clamp(12.0, (f32::from(viewport.width) - drop_w - 12.0).max(12.0));
+            .clamp(12.0, (metrics.viewport_w - drop_w - 12.0).max(12.0));
         let top = (f32::from(anchor.y) + 14.0)
-            .clamp(12.0, (f32::from(viewport.height) - drop_h - 12.0).max(12.0));
+            .clamp(12.0, (metrics.viewport_h - drop_h - 12.0).max(12.0));
 
         div()
             .id("font-picker-backdrop")

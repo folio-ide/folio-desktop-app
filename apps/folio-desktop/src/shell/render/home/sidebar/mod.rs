@@ -30,7 +30,13 @@ impl FolioShell {
                 Button::new("home-brand-reset")
                     .ghost()
                     .small()
-                    .label("Folio")
+                    .child(
+                        gpui_kit::svg()
+                            .path(crate::icons::FolioIcon::BrandWordmarkFinal.asset_path())
+                            .h(px(19.0))
+                            .w(px(19.0 * super::logo_animation::LOGO_ASPECT_RATIO))
+                            .text_color(cx.theme().primary),
+                    )
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.home_section = HomeSection::Compose;
                         this.home_agent_picker_open = false;

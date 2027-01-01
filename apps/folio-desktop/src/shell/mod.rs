@@ -268,6 +268,7 @@ pub struct FolioShell {
     pub(crate) git_can_uncommit: bool,
     pub(crate) git_chart_kind: GitChartKind,
     pub(crate) git_charts_open: bool,
+    pub(crate) clone_state: crate::vcs::state::CloneState,
     pub(crate) repo_insights: Option<RepoInsights>,
     pub(crate) insights_loading: bool,
     pub(crate) selected_commit: Option<CommitDetail>,

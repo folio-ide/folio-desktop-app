@@ -125,16 +125,11 @@ impl FolioShell {
     }
 
     fn compute_assets_columns(&self, window: &Window) -> usize {
-        let viewport_w = f32::from(window.viewport_size().width);
+        let metrics = crate::layout_metrics::LayoutMetrics::from_window(window);
         let sidebar_w = if self.sidebar_open { 236.0 } else { 0.0 };
         let agent_w = if self.agent_panel.open { 360.0 } else { 0.0 };
-        let avail_w = (viewport_w - sidebar_w - agent_w - 40.0).max(CARD_WIDTH);
-        #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        {
-            ((avail_w + CARD_GAP) / (CARD_WIDTH + CARD_GAP))
-                .floor()
-                .max(1.0) as usize
-        }
+        let avail_w = (metrics.viewport_w - sidebar_w - agent_w - 40.0).max(CARD_WIDTH);
+        crate::layout_metrics::LayoutMetrics::grid_columns(avail_w, CARD_WIDTH, CARD_GAP, None)
     }
 
     #[expect(clippy::too_many_lines)]

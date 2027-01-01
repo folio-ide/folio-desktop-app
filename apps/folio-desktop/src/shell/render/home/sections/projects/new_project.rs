@@ -5,6 +5,7 @@ use gpui_kit::gpui::AnyElement;
 impl FolioShell {
     pub(in crate::shell::render::home) fn render_home_new_project(
         &self,
+        max_w: f32,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let name_value = self.new_project_name_input.read(cx).value().to_string();
@@ -99,7 +100,7 @@ impl FolioShell {
             }),
         };
 
-        render_new_project_page(&view_state, &labels, actions, cx).into_any_element()
+        render_new_project_page(&view_state, &labels, actions, max_w, cx).into_any_element()
     }
 
     pub(crate) fn new_project_preview_labels(

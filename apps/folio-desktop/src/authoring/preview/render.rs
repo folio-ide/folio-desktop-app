@@ -212,7 +212,7 @@ pub fn render_preview_pane(
                             let w_f32 = *w as f32;
                             image_el = image_el.w(px(w_f32));
                         } else {
-                            image_el = image_el.max_w(px(720.0));
+                            image_el = image_el.max_w_full();
                         }
                         stack = stack.child(
                             div()
@@ -234,7 +234,7 @@ pub fn render_preview_pane(
                                 .child(
                                     img(ImageSource::Image(Arc::clone(svg_img)))
                                         .w_full()
-                                        .max_w(px(720.0)),
+                                        .max_w_full(),
                                 )
                                 .into_any_element(),
                             Some(TypstBlockRender::Error(err)) => div()

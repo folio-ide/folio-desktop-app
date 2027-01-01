@@ -1851,3 +1851,58 @@ pub const PROJ_FILES_SECTION_ANNEXES: MessageKey =
 /// Project files section: default documents.
 pub const PROJ_FILES_SECTION_DOCUMENTS: MessageKey =
     MessageKey::from_static("proj.files.section_documents");
+
+/// Home Projects button to clone a repository from GitHub / Git.
+pub const HOME_CLONE_REPO_BTN: MessageKey = MessageKey::from_static("home.clone.btn");
+/// Clone dialog title.
+pub const CLONE_DIALOG_TITLE: MessageKey = MessageKey::from_static("clone.dialog.title");
+/// Clone dialog subtitle.
+pub const CLONE_DIALOG_SUBTITLE: MessageKey = MessageKey::from_static("clone.dialog.subtitle");
+/// Clone URL input label.
+pub const CLONE_URL_LABEL: MessageKey = MessageKey::from_static("clone.url.label");
+/// Clone URL input placeholder.
+pub const CLONE_URL_PLACEHOLDER: MessageKey = MessageKey::from_static("clone.url.placeholder");
+/// Clone destination label.
+pub const CLONE_DEST_LABEL: MessageKey = MessageKey::from_static("clone.dest.label");
+/// Clone destination collision error.
+pub const CLONE_DEST_EXISTS: MessageKey = MessageKey::from_static("clone.dest.exists");
+/// Clone suggestion button to use sibling name.
+pub const CLONE_USE_SUGGESTION: MessageKey = MessageKey::from_static("clone.dest.use_suggestion");
+/// Clone button to choose another location.
+pub const CLONE_CHOOSE_LOCATION: MessageKey = MessageKey::from_static("clone.dest.choose_location");
+/// Clone submit button.
+pub const CLONE_START_BTN: MessageKey = MessageKey::from_static("clone.action.start");
+/// Clone cancel button.
+pub const CLONE_CANCEL_BTN: MessageKey = MessageKey::from_static("clone.action.cancel");
+/// Clone retry button.
+pub const CLONE_RETRY_BTN: MessageKey = MessageKey::from_static("clone.action.retry");
+/// Clone progress title.
+pub const CLONE_PROGRESS_TITLE: MessageKey = MessageKey::from_static("clone.progress.title");
+/// Clone progress counter text.
+pub const CLONE_PROGRESS_COUNT: MessageKey = MessageKey::from_static("clone.progress.count");
+/// Clone interrupted error title.
+pub const CLONE_ERROR_TITLE: MessageKey = MessageKey::from_static("clone.error.title");
+/// Clone network error description.
+pub const CLONE_ERROR_NETWORK: MessageKey = MessageKey::from_static("clone.error.network");
+/// Clone auth required title (private repo).
+pub const CLONE_AUTH_TITLE: MessageKey = MessageKey::from_static("clone.auth.title");
+/// Clone auth required description.
+pub const CLONE_AUTH_DESC: MessageKey = MessageKey::from_static("clone.auth.desc");
+/// Clone auth open GitHub button.
+pub const CLONE_AUTH_OPEN_GITHUB: MessageKey = MessageKey::from_static("clone.auth.open_github");
+/// Clone access denied title.
+pub const CLONE_ACCESS_DENIED_TITLE: MessageKey =
+    MessageKey::from_static("clone.access_denied.title");
+/// Clone access denied description.
+pub const CLONE_ACCESS_DENIED_DESC: MessageKey =
+    MessageKey::from_static("clone.access_denied.desc");
+/// Clone switch account button.
+pub const CLONE_SWITCH_ACCOUNT: MessageKey = MessageKey::from_static("clone.access_denied.switch");
+/// Non-Folio project title.
+pub const CLONE_NON_FOLIO_TITLE: MessageKey = MessageKey::from_static("clone.non_folio.title");
+/// Non-Folio project description.
+pub const CLONE_NON_FOLIO_DESC: MessageKey = MessageKey::from_static("clone.non_folio.desc");
+/// Non-Folio open as-is button.
+pub const CLONE_NON_FOLIO_OPEN: MessageKey = MessageKey::from_static("clone.non_folio.open");
+/// Non-Folio adapt to style button.
+pub const CLONE_NON_FOLIO_ADAPT: MessageKey = MessageKey::from_static("clone.non_folio.adapt");

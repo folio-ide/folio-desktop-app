@@ -96,9 +96,9 @@ impl ImageLightboxView {
 
 impl Render for ImageLightboxView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let viewport = window.viewport_size();
-        let vp_w = f32::from(viewport.width).max(320.0);
-        let vp_h = f32::from(viewport.height).max(240.0);
+        let metrics = crate::layout_metrics::LayoutMetrics::from_window(window);
+        let vp_w = metrics.viewport_w;
+        let vp_h = metrics.viewport_h;
 
         // Leave responsive breathing room around the modal on any screen size.
         let pad_x = (vp_w * 0.04).clamp(16.0, 48.0);

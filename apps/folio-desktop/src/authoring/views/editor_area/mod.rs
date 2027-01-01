@@ -8,6 +8,7 @@ mod diagrams_studio;
 mod document_viewer;
 mod pdf_studio_host;
 mod project_settings;
+mod vcs_studio;
 
 pub(crate) use self::assets_catalog::{
     AssetsCatalogState, scan_workspace_assets,
@@ -22,27 +23,26 @@ pub(crate) use self::project_settings::{
 };
 use crate::authoring::pane_tree::PaneTab;
 use crate::authoring::preview::render_preview_pane;
-use crate::avatars::{AvatarEntry, normalize_email};
 use crate::shell::FolioShell;
-use crate::vcs::CommitDiffStatus;
-use crate::vcs::panel::{CommitDetailActions, CommitDetailLabels, render_commit_detail};
 use folio_settings::config::PreviewModePreference;
 use folio_settings::i18n::LocalizedMessage;
 use folio_settings::i18n::locales::keys;
 use gpui_kit::base::{StyledExt as _};
-use gpui_kit::component::diff::DiffMode;
 use gpui_kit::component::resizable::{h_resizable, resizable_panel};
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::gpui::{
-    App, Context, FontWeight, IntoElement,
-    ParentElement as _, SharedString, Styled as _, Window, div, px,
+    Context, FontWeight, IntoElement,
+    ParentElement as _, Styled as _, Window, div, px,
 };
 use std::path::Path;
-use std::sync::Arc;
 
 impl FolioShell {
     #[expect(clippy::too_many_lines)]
-    pub(crate) fn render_editor_area(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(crate) fn render_editor_area(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         if self.settings_open {
             return crate::shell::render::home::motion::section_fade_in(
                 "ide-view-settings",
@@ -76,67 +76,14 @@ impl FolioShell {
                 self.render_pdf_studio_host(window, cx),
             );
         }
-        if let Some(detail) = self.selected_commit.clone() {
-            let large_diff_warning = match &self.commit_diff_status {
-                CommitDiffStatus::LargeSkipped { size_label } => self
-                    .t(&LocalizedMessage::new(keys::GIT_DIFF_LARGE_WARNING)
-                        .with_arg("size", size_label.to_string())),
-                _ => SharedString::default(),
-            };
-            let labels = CommitDetailLabels {
-                files_heading: self.t(&LocalizedMessage::new(keys::GIT_COMMIT_FILES)),
-                all_files: self.t(&LocalizedMessage::new(keys::GIT_COMMIT_ALL_FILES)),
-                copy_hash_tooltip: self.t(&LocalizedMessage::new(keys::GIT_COMMIT_COPY_HASH)),
-                mode_unified: self.t(&LocalizedMessage::new(keys::GIT_DIFF_MODE_UNIFIED)),
-                mode_split: self.t(&LocalizedMessage::new(keys::GIT_DIFF_MODE_SPLIT)),
-                empty_diff: self.t(&LocalizedMessage::new(keys::GIT_DIFF_EMPTY)),
-                loading_diff: self.t(&LocalizedMessage::new(keys::GIT_DIFF_LOADING)),
-                large_diff_warning,
-                load_anyway: self.t(&LocalizedMessage::new(keys::GIT_DIFF_LOAD_ANYWAY)),
-            };
-            let selected_file = self.selected_commit_file.as_deref();
-            let this_for_file = cx.entity();
-            let this_for_mode = cx.entity();
-            let actions = CommitDetailActions {
-                select_file: move |file: Option<String>, _: &mut Window, cx: &mut App| {
-                    this_for_file.update(cx, |this, cx| {
-                        this.select_commit_file(file, cx);
-                    });
-                },
-                set_mode: move |mode: DiffMode, _: &mut Window, cx: &mut App| {
-                    this_for_mode.update(cx, |this, cx| {
-                        this.set_diff_mode(mode, cx);
-                    });
-                },
-                toggle_collapse: cx.listener(Self::toggle_commit_files_collapsed),
-                load_large: cx.listener(Self::load_large_commit_diff),
-                close: cx.listener(Self::close_commit_detail),
-            };
-            let author_avatar = self
-                .avatar_cache
-                .get(&normalize_email(&detail.summary.author_email))
-                .and_then(|entry| match entry {
-                    AvatarEntry::Loaded(img) => Some(Arc::clone(img)),
-                    AvatarEntry::Loading | AvatarEntry::Missing => None,
-                });
-            return render_commit_detail(
-                &detail,
-                author_avatar,
-                selected_file,
-                self.commit_files_collapsed,
-                &self.commit_diff_status,
-                &self.diff_state,
-                &labels,
-                actions,
-                cx,
-            )
-            .into_any_element();
+        if self.sidebar_mode == crate::shell::SidebarMode::SourceControl {
+            return crate::shell::render::home::motion::section_fade_in(
+                "ide-view-vcs-studio",
+                self.render_vcs_studio(window, cx),
+            );
         }
-        if self.uncommitted_view_open {
-            return self.render_uncommitted_detail_view(cx).into_any_element();
-        }
-        if let Some(active_diff) = self.active_diff.clone() {
-            return self.render_diff_pane(&active_diff, cx).into_any_element();
+        if let Some(vcs_detail) = self.render_vcs_detail_if_active(cx) {
+            return vcs_detail;
         }
         if self.git_graph_open {
             return self.render_full_git_graph_view(cx).into_any_element();

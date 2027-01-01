@@ -7,7 +7,14 @@ use crate::{
 };
 
 
+pub mod clone;
 mod parsers;
+
+pub use clone::{
+    CloneError, CloneErrorKind, CloneProgress, classify_clone_error,
+    clone_repository_with_progress, infer_repo_name, is_folio_project, parse_clone_progress,
+    suggest_free_dir,
+};
 
 use parsers::{
     parse_commit_log, parse_commit_meta, parse_numstat, parse_porcelain_blame,

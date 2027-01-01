@@ -20,6 +20,7 @@ impl FolioShell {
     pub(super) fn render_onboarding_sidebar(
         &self,
         step: usize,
+        sidebar_w: f32,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let items = [
@@ -75,7 +76,7 @@ impl FolioShell {
             }));
 
         div()
-            .w(px(280.0))
+            .w(px(sidebar_w))
             .flex_shrink_0()
             .h_full()
             .border_r_1()
@@ -160,10 +161,20 @@ impl FolioShell {
             .items_center()
             .gap_3()
             .child(
-                svg()
-                    .path("icons/folio/folio.svg")
-                    .size(px(28.0))
-                    .text_color(cx.theme().primary),
+                div()
+                    .size(px(32.0))
+                    .rounded(cx.theme().radius)
+                    .bg(cx.theme().primary)
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .flex_shrink_0()
+                    .child(
+                        svg()
+                            .path(crate::icons::FolioIcon::BrandGlyph.asset_path())
+                            .size(px(32.0))
+                            .text_color(cx.theme().primary_foreground),
+                    ),
             )
             .child(
                 div()
@@ -188,6 +199,7 @@ impl FolioShell {
     pub(super) fn render_onboarding_bottom_bar(
         &self,
         step: usize,
+        max_w: f32,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let counter = self.t(
@@ -204,7 +216,7 @@ impl FolioShell {
             .child(
                 div()
                     .w_full()
-                    .max_w(px(1020.0))
+                    .max_w(px(max_w))
                     .mx_auto()
                     .px_8()
                     .py_3()

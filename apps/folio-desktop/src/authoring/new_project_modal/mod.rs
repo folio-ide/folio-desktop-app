@@ -172,6 +172,7 @@ pub fn render_new_project_page<B, Cr, Cl, K, G>(
     state: &NewProjectViewState<'_>,
     labels: &NewProjectLabels,
     actions: NewProjectActions<B, Cr, Cl, K, G>,
+    max_w: f32,
     cx: &App,
 ) -> impl IntoElement
 where
@@ -200,7 +201,7 @@ where
     div()
         .id("home-new-project-page")
         .w_full()
-        .max_w(px(960.0))
+        .max_w(px(max_w))
         .h_full()
         .min_h_0()
         .overflow_y_scrollbar()

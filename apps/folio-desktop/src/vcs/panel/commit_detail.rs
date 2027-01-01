@@ -195,15 +195,58 @@ where
                     .sticky_header(false),
             )
             .into_any_element(),
-        CommitDiffStatus::Ready => div()
-            .size_full()
-            .v_flex()
-            .items_center()
-            .justify_center()
-            .text_sm()
-            .text_color(cx.theme().muted_foreground)
-            .child(labels.empty_diff.clone())
-            .into_any_element(),
+        CommitDiffStatus::Ready => {
+            let selected_stat = selected_file.and_then(|path| {
+                detail.file_stats.iter().find(|s| s.path == path)
+            });
+            let (headline, detail_note): (SharedString, Option<SharedString>) =
+                if let Some(stat) = selected_stat
+                    && stat.additions.is_none()
+                    && stat.deletions.is_none()
+                {
+                    (
+                        SharedString::from("Binary file"),
+                        Some(SharedString::from(format!(
+                            "{} has no text diff preview",
+                            stat.path
+                        ))),
+                    )
+                } else if detail.file_stats.is_empty()
+                    && summary.subject.starts_with("Merge ")
+                {
+                    (
+                        SharedString::from("Merge commit"),
+                        Some(SharedString::from(
+                            "No direct single-parent text diff available",
+                        )),
+                    )
+                } else if detail.file_stats.is_empty() {
+                    (SharedString::from("Empty commit"), None)
+                } else {
+                    (labels.empty_diff.clone(), None)
+                };
+            div()
+                .size_full()
+                .v_flex()
+                .items_center()
+                .justify_center()
+                .gap_1()
+                .p_6()
+                .child(
+                    div()
+                        .text_sm()
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(cx.theme().foreground)
+                        .child(headline),
+                )
+                .children(detail_note.map(|note| {
+                    div()
+                        .text_xs()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(note)
+                }))
+                .into_any_element()
+        }
     };
 
     let total_additions: usize = detail.file_stats.iter().filter_map(|s| s.additions).sum();

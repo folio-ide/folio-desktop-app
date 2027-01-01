@@ -148,9 +148,6 @@ impl FolioShell {
         if self.sidebar_mode == SidebarMode::Search {
             return self.render_search_panel(cx).into_any_element();
         }
-        if self.sidebar_mode == SidebarMode::SourceControl {
-            return self.render_source_control(cx).into_any_element();
-        }
         let structure_title = self.t(&LocalizedMessage::new(keys::IDE_SIDEBAR_STRUCTURE));
         let counts = self.collect_ide_project_counts();
         let total_diags = self.unified_diagnostics().len();

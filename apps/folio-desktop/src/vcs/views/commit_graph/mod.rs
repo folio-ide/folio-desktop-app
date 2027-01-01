@@ -6,130 +6,41 @@ use crate::shell::FolioShell;
 use crate::vcs::panel::{
     render_git_ref_badges, render_graph_lanes_sized,
 };
-use folio_settings::i18n::LocalizedMessage;
-use folio_settings::i18n::locales::keys;
 use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::gpui::{
     Context, ElementId, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
     SharedString, StatefulInteractiveElement as _, Styled as _, div, px,
 };
 
 impl FolioShell {
-    /// Renders the visual branch graph tree with lanes and ref badges.
-    #[expect(clippy::too_many_lines)]
-    pub(crate) fn render_git_graph_list(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        if self.commit_graph.is_empty() {
-            return div()
-                .text_sm()
-                .text_color(cx.theme().muted_foreground)
-                .child(self.t(&LocalizedMessage::new(keys::GIT_HISTORY_EMPTY)))
-                .into_any_element();
-        }
-
-        let mut list = div().v_flex().w_full().child(
-            div()
-                .w_full()
-                .h_flex()
-                .items_center()
-                .justify_between()
-                .pb_1()
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(format!("{} commits", self.commit_graph.len())),
-                )
-                .child(
-                    Button::new("open-full-git-graph")
-                        .ghost()
-                        .xsmall()
-                        .icon(IconName::Maximize)
-                        .label("Open Graph")
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.selected_commit = None;
-                            this.active_diff = None;
-                            this.git_graph_open = true;
-                            cx.notify();
-                        })),
-                ),
-        );
-        if let Some(uncommitted) = self.render_uncommitted_graph_section(14.0, 32.0, false, cx) {
-            list = list.child(uncommitted);
-        }
-        for row in &self.commit_graph {
-            let hash = row.commit.hash.clone();
-            let is_selected = self
-                .selected_commit
-                .as_ref()
-                .is_some_and(|d| d.summary.hash == hash);
-            let bg = if is_selected {
-                cx.theme().secondary
-            } else {
-                cx.theme().sidebar
-            };
-            let row_h = if row.commit.refs.is_empty() {
-                40.0
-            } else {
-                60.0
-            };
-            let lanes = render_graph_lanes_sized(row, row_h, 14.0, cx);
-            let subject: SharedString = row.commit.subject.clone().into();
-            let meta: SharedString =
-                format!("{} · {}", row.commit.author_name, row.commit.relative_date).into();
-            let row_id = ElementId::Name(format!("git-commit:{hash}").into());
-            let refs_strip = render_git_ref_badges(&row.commit.refs, 2, cx);
-
-            list = list.child(
-                div()
-                    .id(row_id)
-                    .w_full()
-                    .h(px(row_h))
-                    .h_flex()
-                    .items_center()
-                    .gap_2()
-                    .px_1()
-                    .bg(bg)
-                    .cursor_pointer()
-                    .hover(|style| style.bg(cx.theme().secondary))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.select_commit(&hash, cx);
-                    }))
-                    .child(lanes)
-                    .child(
-                        div()
-                            .v_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .justify_center()
-                            .overflow_hidden()
-                            .child(
-                                div()
-                                    .text_sm()
-                                    .text_color(cx.theme().foreground)
-                                    .truncate()
-                                    .child(subject),
-                            )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(cx.theme().muted_foreground)
-                                    .truncate()
-                                    .child(meta),
-                            )
-                            .children((!row.commit.refs.is_empty()).then_some(refs_strip)),
-                    ),
-            );
-        }
-
-        list.into_any_element()
+    /// Renders a wide Zed-style Git Graph view in the center editor area.
+    pub(crate) fn render_full_git_graph_view(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        self.render_full_git_graph_view_sized(1000.0, cx)
     }
 
-    /// Renders a wide Zed-style Git Graph view in the center editor area.
+    /// Renders the Git Graph view adapting column visibility and widths to `avail_w`.
     #[expect(clippy::too_many_lines)]
-    pub(crate) fn render_full_git_graph_view(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(crate) fn render_full_git_graph_view_sized(
+        &self,
+        avail_w: f32,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let show_author = avail_w >= 760.0;
+        let show_date = avail_w >= 620.0;
+        let show_hash = avail_w >= 500.0;
+        let graph_col_w = (avail_w * 0.16).clamp(64.0, 120.0);
+        let author_w = (avail_w * 0.18).clamp(110.0, 150.0);
+        let max_refs = if avail_w >= 760.0 {
+            4
+        } else if avail_w >= 540.0 {
+            2
+        } else {
+            1
+        };
         let header = div()
             .w_full()
             .h_flex()
@@ -188,11 +99,30 @@ impl FolioShell {
             .text_xs()
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(cx.theme().muted_foreground)
-            .child(div().w(px(120.0)).child("Graph"))
-            .child(div().flex_1().min_w_0().child("Commit / Refs"))
-            .child(div().w(px(140.0)).child("Author"))
-            .child(div().w(px(72.0)).child("Hash"))
-            .child(div().w(px(90.0)).text_right().child("Date"));
+            .child(div().w(px(graph_col_w)).flex_shrink_0().child("Graph"))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .truncate()
+                    .child("Commit / Refs"),
+            )
+            .when(show_author, |d| {
+                d.child(div().w(px(author_w)).flex_shrink_0().child("Author"))
+            })
+            .when(show_hash, |d| {
+                d.child(div().w(px(72.0)).flex_shrink_0().child("Hash"))
+            })
+            .when(show_date, |d| {
+                d.child(
+                    div()
+                        .w(px(88.0))
+                        .flex_shrink_0()
+                        .text_right()
+                        .child("Date"),
+                )
+            });
 
         let mut rows_col = div()
             .id("full-git-graph-scroll")
@@ -213,7 +143,7 @@ impl FolioShell {
             let author: SharedString = row.commit.author_name.clone().into();
             let date: SharedString = row.commit.relative_date.clone().into();
             let lanes = render_graph_lanes_sized(row, 32.0, 16.0, cx);
-            let refs_strip = render_git_ref_badges(&row.commit.refs, 4, cx);
+            let refs_strip = render_git_ref_badges(&row.commit.refs, max_refs, cx);
             let has_refs = !row.commit.refs.is_empty();
 
             rows_col = rows_col.child(
@@ -232,15 +162,26 @@ impl FolioShell {
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.select_commit(&hash, cx);
                     }))
-                    .child(div().min_w(px(120.0)).h_flex().items_center().child(lanes))
+                    .child(
+                        div()
+                            .w(px(graph_col_w))
+                            .flex_shrink_0()
+                            .overflow_hidden()
+                            .h_flex()
+                            .items_center()
+                            .child(lanes),
+                    )
                     .child(
                         div()
                             .flex_1()
                             .min_w_0()
+                            .overflow_hidden()
                             .h_flex()
                             .items_center()
                             .gap_2()
-                            .children(has_refs.then_some(refs_strip))
+                            .children(has_refs.then_some(
+                                div().flex_shrink_0().overflow_hidden().child(refs_strip),
+                            ))
                             .child(
                                 div()
                                     .flex_1()
@@ -251,30 +192,39 @@ impl FolioShell {
                                     .child(subject),
                             ),
                     )
-                    .child(
-                        div()
-                            .w(px(140.0))
-                            .text_xs()
-                            .text_color(cx.theme().muted_foreground)
-                            .truncate()
-                            .child(author),
-                    )
-                    .child(
-                        div()
-                            .w(px(72.0))
-                            .text_xs()
-                            .text_color(cx.theme().primary)
-                            .child(short_hash),
-                    )
-                    .child(
-                        div()
-                            .w(px(90.0))
-                            .text_xs()
-                            .text_color(cx.theme().muted_foreground)
-                            .text_right()
-                            .truncate()
-                            .child(date),
-                    ),
+                    .when(show_author, |d| {
+                        d.child(
+                            div()
+                                .w(px(author_w))
+                                .flex_shrink_0()
+                                .text_xs()
+                                .text_color(cx.theme().muted_foreground)
+                                .truncate()
+                                .child(author),
+                        )
+                    })
+                    .when(show_hash, |d| {
+                        d.child(
+                            div()
+                                .w(px(72.0))
+                                .flex_shrink_0()
+                                .text_xs()
+                                .text_color(cx.theme().primary)
+                                .child(short_hash),
+                        )
+                    })
+                    .when(show_date, |d| {
+                        d.child(
+                            div()
+                                .w(px(88.0))
+                                .flex_shrink_0()
+                                .text_xs()
+                                .text_color(cx.theme().muted_foreground)
+                                .text_right()
+                                .truncate()
+                                .child(date),
+                        )
+                    }),
             );
         }
 
