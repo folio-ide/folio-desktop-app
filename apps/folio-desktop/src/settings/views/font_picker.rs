@@ -134,7 +134,28 @@ impl FolioShell {
                     .text_color(cx.theme().foreground)
                     .cursor_pointer()
                     .hover(|style| style.bg(cx.theme().secondary))
-                    .child(div().truncate().child(SharedString::from(fam.clone())))
+                    .child(
+                        div()
+                            .h_flex()
+                            .items_center()
+                            .gap_2()
+                            .min_w_0()
+                            .flex_1()
+                            .child(
+                                div()
+                                    .font_family(SharedString::from(fam.clone()))
+                                    .text_sm()
+                                    .text_color(cx.theme().foreground)
+                                    .flex_shrink_0()
+                                    .child("Aa"),
+                            )
+                            .child(
+                                div()
+                                    .font_family(SharedString::from(fam.clone()))
+                                    .truncate()
+                                    .child(SharedString::from(fam.clone())),
+                            ),
+                    )
                     .children(selected.then(|| Icon::new(IconName::Check).xsmall()))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.apply_font_choice(Some(choice.clone()), cx);
@@ -143,7 +164,7 @@ impl FolioShell {
         }
 
         let metrics = crate::layout_metrics::LayoutMetrics::from_window(window);
-        let drop_w = (metrics.viewport_w * 0.25).clamp(240.0, 320.0);
+        let drop_w = (metrics.viewport_w * 0.28).clamp(260.0, 360.0);
         let drop_h = (metrics.viewport_h * 0.42).clamp(240.0, 360.0);
         let anchor = self
             .font_picker_anchor

@@ -153,7 +153,7 @@ pub fn render_pdf_studio<V: 'static>(
                                 .text_sm()
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(cx.theme().foreground)
-                                .child(labels.title.clone()),
+                                .child("Style Studio"),
                         ),
                 )
                 .child(
