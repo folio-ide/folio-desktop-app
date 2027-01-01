@@ -18,7 +18,7 @@ use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::base::motion::{Presence, Transition};
 use gpui_kit::component::diff::DiffMode;
-use gpui_kit::component::resizable::{h_resizable, resizable_panel};
+use gpui_kit::component::resizable::{h_resizable, resizable_panel, v_resizable};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::gpui::{
@@ -205,7 +205,10 @@ impl FolioShell {
                     .into_any_element()
             }
             GitSidebarTab::Graph => {
-                let graph = self.render_full_git_graph_view(cx).into_any_element();
+                let metrics = crate::layout_metrics::LayoutMetrics::from_window(window);
+                let avail_w =
+                    metrics.available_width(self.sidebar_open, self.agent_panel.open, 0.0, 320.0);
+                let stack_vertical = avail_w < 1040.0;
                 let detail = self.render_vcs_detail_if_active(cx);
                 let has_detail = detail.is_some();
                 let motion = cx.theme().motion_tokens().clone();
@@ -214,50 +217,106 @@ impl FolioShell {
                     .sample(window, cx);
                 let progress = sample.progress.clamp(0.0, 1.0);
                 let animating = sample.progress > 0.001 && sample.progress < 0.999;
-                let metrics = crate::layout_metrics::LayoutMetrics::from_window(window);
-                let target_w = (metrics.viewport_w * 0.36).clamp(380.0, 620.0);
+
+                let target_w = (avail_w * 0.40).clamp(380.0, 680.0);
+                let target_h = (metrics.viewport_h * 0.44).clamp(240.0, 460.0);
+                let graph_avail_w = if has_detail && !stack_vertical {
+                    (avail_w - target_w * progress).max(320.0)
+                } else {
+                    avail_w
+                };
+                let graph = self
+                    .render_full_git_graph_view_sized(graph_avail_w, cx)
+                    .into_any_element();
 
                 if animating {
-                    let detail_w = target_w * progress;
-                    let mut row = div()
-                        .size_full()
-                        .h_flex()
-                        .overflow_hidden()
-                        .child(div().flex_1().min_w_0().h_full().child(graph));
-                    if let Some(d) = detail {
-                        row = row.child(
-                            div()
-                                .w(px(detail_w))
-                                .flex_shrink_0()
-                                .h_full()
-                                .opacity(progress)
-                                .border_l_1()
-                                .border_color(cx.theme().border)
-                                .overflow_hidden()
-                                .child(d),
-                        );
+                    if stack_vertical {
+                        let detail_h = target_h * progress;
+                        let mut col = div()
+                            .size_full()
+                            .v_flex()
+                            .overflow_hidden()
+                            .child(div().flex_1().min_h_0().w_full().child(graph));
+                        if let Some(d) = detail {
+                            col = col.child(
+                                div()
+                                    .h(px(detail_h))
+                                    .flex_shrink_0()
+                                    .w_full()
+                                    .opacity(progress)
+                                    .border_t_1()
+                                    .border_color(cx.theme().border)
+                                    .overflow_hidden()
+                                    .child(d),
+                            );
+                        } else {
+                            col = col.child(
+                                div()
+                                    .h(px(detail_h))
+                                    .flex_shrink_0()
+                                    .w_full()
+                                    .bg(cx.theme().background)
+                                    .border_t_1()
+                                    .border_color(cx.theme().border.opacity(progress)),
+                            );
+                        }
+                        col.into_any_element()
                     } else {
-                        row = row.child(
-                            div()
-                                .w(px(detail_w))
-                                .flex_shrink_0()
-                                .h_full()
-                                .bg(cx.theme().background)
-                                .border_l_1()
-                                .border_color(cx.theme().border.opacity(progress)),
-                        );
+                        let detail_w = target_w * progress;
+                        let mut row = div()
+                            .size_full()
+                            .h_flex()
+                            .overflow_hidden()
+                            .child(div().flex_1().min_w_0().h_full().child(graph));
+                        if let Some(d) = detail {
+                            row = row.child(
+                                div()
+                                    .w(px(detail_w))
+                                    .flex_shrink_0()
+                                    .h_full()
+                                    .opacity(progress)
+                                    .border_l_1()
+                                    .border_color(cx.theme().border)
+                                    .overflow_hidden()
+                                    .child(d),
+                            );
+                        } else {
+                            row = row.child(
+                                div()
+                                    .w(px(detail_w))
+                                    .flex_shrink_0()
+                                    .h_full()
+                                    .bg(cx.theme().background)
+                                    .border_l_1()
+                                    .border_color(cx.theme().border.opacity(progress)),
+                            );
+                        }
+                        row.into_any_element()
                     }
-                    row.into_any_element()
                 } else if let Some(d) = detail {
-                    h_resizable("vcs-graph-split")
-                        .child(resizable_panel().child(graph))
-                        .child(
-                            resizable_panel()
-                                .size(px(target_w))
-                                .size_range(px(320.0)..px(820.0))
-                                .child(d),
-                        )
-                        .into_any_element()
+                    if stack_vertical {
+                        v_resizable("vcs-graph-vsplit")
+                            .child(resizable_panel().child(graph))
+                            .child(
+                                resizable_panel()
+                                    .size(px(target_h))
+                                    .size_range(px(180.0)..px((metrics.viewport_h * 0.7).max(260.0)))
+                                    .child(d),
+                            )
+                            .into_any_element()
+                    } else {
+                        let min_w = (avail_w * 0.28).max(320.0);
+                        let max_w = (avail_w * 0.62).max(min_w + 80.0);
+                        h_resizable("vcs-graph-split")
+                            .child(resizable_panel().child(graph))
+                            .child(
+                                resizable_panel()
+                                    .size(px(target_w))
+                                    .size_range(px(min_w)..px(max_w))
+                                    .child(d),
+                            )
+                            .into_any_element()
+                    }
                 } else {
                     graph
                 }
