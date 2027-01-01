@@ -6,8 +6,6 @@ use crate::shell::FolioShell;
 use crate::vcs::panel::{
     render_git_ref_badges, render_graph_lanes_sized,
 };
-use folio_settings::i18n::LocalizedMessage;
-use folio_settings::i18n::locales::keys;
 use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -19,115 +17,6 @@ use gpui_kit::gpui::{
 };
 
 impl FolioShell {
-    /// Renders the visual branch graph tree with lanes and ref badges.
-    #[expect(clippy::too_many_lines)]
-    pub(crate) fn render_git_graph_list(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        if self.commit_graph.is_empty() {
-            return div()
-                .text_sm()
-                .text_color(cx.theme().muted_foreground)
-                .child(self.t(&LocalizedMessage::new(keys::GIT_HISTORY_EMPTY)))
-                .into_any_element();
-        }
-
-        let mut list = div().v_flex().w_full().child(
-            div()
-                .w_full()
-                .h_flex()
-                .items_center()
-                .justify_between()
-                .pb_1()
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(format!("{} commits", self.commit_graph.len())),
-                )
-                .child(
-                    Button::new("open-full-git-graph")
-                        .ghost()
-                        .xsmall()
-                        .icon(IconName::Maximize)
-                        .label("Open Graph")
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.selected_commit = None;
-                            this.active_diff = None;
-                            this.git_graph_open = true;
-                            cx.notify();
-                        })),
-                ),
-        );
-        if let Some(uncommitted) = self.render_uncommitted_graph_section(14.0, 32.0, false, cx) {
-            list = list.child(uncommitted);
-        }
-        for row in &self.commit_graph {
-            let hash = row.commit.hash.clone();
-            let is_selected = self
-                .selected_commit
-                .as_ref()
-                .is_some_and(|d| d.summary.hash == hash);
-            let bg = if is_selected {
-                cx.theme().secondary
-            } else {
-                cx.theme().sidebar
-            };
-            let row_h = if row.commit.refs.is_empty() {
-                40.0
-            } else {
-                60.0
-            };
-            let lanes = render_graph_lanes_sized(row, row_h, 14.0, cx);
-            let subject: SharedString = row.commit.subject.clone().into();
-            let meta: SharedString =
-                format!("{} · {}", row.commit.author_name, row.commit.relative_date).into();
-            let row_id = ElementId::Name(format!("git-commit:{hash}").into());
-            let refs_strip = render_git_ref_badges(&row.commit.refs, 2, cx);
-
-            list = list.child(
-                div()
-                    .id(row_id)
-                    .w_full()
-                    .h(px(row_h))
-                    .h_flex()
-                    .items_center()
-                    .gap_2()
-                    .px_1()
-                    .bg(bg)
-                    .cursor_pointer()
-                    .hover(|style| style.bg(cx.theme().secondary))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.select_commit(&hash, cx);
-                    }))
-                    .child(lanes)
-                    .child(
-                        div()
-                            .v_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .justify_center()
-                            .overflow_hidden()
-                            .child(
-                                div()
-                                    .text_sm()
-                                    .text_color(cx.theme().foreground)
-                                    .truncate()
-                                    .child(subject),
-                            )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(cx.theme().muted_foreground)
-                                    .truncate()
-                                    .child(meta),
-                            )
-                            .children((!row.commit.refs.is_empty()).then_some(refs_strip)),
-                    ),
-            );
-        }
-
-        list.into_any_element()
-    }
-
     /// Renders a wide Zed-style Git Graph view in the center editor area.
     pub(crate) fn render_full_git_graph_view(&self, cx: &mut Context<Self>) -> impl IntoElement {
         self.render_full_git_graph_view_sized(1000.0, cx)
