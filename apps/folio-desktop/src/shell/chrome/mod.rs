@@ -185,18 +185,17 @@ impl FolioShell {
                                 .child(render_custom_window_controls(window, true, cx))
                         })
                         .child(
-                            Button::new("shell-home-chat")
+                            Button::new("shell-app-menu-button")
                                 .ghost()
                                 .xsmall()
-                                .icon(IconName::ArrowUp)
-                                .label("Chat")
-                                .tooltip("Volver al Chat Agent-First")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.update_active_project_snapshot();
-                                    this.editor_workspace_mode = false;
-                                    this.home_section = crate::shell::HomeSection::Compose;
-                                    cx.notify();
-                                })),
+                                .tooltip(app_name)
+                                .child(
+                                    gpui_kit::svg()
+                                        .path(crate::icons::FolioIcon::BrandMark.asset_path())
+                                        .size(px(16.0))
+                                        .text_color(cx.theme().foreground),
+                                )
+                                .on_click(cx.listener(Self::toggle_app_menu)),
                         )
                         .child(
                             Button::new("shell-toggle-sidebar")
@@ -205,13 +204,6 @@ impl FolioShell {
                                 .icon(IconName::PanelLeft)
                                 .tooltip(sidebar_tooltip)
                                 .on_click(cx.listener(Self::toggle_sidebar)),
-                        )
-                        .child(
-                            Button::new("shell-app-menu-button")
-                                .ghost()
-                                .xsmall()
-                                .label(app_name)
-                                .on_click(cx.listener(Self::toggle_app_menu)),
                         )
                         .child(
                             Button::new("titlebar-project-switcher")
@@ -243,7 +235,16 @@ impl FolioShell {
         )
     }
 
-    fn render_title_bar_branch_switcher(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+    pub(crate) fn return_to_home(&mut self, cx: &mut Context<Self>) {
+        self.hide_team_webview(cx);
+        self.update_active_project_snapshot();
+        self.editor_workspace_mode = false;
+        self.app_menu_open = false;
+        self.home_section = crate::shell::HomeSection::Compose;
+        cx.notify();
+    }
+
+    pub(crate) fn render_title_bar_branch_switcher(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let branch_name = self.git_branch.as_deref()?.to_owned();
         let pending_changes = self.git_change_count();
         let switch_label = self.t(&LocalizedMessage::new(keys::GIT_BRANCH_SWITCH));

@@ -130,6 +130,13 @@ impl FolioShell {
 
         let footer_menu = SidebarMenu::new()
             .child(
+                SidebarMenuItem::new(self.t(&LocalizedMessage::new(keys::HOME_NAV_HOME)))
+                    .icon(Icon::new(LucideIcon::House))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.return_to_home(cx);
+                    })),
+            )
+            .child(
                 SidebarMenuItem::new(self.t(&LocalizedMessage::new(keys::IDE_SIDEBAR_ISSUES)))
                     .icon(Icon::new(LucideIcon::TriangleAlert))
                     .active(self.diagnostics_open)
