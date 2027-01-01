@@ -5,7 +5,6 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use folio_authoring::engines::pdf_rasterizer::TempPdfFile;
 use folio_kernel::{DocumentId, PreviewPage, RenderedContent};
 use gpui_kit::component::input::InputState;
 use gpui_kit::gpui::UniformListScrollHandle;
@@ -34,12 +33,12 @@ pub enum PreviewContent {
     Markdown(Arc<[MarkdownSegment]>),
     /// Compiled SVG/PNG pages produced by a document engine.
     Pages(Vec<PreviewRenderedPage>),
-    /// Compiled PDF retained on disk for lazy on-demand single-page rasterization.
+    /// Compiled PDF retained in memory for lazy on-demand single-page rasterization.
     LazyPdf {
         /// Owning document identifier.
         doc_id: DocumentId,
-        /// Temporary compiled PDF handle cleaned up on drop.
-        pdf: Arc<TempPdfFile>,
+        /// Compiled PDF bytes retained in memory for native `hayro` rasterization.
+        pdf_bytes: Arc<Vec<u8>>,
         /// Total number of pages in the PDF.
         page_count: usize,
         /// Page width in typographic points.
