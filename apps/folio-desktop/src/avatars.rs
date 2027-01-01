@@ -182,6 +182,89 @@ fn looks_like_svg(bytes: &[u8]) -> bool {
         || (trimmed.starts_with("<!--") && trimmed.contains("<svg"))
 }
 
+fn remote_image_cache_path(url: &str) -> Option<PathBuf> {
+    let digest = Sha256::digest(url.as_bytes());
+    let mut hex = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        let _ = write!(hex, "{byte:02x}");
+    }
+    dirs::cache_dir().map(|base| base.join("folio").join("images").join(format!("{hex}.img")))
+}
+
+fn parse_svg_number(raw: &str) -> Option<f32> {
+    let cleaned = raw
+        .trim()
+        .trim_end_matches("px")
+        .trim_end_matches("pt")
+        .trim();
+    let val = cleaned.parse::<f32>().ok()?;
+    (val.is_finite() && val > 0.0).then_some(val)
+}
+
+fn parse_svg_attr(tag: &str, name: &str) -> Option<String> {
+    let lower = tag.to_ascii_lowercase();
+    let needle = format!("{name}=");
+    let mut search_from = 0;
+    while let Some(pos) = lower[search_from..].find(&needle) {
+        let abs = search_from + pos;
+        let prev = lower[..abs].chars().next_back();
+        if prev.is_some_and(|c| c.is_ascii_alphanumeric() || c == '-') {
+            search_from = abs + needle.len();
+            continue;
+        }
+        let rest = tag[abs + needle.len()..].trim_start();
+        let (quote, after) = if let Some(s) = rest.strip_prefix('"') {
+            ('"', s)
+        } else if let Some(s) = rest.strip_prefix('\'') {
+            ('\'', s)
+        } else {
+            return None;
+        };
+        let end = after.find(quote)?;
+        return Some(after[..end].to_owned());
+    }
+    None
+}
+
+fn parse_svg_dimensions(bytes: &[u8]) -> Option<(f32, f32)> {
+    let text = std::str::from_utf8(&bytes[..bytes.len().min(4096)]).ok()?;
+    let svg_start = text.find("<svg")?;
+    let svg_rest = &text[svg_start..];
+    let svg_end = svg_rest.find('>')?;
+    let tag = &svg_rest[..svg_end];
+
+    if let Some(vb) = parse_svg_attr(tag, "viewbox") {
+        let parts: Vec<f32> = vb
+            .split(|c: char| c.is_whitespace() || c == ',')
+            .filter(|p| !p.is_empty())
+            .filter_map(|p| p.parse::<f32>().ok())
+            .collect();
+        if parts.len() == 4 && parts[2] > 0.0 && parts[3] > 0.0 {
+            return Some((parts[2], parts[3]));
+        }
+    }
+
+    let w = parse_svg_attr(tag, "width").and_then(|s| parse_svg_number(&s))?;
+    let h = parse_svg_attr(tag, "height").and_then(|s| parse_svg_number(&s))?;
+    Some((w, h))
+}
+
+/// Returns the natural `(width, height)` of a disk-cached remote image (SVG or raster).
+#[must_use]
+pub fn cached_remote_image_dimensions(url: &str) -> Option<(f32, f32)> {
+    let path = remote_image_cache_path(url)?;
+    let bytes = fs::read(path).ok()?;
+    if looks_like_svg(&bytes) {
+        return parse_svg_dimensions(&bytes);
+    }
+    let size = imagesize::blob_size(&bytes).ok()?;
+    if size.width > 0 && size.height > 0 {
+        Some((size.width as f32, size.height as f32))
+    } else {
+        None
+    }
+}
+
 fn cache_path_for_email(email: &str) -> Option<PathBuf> {
     let base = dirs::cache_dir()?;
     let hash = email_sha256_hex(email);
@@ -194,16 +277,10 @@ fn cache_path_for_email(email: &str) -> Option<PathBuf> {
 
 /// Fetches a remote image URL with disk caching under `~/.cache/folio/images/`.
 ///
-/// Intended to run on a background thread; supports PNG, JPEG, WebP, and GIF.
+/// Intended to run on a background thread; supports PNG, JPEG, WebP, GIF, and SVG.
 #[must_use]
 pub fn fetch_remote_image_cached(url: &str) -> Option<Arc<Image>> {
-    let digest = Sha256::digest(url.as_bytes());
-    let mut hex = String::with_capacity(digest.len() * 2);
-    for byte in digest {
-        let _ = write!(hex, "{byte:02x}");
-    }
-    let cache_path =
-        dirs::cache_dir().map(|base| base.join("folio").join("images").join(format!("{hex}.img")));
+    let cache_path = remote_image_cache_path(url);
     let stale_fallback = if let Some(ref path) = cache_path {
         let (cached, is_fresh) = read_fresh_cached_image(path);
         if is_fresh && cached.is_some() {

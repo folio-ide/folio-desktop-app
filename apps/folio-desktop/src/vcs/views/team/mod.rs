@@ -89,7 +89,12 @@ impl FolioShell {
             .transition(Transition::new(motion.duration_fast).easing(motion.easing_move))
             .sample(window, cx);
         let progress = sample.progress.clamp(0.0, 1.0);
-        let drawer = self.render_team_profile_drawer(&selected, window, cx);
+        let drawer_w = if stack_vertical {
+            avail_w
+        } else {
+            (avail_w - 360.0).max(360.0)
+        };
+        let drawer = self.render_team_profile_drawer(&selected, drawer_w, window, cx);
         let animated_drawer = div().size_full().min_w_0().min_h_0().opacity(progress).child(drawer);
 
         if stack_vertical {

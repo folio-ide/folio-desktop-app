@@ -13,11 +13,11 @@ use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _};
 use gpui_kit::gpui::{
     AnyElement, Context, ElementId, FontWeight, InteractiveElement as _, IntoElement as _,
     ObjectFit, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _,
-    StyledImage as _, Window, div, img, relative,
+    StyledImage as _, Window, div, img, px,
 };
 
 use super::render_avatar_circle;
-use crate::avatars::{AvatarEntry, normalize_email};
+use crate::avatars::{AvatarEntry, cached_remote_image_dimensions, normalize_email};
 use crate::shell::FolioShell;
 use crate::vcs::profiles::{
     CollaboratorSummary, GithubProfile, ProfileBlock, ProfileEntry, ProfileImage,
@@ -29,6 +29,7 @@ impl FolioShell {
     pub(super) fn render_team_profile_drawer(
         &self,
         member: &CollaboratorSummary,
+        drawer_w: f32,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -177,7 +178,7 @@ impl FolioShell {
             }))
             .child(self.render_profile_meta_row(member, loaded_profile, commits_label, cx));
 
-        let readme_area = self.render_profile_readme_body(profile_entry, window, cx);
+        let readme_area = self.render_profile_readme_body(profile_entry, drawer_w, window, cx);
 
         div()
             .size_full()
@@ -255,6 +256,7 @@ impl FolioShell {
     fn render_profile_readme_body(
         &self,
         entry: Option<&ProfileEntry>,
+        drawer_w: f32,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -293,7 +295,7 @@ impl FolioShell {
                         .into_any_element();
                 }
 
-                self.render_native_profile_readme(markdown, &profile.login, window, cx)
+                self.render_native_profile_readme(markdown, &profile.login, drawer_w, window, cx)
             }
             Some(ProfileEntry::Missing) | None => div()
                 .flex_1()
@@ -312,11 +314,13 @@ impl FolioShell {
         &self,
         markdown: &str,
         login: &str,
+        drawer_w: f32,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let is_dark = cx.theme().mode.is_dark();
         let blocks = parse_profile_readme_blocks(markdown, login, is_dark);
+        let content_w = (drawer_w - 36.0).clamp(260.0, 920.0);
 
         let mut pending_urls = Vec::new();
         for block in &blocks {
@@ -339,17 +343,42 @@ impl FolioShell {
             });
         }
 
-        let mut content = div().v_flex().gap_2p5().w_full().p_4();
+        let mut content = div()
+            .v_flex()
+            .items_center()
+            .gap_3()
+            .w_full()
+            .p_4();
         for (idx, block) in blocks.into_iter().enumerate() {
             match block {
                 ProfileBlock::ImageRow { centered, images } => {
-                    let mut row = div().w_full().h_flex().flex_wrap().items_center().gap_1p5();
-                    if centered {
-                        row = row.justify_center();
+                    let frac_sum: f32 = images.iter().filter_map(|i| i.width_fraction).sum();
+                    let all_have_frac = images.iter().all(|i| i.width_fraction.is_some());
+                    let is_flush_strip = all_have_frac && images.len() > 2 && frac_sum >= 0.96;
+                    let is_pair_row = all_have_frac && images.len() == 2 && frac_sum <= 1.0;
+
+                    let mut row = div()
+                        .w(px(content_w))
+                        .flex_shrink_0()
+                        .h_flex()
+                        .items_center();
+
+                    if is_flush_strip {
+                        row = row.gap_0();
+                    } else if is_pair_row {
+                        row = row.justify_between();
+                    } else {
+                        row = row.flex_wrap().gap_1p5();
+                        if centered {
+                            row = row.justify_center();
+                        }
                     }
+
                     for (img_idx, item) in images.into_iter().enumerate() {
                         row = row.child(self.render_profile_image(
                             item,
+                            content_w,
+                            is_flush_strip,
                             format!("team-img:{idx}:{img_idx}"),
                             cx,
                         ));
@@ -358,7 +387,8 @@ impl FolioShell {
                 }
                 ProfileBlock::Heading { level, text } => {
                     let mut heading = div()
-                        .w_full()
+                        .w(px(content_w))
+                        .flex_shrink_0()
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(cx.theme().foreground);
                     heading = match level {
@@ -369,14 +399,24 @@ impl FolioShell {
                     content = content.child(heading.child(text));
                 }
                 ProfileBlock::Paragraph { centered, text } => {
-                    let mut p = div().w_full().text_sm().text_color(cx.theme().foreground);
+                    let mut p = div()
+                        .w(px(content_w))
+                        .flex_shrink_0()
+                        .text_sm()
+                        .text_color(cx.theme().foreground);
                     if centered {
                         p = p.flex().justify_center();
                     }
                     content = content.child(p.child(text));
                 }
                 ProfileBlock::Rule => {
-                    content = content.child(div().w_full().h_px().bg(cx.theme().border));
+                    content = content.child(
+                        div()
+                            .w(px(content_w))
+                            .flex_shrink_0()
+                            .h_px()
+                            .bg(cx.theme().border),
+                    );
                 }
             }
         }
@@ -385,6 +425,7 @@ impl FolioShell {
             .id("team-native-readme-scroll")
             .flex_1()
             .min_h_0()
+            .w_full()
             .overflow_y_scrollbar()
             .child(content)
             .into_any_element()
@@ -393,6 +434,8 @@ impl FolioShell {
     fn render_profile_image(
         &self,
         item: ProfileImage,
+        content_w: f32,
+        is_flush_strip: bool,
         id_str: String,
         cx: &Context<Self>,
     ) -> AnyElement {
@@ -404,34 +447,62 @@ impl FolioShell {
                 AvatarEntry::Loading | AvatarEntry::Missing => None,
             });
 
-        let inner: AnyElement = if let Some(image) = cached {
-            img(image)
-                .w_full()
-                .object_fit(ObjectFit::Contain)
-                .into_any_element()
-        } else if !item.alt.trim().is_empty() {
-            div()
-                .px_2p5()
-                .py_1()
-                .rounded(cx.theme().radius)
-                .bg(cx.theme().secondary)
-                .text_xs()
-                .text_color(cx.theme().muted_foreground)
-                .child(item.alt)
-                .into_any_element()
-        } else {
+        let Some(image) = cached else {
+            if !item.alt.trim().is_empty() {
+                return div()
+                    .px_2p5()
+                    .py_1()
+                    .rounded(cx.theme().radius)
+                    .bg(cx.theme().secondary)
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(item.alt)
+                    .into_any_element();
+            }
             return div().into_any_element();
         };
 
-        let mut wrapper = div().id(ElementId::Name(id_str.into())).min_w_0();
-        if let Some(frac) = item.width_fraction {
-            wrapper = wrapper.w(relative(frac));
+        let dims = cached_remote_image_dimensions(&item.url);
+        let (target_w, target_h) = match (item.width_fraction, dims) {
+            (Some(frac), Some((nat_w, nat_h))) => {
+                let w = (content_w * frac).floor().max(16.0);
+                let h = (w * (nat_h / nat_w)).max(16.0);
+                (Some(w), Some(h))
+            }
+            (None, Some((nat_w, nat_h))) => {
+                let w = nat_w.min(content_w).max(16.0);
+                let h = (w * (nat_h / nat_w)).max(16.0);
+                (Some(w), Some(h))
+            }
+            (Some(frac), None) => {
+                let w = (content_w * frac).floor().max(16.0);
+                (Some(w), None)
+            }
+            (None, None) => (None, None),
+        };
+
+        let mut picture = img(image).object_fit(ObjectFit::Contain);
+        if let Some(w) = target_w {
+            picture = picture.w(px(w));
+        }
+        if let Some(h) = target_h {
+            picture = picture.h(px(h));
+        }
+
+        let mut wrapper = div().id(ElementId::Name(id_str.into())).flex_shrink_0();
+        if let Some(w) = target_w {
+            wrapper = wrapper.w(px(w));
+        }
+        if let Some(h) = target_h {
+            wrapper = wrapper.h(px(h));
+        } else if is_flush_strip {
+            wrapper = wrapper.h(px(40.0));
         }
         if let Some(url) = item.link {
             wrapper = wrapper.cursor_pointer().on_click(move |_, _, cx| {
                 cx.open_url(&url);
             });
         }
-        wrapper.child(inner).into_any_element()
+        wrapper.child(picture).into_any_element()
     }
 }
