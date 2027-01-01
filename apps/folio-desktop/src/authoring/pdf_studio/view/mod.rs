@@ -36,6 +36,8 @@ pub fn render_pdf_studio<V: 'static>(
     avail_w: f32,
     viewport_h: f32,
     on_close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    on_apply_changes: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    on_discard_changes: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     on_export: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     on_select_tab: impl Fn(PdfStudioTab, &mut Window, &mut App) + 'static,
     on_cycle_paper: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
@@ -242,6 +244,60 @@ pub fn render_pdf_studio<V: 'static>(
                 .child(Tab::new().label(labels.section_design.clone())),
         );
 
+    let draft_bar = state.has_unsaved_changes.then(|| {
+        div()
+            .w_full()
+            .px_4()
+            .py_2()
+            .h_flex()
+            .items_center()
+            .justify_between()
+            .gap_3()
+            .border_b_1()
+            .border_color(cx.theme().primary.opacity(0.35))
+            .bg(cx.theme().primary.opacity(0.10))
+            .child(
+                div()
+                    .h_flex()
+                    .items_center()
+                    .gap_2()
+                    .child(
+                        div()
+                            .w(px(7.0))
+                            .h(px(7.0))
+                            .rounded_full()
+                            .bg(cx.theme().primary),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(cx.theme().foreground)
+                            .child("Unsaved style changes (preview only)"),
+                    ),
+            )
+            .child(
+                div()
+                    .h_flex()
+                    .items_center()
+                    .gap_1p5()
+                    .child(
+                        Button::new("style-studio-discard")
+                            .outline()
+                            .xsmall()
+                            .label("Discard")
+                            .on_click(on_discard_changes),
+                    )
+                    .child(
+                        Button::new("style-studio-apply")
+                            .primary()
+                            .xsmall()
+                            .label("Apply changes")
+                            .on_click(on_apply_changes),
+                    ),
+            )
+    });
+
     let design_workspace = div()
         .id("style-studio-workspace-scroll")
         .size_full()
@@ -349,6 +405,7 @@ pub fn render_pdf_studio<V: 'static>(
         .overflow_hidden()
         .bg(cx.theme().background)
         .child(header)
+        .children(draft_bar)
         .child(div().flex_1().min_h_0().w_full().overflow_hidden().child(body))
         .children(color_popover)
         .children(design_hover_popover)

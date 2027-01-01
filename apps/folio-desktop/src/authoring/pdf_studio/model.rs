@@ -111,8 +111,12 @@ pub struct PdfStudioState {
     pub color_picker_target: Option<PdfColorTarget>,
     /// Ordered workspace documents.
     pub entries: Vec<PdfBundleEntry>,
-    /// Layout and paper options.
+    /// Layout and paper options (draft while editing in Style Studio).
     pub config: PdfBundleConfig,
+    /// Last persisted snapshot of `config`, restored on Discard or Close without Apply.
+    pub saved_config: Option<PdfBundleConfig>,
+    /// Whether `config` has unconfirmed draft changes not yet written to `style.typ`.
+    pub has_unsaved_changes: bool,
     /// Workspace-relative path to the active `style.typ` template, if discovered.
     pub style_template: Option<PathBuf>,
     /// Detected capabilities inside `style_template` (controls which UI sections appear).

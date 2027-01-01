@@ -102,6 +102,8 @@ impl FolioShell {
         self.diagrams.open = false;
         self.project_settings_open = false;
         self.pdf_studio.open = true;
+        self.pdf_studio.saved_config = Some(self.pdf_studio.config.clone());
+        self.pdf_studio.has_unsaved_changes = false;
         self.pdf_studio.status_note = None;
         self.settings_open = false;
         self.app_menu_open = false;
@@ -326,7 +328,41 @@ impl FolioShell {
         config
     }
 
+    /// Commits pending Style Studio draft changes permanently to `templates/style.typ`.
+    pub(crate) fn apply_style_studio_changes(
+        &mut self,
+        _: &ClickEvent,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.persist_pdf_studio();
+        self.pdf_studio.saved_config = Some(self.pdf_studio.config.clone());
+        self.pdf_studio.has_unsaved_changes = false;
+        cx.notify();
+    }
+
+    /// Discards pending Style Studio draft changes and snaps preview back to the saved style.
+    pub(crate) fn discard_style_studio_changes(
+        &mut self,
+        _: &ClickEvent,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(saved) = self.pdf_studio.saved_config.clone() {
+            self.pdf_studio.config = saved;
+        }
+        self.pdf_studio.has_unsaved_changes = false;
+        self.recompile_pdf_studio(cx);
+        cx.notify();
+    }
+
     pub(crate) fn close_pdf_studio(&mut self, _: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.pdf_studio.has_unsaved_changes
+            && let Some(saved) = self.pdf_studio.saved_config.clone()
+        {
+            self.pdf_studio.config = saved;
+            self.pdf_studio.has_unsaved_changes = false;
+        }
         self.pdf_studio.open = false;
         let paths_to_sync: Vec<PathBuf> = [
             self.pdf_studio.style_template.clone(),

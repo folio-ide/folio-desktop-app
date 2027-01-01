@@ -321,6 +321,8 @@ impl FolioShell {
                 avail_w,
                 metrics.viewport_h,
                 cx.listener(Self::close_pdf_studio),
+                cx.listener(Self::apply_style_studio_changes),
+                cx.listener(Self::discard_style_studio_changes),
                 cx.listener(Self::export_pdf_studio),
                 move |tab: PdfStudioTab, _, app| {
                     entity_for_tab.update(app, |this, cx| {

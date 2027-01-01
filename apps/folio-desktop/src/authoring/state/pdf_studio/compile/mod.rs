@@ -71,7 +71,11 @@ impl FolioShell {
 
     #[expect(clippy::too_many_lines)]
     pub(crate) fn recompile_pdf_studio(&mut self, cx: &mut Context<Self>) {
-        self.persist_pdf_studio();
+        self.pdf_studio.has_unsaved_changes = self
+            .pdf_studio
+            .saved_config
+            .as_ref()
+            .is_some_and(|saved| saved != &self.pdf_studio.config);
         self.pdf_studio.generation += 1;
         let generation = self.pdf_studio.generation;
 
