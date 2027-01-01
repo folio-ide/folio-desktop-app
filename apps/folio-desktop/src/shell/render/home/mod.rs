@@ -172,7 +172,9 @@ impl FolioShell {
             HomeSection::Projects => self
                 .render_home_projects(metrics.page_content_max_width(), cx)
                 .into_any_element(),
-            HomeSection::NewProject => self.render_home_new_project(cx).into_any_element(),
+            HomeSection::NewProject => self
+                .render_home_new_project(metrics.modal_max_width(), cx)
+                .into_any_element(),
             HomeSection::ConvertFolder => {
                 self.render_home_convert_folder(window, cx).into_any_element()
             }

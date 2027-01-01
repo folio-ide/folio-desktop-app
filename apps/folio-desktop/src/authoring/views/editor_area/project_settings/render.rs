@@ -64,9 +64,10 @@ impl FolioShell {
     #[expect(clippy::too_many_lines)]
     pub(in crate::authoring::views) fn render_project_settings(
         &self,
-        _window: &Window,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let metrics = crate::layout_metrics::LayoutMetrics::from_window(window);
         let breadcrumb = format!(
             "{} > {}",
             self.t(&LocalizedMessage::new(keys::IDE_NAV_PROJECT_SETTINGS)),
@@ -380,7 +381,7 @@ impl FolioShell {
             .child(
                 div()
                     .w_full()
-                    .max_w(px(860.0))
+                    .max_w(px(metrics.page_content_max_width()))
                     .mx_auto()
                     .v_flex()
                     .gap_5()
