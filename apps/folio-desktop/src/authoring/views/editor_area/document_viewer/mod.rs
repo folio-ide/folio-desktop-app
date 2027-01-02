@@ -93,7 +93,7 @@ impl FolioShell {
         let rail_sample = Presence::new("doc-viewer-rail-motion", self.doc_viewer.rail_open)
             .transition(
                 Transition::new(motion.duration_fast)
-                    .easing(motion.easing_move)
+                    .easing(motion.easing_move.clone())
                     .reduced_motion(ReducedMotion::Finish),
             )
             .sample(window, cx);
@@ -101,8 +101,26 @@ impl FolioShell {
         let show_rail = self.doc_viewer.rail_open || rail_progress > 0.001;
 
         let subbar = self.render_doc_viewer_subbar(cx);
-        let floating_hud = (total_pages > 0)
-            .then(|| self.render_doc_viewer_floating_hud(current_page, total_pages, cx));
+        let hud_sample = Presence::new("doc-viewer-hud-motion", total_pages > 0)
+            .transition(
+                Transition::new(motion.duration_fast)
+                    .easing(motion.easing_move.clone())
+                    .reduced_motion(ReducedMotion::Finish),
+            )
+            .sample(window, cx);
+        let hud_progress = hud_sample.progress.clamp(0.0, 1.0);
+        let floating_hud = (total_pages > 0 || hud_progress > 0.001).then(|| {
+            let offset_y = (1.0 - hud_progress) * 16.0;
+            div()
+                .absolute()
+                .bottom(px(18.0 - offset_y))
+                .left_0()
+                .right_0()
+                .opacity(hud_progress)
+                .flex()
+                .justify_center()
+                .child(self.render_doc_viewer_floating_hud(current_page, total_pages, cx))
+        });
         let recompiling_bar = (self.pdf_studio.compiling && total_pages > 0).then(|| {
             Progress::new("doc-viewer-recompiling")
                 .xsmall()
@@ -113,7 +131,11 @@ impl FolioShell {
             let err_title = self.t(&LocalizedMessage::new(keys::IDE_COMPILATION_ERROR));
             render_doc_viewer_error(err_title, err, cx)
         } else if self.pdf_studio.compiling && total_pages == 0 {
-            self.render_doc_viewer_compiling_skeleton(dynamic_rail_w, cols, sheet_w, sheet_h, cx)
+            crate::shell::render::home::motion::section_fade_in(
+                "doc-viewer-loading-skeleton",
+                self.render_doc_viewer_compiling_skeleton(dynamic_rail_w, cols, sheet_w, sheet_h, cx),
+            )
+            .into_any_element()
         } else if total_pages == 0 {
             div()
                 .size_full()
@@ -372,14 +394,7 @@ impl FolioShell {
                     })),
             );
 
-        div()
-            .absolute()
-            .bottom(px(18.0))
-            .left_0()
-            .right_0()
-            .flex()
-            .justify_center()
-            .child(pill)
+        pill
     }
 }
 
