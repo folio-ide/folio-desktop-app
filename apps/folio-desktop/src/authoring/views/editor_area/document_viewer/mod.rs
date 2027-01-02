@@ -100,7 +100,9 @@ impl FolioShell {
         let rail_progress = rail_sample.progress.clamp(0.0, 1.0);
         let show_rail = self.doc_viewer.rail_open || rail_progress > 0.001;
 
-        let subbar = self.render_doc_viewer_subbar(current_page, total_pages, cx);
+        let subbar = self.render_doc_viewer_subbar(cx);
+        let floating_hud = (total_pages > 0)
+            .then(|| self.render_doc_viewer_floating_hud(current_page, total_pages, cx));
         let recompiling_bar = (self.pdf_studio.compiling && total_pages > 0).then(|| {
             Progress::new("doc-viewer-recompiling")
                 .xsmall()
@@ -111,7 +113,7 @@ impl FolioShell {
             let err_title = self.t(&LocalizedMessage::new(keys::IDE_COMPILATION_ERROR));
             render_doc_viewer_error(err_title, err, cx)
         } else if self.pdf_studio.compiling && total_pages == 0 {
-            self.render_doc_viewer_compiling_skeleton(cols, sheet_w, sheet_h, cx)
+            self.render_doc_viewer_compiling_skeleton(dynamic_rail_w, cols, sheet_w, sheet_h, cx)
         } else if total_pages == 0 {
             div()
                 .size_full()
@@ -164,12 +166,21 @@ impl FolioShell {
 
         div()
             .size_full()
+            .relative()
             .v_flex()
             .bg(cx.theme().background)
             .overflow_hidden()
             .child(subbar)
             .children(recompiling_bar)
-            .child(div().flex_1().min_h_0().w_full().child(body))
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .child(body)
+                    .children(floating_hud),
+            )
             .into_any_element()
     }
 
@@ -213,22 +224,9 @@ impl FolioShell {
         }
     }
 
-    fn render_doc_viewer_subbar(
-        &self,
-        current_page: usize,
-        total_pages: usize,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement + use<> {
+    fn render_doc_viewer_subbar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let chapter_lbl = self.t(&LocalizedMessage::new(keys::IDE_PREVIEW_SCOPE_CHAPTER));
         let doc_lbl = self.t(&LocalizedMessage::new(keys::IDE_PREVIEW_SCOPE_DOCUMENT));
-        let page_lbl = (total_pages > 0).then(|| {
-            self.t(
-                &LocalizedMessage::new(keys::IDE_PREVIEW_PAGE_OF)
-                    .with_arg("current", current_page.to_string())
-                    .with_arg("total", total_pages.to_string()),
-            )
-        });
-        let zoom_pct = self.doc_viewer.zoom_pct.clamp(40, 200);
 
         let scope_toggle = TabBar::new("doc-viewer-scope-tabs")
             .pill()
@@ -260,99 +258,6 @@ impl FolioShell {
             )
             .child(scope_toggle);
 
-        let can_prev = total_pages > 0 && current_page > 1;
-        let can_next = total_pages > 0 && current_page < total_pages;
-        let right_controls = div()
-            .h_flex()
-            .items_center()
-            .gap_2()
-            .children((total_pages > 0).then(|| {
-                div()
-                    .h_flex()
-                    .items_center()
-                    .gap_0p5()
-                    .child(
-                        Button::new("doc-viewer-prev-page")
-                            .ghost()
-                            .xsmall()
-                            .disabled(!can_prev)
-                            .icon(LucideIcon::ChevronLeft)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                let target = this.doc_viewer.active_page.saturating_sub(1);
-                                this.doc_viewer.active_page = target;
-                                this.doc_viewer
-                                    .scroll
-                                    .scroll_to_item(target, gpui_kit::gpui::ScrollStrategy::Top);
-                                cx.notify();
-                            })),
-                    )
-                    .children(page_lbl.map(|lbl| {
-                        div()
-                            .px_1()
-                            .text_xs()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(lbl)
-                    }))
-                    .child(
-                        Button::new("doc-viewer-next-page")
-                            .ghost()
-                            .xsmall()
-                            .disabled(!can_next)
-                            .icon(LucideIcon::ChevronRight)
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                let target =
-                                    (this.doc_viewer.active_page + 1).min(total_pages - 1);
-                                this.doc_viewer.active_page = target;
-                                this.doc_viewer
-                                    .scroll
-                                    .scroll_to_item(target, gpui_kit::gpui::ScrollStrategy::Top);
-                                cx.notify();
-                            })),
-                    )
-            }))
-            .child(
-                div()
-                    .h_flex()
-                    .items_center()
-                    .gap_0p5()
-                    .child(
-                        Button::new("doc-viewer-zoom-out")
-                            .ghost()
-                            .xsmall()
-                            .disabled(zoom_pct <= 40)
-                            .icon(LucideIcon::Minus)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.doc_viewer.zoom_pct =
-                                    this.doc_viewer.zoom_pct.saturating_sub(12).max(40);
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        Button::new("doc-viewer-zoom-reset")
-                            .ghost()
-                            .xsmall()
-                            .label(format!("{zoom_pct}%"))
-                            .tooltip("Reset zoom (Fit)")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.doc_viewer.zoom_pct =
-                                    if this.doc_viewer.zoom_pct == 100 { 72 } else { 100 };
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        Button::new("doc-viewer-zoom-in")
-                            .ghost()
-                            .xsmall()
-                            .disabled(zoom_pct >= 200)
-                            .icon(LucideIcon::Plus)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.doc_viewer.zoom_pct =
-                                    (this.doc_viewer.zoom_pct + 12).min(200);
-                                cx.notify();
-                            })),
-                    ),
-            );
-
         div()
             .w_full()
             .h(px(36.0))
@@ -364,7 +269,117 @@ impl FolioShell {
             .items_center()
             .justify_between()
             .child(left_controls)
-            .child(right_controls)
+    }
+
+    fn render_doc_viewer_floating_hud(
+        &self,
+        current_page: usize,
+        total_pages: usize,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let page_lbl = self.t(
+            &LocalizedMessage::new(keys::IDE_PREVIEW_PAGE_OF)
+                .with_arg("current", current_page.to_string())
+                .with_arg("total", total_pages.to_string()),
+        );
+        let zoom_pct = self.doc_viewer.zoom_pct.clamp(40, 200);
+        let can_prev = current_page > 1;
+        let can_next = current_page < total_pages;
+
+        let pill = div()
+            .h_flex()
+            .items_center()
+            .gap_1p5()
+            .px_2p5()
+            .py_1()
+            .rounded_full()
+            .border_1()
+            .border_color(cx.theme().border)
+            .bg(cx.theme().popover.opacity(0.95))
+            .shadow_xl()
+            .child(
+                Button::new("doc-viewer-prev-page")
+                    .ghost()
+                    .xsmall()
+                    .disabled(!can_prev)
+                    .icon(LucideIcon::ChevronLeft)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        let target = this.doc_viewer.active_page.saturating_sub(1);
+                        this.doc_viewer.active_page = target;
+                        this.doc_viewer
+                            .scroll
+                            .scroll_to_item(target, gpui_kit::gpui::ScrollStrategy::Top);
+                        cx.notify();
+                    })),
+            )
+            .child(
+                div()
+                    .px_1()
+                    .text_xs()
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(cx.theme().foreground)
+                    .child(page_lbl),
+            )
+            .child(
+                Button::new("doc-viewer-next-page")
+                    .ghost()
+                    .xsmall()
+                    .disabled(!can_next)
+                    .icon(LucideIcon::ChevronRight)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        let target = (this.doc_viewer.active_page + 1).min(total_pages - 1);
+                        this.doc_viewer.active_page = target;
+                        this.doc_viewer
+                            .scroll
+                            .scroll_to_item(target, gpui_kit::gpui::ScrollStrategy::Top);
+                        cx.notify();
+                    })),
+            )
+            .child(div().w_px().h(px(14.0)).mx_1().bg(cx.theme().border))
+            .child(
+                Button::new("doc-viewer-zoom-out")
+                    .ghost()
+                    .xsmall()
+                    .disabled(zoom_pct <= 40)
+                    .icon(LucideIcon::Minus)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.doc_viewer.zoom_pct =
+                            this.doc_viewer.zoom_pct.saturating_sub(12).max(40);
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Button::new("doc-viewer-zoom-reset")
+                    .ghost()
+                    .xsmall()
+                    .label(format!("{zoom_pct}%"))
+                    .tooltip("Reset zoom (Fit)")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.doc_viewer.zoom_pct =
+                            if this.doc_viewer.zoom_pct == 100 { 72 } else { 100 };
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Button::new("doc-viewer-zoom-in")
+                    .ghost()
+                    .xsmall()
+                    .disabled(zoom_pct >= 200)
+                    .icon(LucideIcon::Plus)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.doc_viewer.zoom_pct = (this.doc_viewer.zoom_pct + 12).min(200);
+                        cx.notify();
+                    })),
+            );
+
+        div()
+            .absolute()
+            .bottom(px(18.0))
+            .left_0()
+            .right_0()
+            .flex()
+            .justify_center()
+            .child(pill)
     }
 }
 

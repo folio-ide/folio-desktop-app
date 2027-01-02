@@ -11,6 +11,7 @@ use std::sync::Arc;
 impl FolioShell {
     pub(super) fn render_doc_viewer_compiling_skeleton(
         &self,
+        rail_w: f32,
         cols: usize,
         sheet_w: f32,
         sheet_h: f32,
@@ -31,11 +32,11 @@ impl FolioShell {
                     .w(px(sheet_w))
                     .h(px(sheet_h))
                     .flex_shrink_0()
-                    .rounded(px(2.0))
+                    .rounded(px(4.0))
                     .border_1()
                     .border_color(cx.theme().border)
-                    .bg(cx.theme().popover)
-                    .shadow_md()
+                    .bg(cx.theme().background)
+                    .shadow_lg()
                     .overflow_hidden()
                     .child(render_sheet_skeleton(cx)),
             );
@@ -45,10 +46,20 @@ impl FolioShell {
             .size_full()
             .h_flex()
             .overflow_hidden()
-            .child(self.render_doc_viewer_rail(0, cols, cx))
+            .children(self.doc_viewer.rail_open.then(|| {
+                div()
+                    .w(px(rail_w))
+                    .h_full()
+                    .flex_shrink_0()
+                    .border_r_1()
+                    .border_color(cx.theme().border)
+                    .overflow_hidden()
+                    .child(self.render_doc_viewer_rail(0, cols, cx))
+            }))
             .child(
                 div()
                     .flex_1()
+                    .min_w_0()
                     .h_full()
                     .bg(cx.theme().muted)
                     .overflow_hidden()
