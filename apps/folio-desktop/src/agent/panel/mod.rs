@@ -1,6 +1,7 @@
 //! Agent panel UI components, types, and popovers.
 
 mod composer;
+mod file_chip_plugin;
 mod main_panel;
 mod menus;
 mod messages;

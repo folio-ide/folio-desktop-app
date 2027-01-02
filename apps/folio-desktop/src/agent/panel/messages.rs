@@ -107,125 +107,6 @@ fn render_file_chip(
         .into_any_element()
 }
 
-fn is_known_file_ext(path: &str) -> bool {
-    let clean = path.split("#L").next().unwrap_or(path);
-    let clean = clean
-        .rsplit_once(':')
-        .filter(|(p, l)| !p.is_empty() && !l.is_empty() && l.chars().all(|c| c.is_ascii_digit()))
-        .map_or(clean, |(p, _)| p);
-    std::path::Path::new(clean)
-        .extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|ext| {
-            matches!(
-                ext.to_ascii_lowercase().as_str(),
-                "typ"
-                    | "md"
-                    | "tex"
-                    | "qmd"
-                    | "toml"
-                    | "yml"
-                    | "yaml"
-                    | "json"
-                    | "rs"
-                    | "py"
-                    | "bib"
-                    | "css"
-                    | "html"
-                    | "js"
-                    | "ts"
-                    | "svg"
-                    | "png"
-                    | "jpg"
-                    | "jpeg"
-                    | "webp"
-                    | "pdf"
-            )
-        })
-}
-
-/// Extracts unique workspace/file paths referenced in an assistant Markdown message
-/// (from `file://` links, inline backticks, or bare path tokens) for clickable chips.
-pub(super) fn extract_mentioned_files(markdown: &str) -> Vec<String> {
-    let mut found: Vec<String> = Vec::new();
-    let mut push_unique = |candidate: String| {
-        let trimmed = candidate
-            .trim()
-            .trim_matches(|c: char| matches!(c, '`' | '"' | '\'' | '(' | ')' | ',' | ';' | ':'));
-        if trimmed.is_empty()
-            || trimmed.starts_with("http://")
-            || trimmed.starts_with("https://")
-            || trimmed.starts_with("--")
-            || trimmed.len() > 200
-        {
-            return;
-        }
-        if !is_known_file_ext(trimmed) {
-            return;
-        }
-        // Avoid duplicating e.g. `style.typ` when `typst/templates/style.typ` is already present.
-        let normalized = trimmed.trim_start_matches("file://").to_owned();
-        let norm_name = std::path::Path::new(normalized.split("#L").next().unwrap_or(&normalized))
-            .file_name()
-            .and_then(|n| n.to_str());
-        if let Some(name) = norm_name
-            && found.iter().any(|existing| {
-                existing == &normalized
-                    || (existing.contains('/')
-                        && !normalized.contains('/')
-                        && std::path::Path::new(existing.split("#L").next().unwrap_or(existing))
-                            .file_name()
-                            .and_then(|n| n.to_str())
-                            == Some(name))
-            })
-        {
-            return;
-        }
-        if !normalized.contains('/')
-            && found.iter().any(|existing| existing == &normalized)
-        {
-            return;
-        }
-        if found.len() < 8 {
-            found.push(normalized);
-        }
-    };
-
-    // 1. Markdown links containing `file://...`
-    let mut rest = markdown;
-    while let Some(pos) = rest.find("(file://") {
-        let after = &rest[pos + 1..];
-        if let Some(end) = after.find(')') {
-            push_unique(after[..end].to_owned());
-            rest = &after[end + 1..];
-        } else {
-            break;
-        }
-    }
-
-    // 2. Backticked and bare tokens with known extensions (skipping fenced code blocks).
-    let mut in_fence = false;
-    for line in markdown.lines() {
-        if line.trim_start().starts_with("```") {
-            in_fence = !in_fence;
-            continue;
-        }
-        if in_fence {
-            continue;
-        }
-        for token in line.split(|c: char| {
-            c.is_whitespace() || matches!(c, '(' | ')' | '[' | ']' | '<' | '>' | ',' | ';')
-        }) {
-            let cleaned = token.trim_matches(|c: char| matches!(c, '`' | '"' | '\'' | '.'));
-            if cleaned.contains('.') && !cleaned.contains("...") && is_known_file_ext(cleaned) {
-                push_unique(cleaned.to_owned());
-            }
-        }
-    }
-
-    found
-}
-
 fn looks_like_file_path(s: &str) -> bool {
     let trimmed = s.trim();
     !trimmed.is_empty()
@@ -385,6 +266,7 @@ pub(super) fn render_chat_entry(
                 SharedString::from(text.clone()),
             )
             .selectable(true)
+            .plugin(super::file_chip_plugin::FileChipMarkdownPlugin)
             .on_link_click(|url, _, _, app| {
                 if url.starts_with("file://") {
                     queue_pending_file_link(url.to_string());
@@ -878,28 +760,6 @@ fn tool_action_icon(name: &str, has_diff: bool) -> LucideIcon {
                 LucideIcon::FileText
             }
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::extract_mentioned_files;
-
-    #[test]
-    fn extracts_file_links_and_deduplicates_basenames() {
-        let md = "Ya quedó corregido en [typst/templates/style.typ](file:///repo/typst/templates/style.typ):\n- Revisar `style.typ` y `typst/main.typ`.\n- Ver https://example.com/foo.md no cuenta.";
-        let files = extract_mentioned_files(md);
-        assert!(files.iter().any(|f| f.ends_with("typst/templates/style.typ")));
-        assert!(files.iter().any(|f| f == "typst/main.typ"));
-        assert!(!files.iter().any(|f| f == "style.typ"));
-        assert!(!files.iter().any(|f| f.contains("example.com")));
-    }
-
-    #[test]
-    fn skips_fenced_code_blocks() {
-        let md = "```bash\ncargo run -- foo.rs\n```\nEdita `chapters/intro.md`.";
-        let files = extract_mentioned_files(md);
-        assert_eq!(files, vec!["chapters/intro.md".to_owned()]);
     }
 }
 
