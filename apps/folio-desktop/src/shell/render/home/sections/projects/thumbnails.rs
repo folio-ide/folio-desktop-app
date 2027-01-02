@@ -27,7 +27,7 @@ impl FolioShell {
             }
             _ => {}
         }
-        snap.diagnostics_count = self.diagnostics.len();
+        snap.diagnostics_count = self.unified_diagnostics().len();
         snap.updated_epoch_secs = folio_agent::infrastructure::threads::now_epoch_secs();
         self.project_snapshots.upsert(&ws_root, snap);
     }

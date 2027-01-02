@@ -28,9 +28,14 @@ pub(crate) struct TerminalState {
 
 impl FolioShell {
     pub(crate) fn toggle_terminal(&mut self, _: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
-        self.terminal.open = !self.terminal.open;
-        if self.terminal.open {
-            self.diagnostics_open = false;
+        if self.terminal.open && self.bottom_dock_tab == crate::shell::BottomDockTab::Terminal {
+            self.terminal.open = false;
+            if self.diagnostics_open {
+                self.bottom_dock_tab = crate::shell::BottomDockTab::Issues;
+            }
+        } else {
+            self.terminal.open = true;
+            self.bottom_dock_tab = crate::shell::BottomDockTab::Terminal;
             if self.terminal.tabs.is_empty() {
                 self.spawn_bottom_terminal_tab(Some(window), cx);
             } else if let Some(tab) = self.terminal.tabs.get(self.terminal.active_tab)
@@ -60,7 +65,7 @@ impl FolioShell {
         });
         self.terminal.active_tab = self.terminal.tabs.len().saturating_sub(1);
         self.terminal.open = true;
-        self.diagnostics_open = false;
+        self.bottom_dock_tab = crate::shell::BottomDockTab::Terminal;
         cx.notify();
     }
 
@@ -74,7 +79,7 @@ impl FolioShell {
             self.spawn_bottom_terminal_tab(Some(window), cx);
         } else {
             self.terminal.open = true;
-            self.diagnostics_open = false;
+            self.bottom_dock_tab = crate::shell::BottomDockTab::Terminal;
             if let Some(tab) = self.terminal.tabs.get(self.terminal.active_tab)
                 && let Some(session) = self.terminal.pty_sessions.get(&tab.id)
             {

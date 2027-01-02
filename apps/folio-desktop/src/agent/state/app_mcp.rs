@@ -109,7 +109,7 @@ impl FolioShell {
                     "branches": branches,
                     "ui_mode": mode,
                     "active_document": self.active_doc().map(|d| d.as_str().to_owned()),
-                    "diagnostics_count": self.diagnostics.len(),
+                    "diagnostics_count": self.unified_diagnostics().len(),
                 })))
             }
             AppControlCommand::ListWorkspaceFiles { filter } => {
@@ -315,7 +315,7 @@ impl FolioShell {
                         Ok(AppControlResult::Json(json!({
                             "status": "ok",
                             "pages": total,
-                            "diagnostics": self.diagnostics.len(),
+                            "diagnostics": self.unified_diagnostics().len(),
                         })))
                     }
                     PreviewContent::Error { summary, detail } => Ok(AppControlResult::Json(json!({

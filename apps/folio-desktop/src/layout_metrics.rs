@@ -90,6 +90,18 @@ impl LayoutMetrics {
         (self.viewport_w * 0.84).clamp(520.0, 1060.0)
     }
 
+    /// Fluid default height for the bottom dock (Issues / Terminal).
+    #[must_use]
+    pub(crate) fn bottom_dock_height(self) -> f32 {
+        (self.viewport_h * 0.28).clamp(150.0, 340.0)
+    }
+
+    /// Fluid maximum height for the bottom dock (Issues / Terminal).
+    #[must_use]
+    pub(crate) fn bottom_dock_max_height(self) -> f32 {
+        (self.viewport_h * 0.65).clamp(320.0, 620.0)
+    }
+
     /// Computes horizontal space remaining after optional sidebars and chrome.
     #[must_use]
     pub(crate) fn available_width(
