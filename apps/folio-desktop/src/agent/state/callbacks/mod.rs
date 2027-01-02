@@ -14,7 +14,7 @@ use folio_agent::infrastructure::threads::ThreadKind;
 use folio_agent::infrastructure::tools::AgentMode;
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::{ActiveTheme as _, WindowExt as _};
-use gpui_kit::gpui::{Context, KeyDownEvent, ParentElement as _, Styled as _, div, px};
+use gpui_kit::gpui::{Context, KeyDownEvent, ParentElement as _, Styled as _, Window, div, px};
 use std::path::PathBuf;
 
 impl FolioShell {
@@ -41,6 +41,7 @@ impl FolioShell {
         let ent_hover_usage = entity.clone();
         let ent_resume_acp = entity.clone();
         let ent_preview_img = entity.clone();
+        let ent_open_file = entity.clone();
         let ent_voice_play = entity;
 
         AgentPanelCallbacks {
@@ -564,6 +565,11 @@ impl FolioShell {
                     cx.notify();
                 });
             }),
+            open_file: Box::new(move |raw: String, win, app| {
+                ent_open_file.update(app, |this, cx| {
+                    this.open_agent_file_ref(&raw, win, cx);
+                });
+            }),
             toggle_voice_playback: Box::new(move |path: PathBuf, _, app| {
                 ent_voice_play.update(app, |this, cx| {
                     this.toggle_agent_voice_playback(path, cx);
@@ -588,4 +594,88 @@ impl FolioShell {
         }
     }
 
+    /// Opens a file referenced by the agent (relative path, absolute path, or `file://` URI,
+    /// optionally suffixed with `#L<line>` or `:<line>`) directly inside Folio's editor.
+    pub(crate) fn open_agent_file_ref(
+        &mut self,
+        raw: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let stripped = raw.trim().trim_start_matches("file://");
+        let (path_part, line_opt) = if let Some((p, frag)) = stripped.split_once("#L") {
+            let line = frag
+                .split('-')
+                .next()
+                .and_then(|s| s.parse::<u32>().ok());
+            (p, line)
+        } else if let Some((p, line_str)) = stripped.rsplit_once(':')
+            && !p.is_empty()
+            && line_str.chars().all(|c| c.is_ascii_digit())
+            && !line_str.is_empty()
+        {
+            (p, line_str.parse::<u32>().ok())
+        } else {
+            (stripped, None)
+        };
+
+        let decoded = path_part.replace("%20", " ");
+        let candidate = std::path::Path::new(&decoded);
+        let ws_root = self
+            .workspace
+            .as_ref()
+            .map(|ws| ws.root().to_path_buf())
+            .or_else(|| self.home_selected_project.clone());
+
+        let resolved: Option<PathBuf> = if candidate.is_absolute() {
+            if let Some(root) = &ws_root {
+                candidate
+                    .strip_prefix(root)
+                    .ok()
+                    .map(std::path::Path::to_path_buf)
+                    .or_else(|| candidate.exists().then(|| candidate.to_path_buf()))
+            } else {
+                candidate.exists().then(|| candidate.to_path_buf())
+            }
+        } else if let Some(root) = &ws_root {
+            if root.join(candidate).exists() {
+                Some(candidate.to_path_buf())
+            } else if let Some(ws) = &self.workspace {
+                let target_name = candidate.file_name().and_then(|n| n.to_str());
+                ws.entries().find_map(|entry| {
+                    let rel = entry.relative_path();
+                    let rel_str = rel.to_string_lossy().replace('\\', "/");
+                    if rel_str == decoded
+                        || rel_str.ends_with(&format!("/{decoded}"))
+                        || (target_name.is_some()
+                            && rel.file_name().and_then(|n| n.to_str()) == target_name)
+                    {
+                        Some(rel.to_path_buf())
+                    } else {
+                        None
+                    }
+                })
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+
+        let Some(target) = resolved else {
+            return;
+        };
+        if self.workspace.is_none()
+            && let Some(root) = ws_root
+        {
+            self.load_workspace(&root, window, cx);
+        }
+        self.editor_workspace_mode = true;
+        if let Some(line) = line_opt {
+            self.jump_to_diagnostic(&target.to_string_lossy().replace('\\', "/"), line, 1, window, cx);
+        } else {
+            self.open_document_path(&target, window, cx);
+        }
+        cx.notify();
+    }
 }

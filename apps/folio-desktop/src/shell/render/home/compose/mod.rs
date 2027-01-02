@@ -217,6 +217,7 @@ impl FolioShell {
             &Rc::new(callbacks.toggle_skill),
             &Rc::new(callbacks.toggle_work_group),
             &Rc::new(callbacks.open_tool_diff),
+            &Rc::new(callbacks.open_file),
             &Rc::new(callbacks.toggle_entry_expand),
             &Rc::new(callbacks.copy_text),
             &Rc::new(callbacks.respond_permission),

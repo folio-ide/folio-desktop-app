@@ -77,9 +77,10 @@ impl FolioShell {
                 AgentEvent::AcpForked { session_id } => {
                     let thread = self.agent_panel.current_thread_mut();
                     thread.acp_session_id = Some(session_id.clone());
-                    thread.entries.push(AgentChatEntry::Assistant(format!(
-                        "Forked into new ACP session `{session_id}`."
-                    )));
+                    thread.entries.push(AgentChatEntry::Assistant {
+                        text: format!("Forked into new ACP session `{session_id}`."),
+                        model: None,
+                    });
                     self.persist_active_agent_thread();
                 }
                 AgentEvent::AcpPlanUpdated(entries) => {
@@ -238,11 +239,17 @@ impl FolioShell {
                     self.agent_panel.running = false;
                 }
                 AgentEvent::AssistantDelta(delta) => {
+                    let current_model = self.active_assistant_model_label();
                     let entries = &mut self.agent_panel.current_thread_mut().entries;
-                    if let Some(AgentChatEntry::Assistant(existing)) = entries.last_mut() {
+                    if let Some(AgentChatEntry::Assistant { text: existing, .. }) =
+                        entries.last_mut()
+                    {
                         existing.push_str(&delta);
                     } else {
-                        entries.push(AgentChatEntry::Assistant(delta));
+                        entries.push(AgentChatEntry::Assistant {
+                            text: delta,
+                            model: Some(current_model),
+                        });
                     }
                 }
                 AgentEvent::ThoughtDelta(delta) => {
@@ -374,4 +381,41 @@ impl FolioShell {
         !finished || acp_active
     }
 
+    /// Resolves the display label of the currently active model/agent for stamping
+    /// newly created assistant messages so switching models never rewrites past replies.
+    pub(crate) fn active_assistant_model_label(&self) -> String {
+        if let Some(t) = self.agent_panel.current_thread()
+            && let ThreadKind::AcpAgent { name, .. } = &t.kind
+        {
+            let from_cfg = t
+                .acp_config_options
+                .iter()
+                .find(|o| o.id == "model" || o.category.as_deref() == Some("model"))
+                .and_then(|o| {
+                    o.options
+                        .iter()
+                        .find(|v| v.value == o.current_value)
+                        .map(|v| v.name.clone())
+                });
+            let from_list = t.acp_current_model.as_deref().and_then(|cur| {
+                t.acp_models
+                    .iter()
+                    .find(|m| m.model_id == cur)
+                    .map(|m| m.name.clone())
+            });
+            return from_cfg
+                .or(from_list)
+                .or_else(|| t.acp_current_model.clone())
+                .unwrap_or_else(|| name.clone());
+        }
+        let provider =
+            folio_agent::infrastructure::provider::AgentProviderKind::from_id(
+                &self.config.agent.provider,
+            );
+        if self.config.agent.model.trim().is_empty() {
+            provider.default_model().to_owned()
+        } else {
+            self.config.agent.model.clone()
+        }
+    }
 }
