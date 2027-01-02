@@ -241,6 +241,7 @@ impl Render for FolioShell {
             });
         let center = workspace;
 
+        let settings_modal = self.render_settings_modal(window, cx);
         let font_picker_modal = self.font_picker_target.map(|target| {
             self.render_font_picker_modal(target, window, cx)
                 .into_any_element()
@@ -285,9 +286,7 @@ impl Render for FolioShell {
         };
 
         let is_home_mode =
-            (!self.editor_workspace_mode || self.workspace.is_none())
-                && !self.settings_open
-                && !self.onboarding_open;
+            (!self.editor_workspace_mode || self.workspace.is_none()) && !self.onboarding_open;
         let main_area = if self.onboarding_open {
             self.render_onboarding_wizard(window, cx)
         } else if is_home_mode {
@@ -369,6 +368,7 @@ impl Render for FolioShell {
             .children(palette)
             .children(branch_switcher)
             .children(workspace_trust_modal)
+            .children(settings_modal)
             .children(font_picker_modal)
             .children(image_lightbox_modal);
         if let Some(ref ui_font) = self.config.general.ui_font_family {
