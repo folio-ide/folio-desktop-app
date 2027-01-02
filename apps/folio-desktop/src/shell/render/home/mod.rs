@@ -244,7 +244,6 @@ impl FolioShell {
                                 .flex_1()
                                 .min_h_0()
                                 .w_full()
-                                .px(px(metrics.home_compose_px()))
                                 .pb_4()
                                 .pt_2()
                                 .v_flex()

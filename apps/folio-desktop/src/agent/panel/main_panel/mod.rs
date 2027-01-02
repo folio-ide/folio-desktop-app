@@ -251,6 +251,7 @@ pub fn render_agent_panel<V: 'static>(
         state,
         scroller,
         active_model,
+        None,
         cx.theme().sidebar,
         labels.auth_texts.as_ref(),
         labels.balance_texts.as_ref(),

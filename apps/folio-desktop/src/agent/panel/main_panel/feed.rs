@@ -218,6 +218,7 @@ pub fn render_agent_feed_scroller<V: 'static>(
     state: &AgentPanelState,
     scroller: &Entity<MessageScrollerState>,
     active_model: &str,
+    content_max_w: Option<f32>,
     bottom_fade: Hsla,
     auth_texts: Option<&types::AcpAuthTexts>,
     balance_texts: Option<&types::ProviderBalanceTexts>,
@@ -427,12 +428,28 @@ pub fn render_agent_feed_scroller<V: 'static>(
             }
         };
 
-        div()
-            .w_full()
-            .px_3()
-            .py_1()
-            .child(content)
-            .into_any_element()
+        if let Some(max_w) = content_max_w {
+            div()
+                .w_full()
+                .h_flex()
+                .justify_center()
+                .child(
+                    div()
+                        .w_full()
+                        .max_w(px(max_w))
+                        .px_4()
+                        .py_1()
+                        .child(content),
+                )
+                .into_any_element()
+        } else {
+            div()
+                .w_full()
+                .px_3()
+                .py_1()
+                .child(content)
+                .into_any_element()
+        }
     })
     .size_full()
     .scrollbar(true)

@@ -71,6 +71,7 @@ impl FolioShell {
         let composer_block = div()
             .w_full()
             .max_w(px(max_w))
+            .px(px(metrics.home_compose_px()))
             .v_flex()
             .items_center()
             .gap_2()
@@ -205,6 +206,7 @@ impl FolioShell {
             &self.agent_panel,
             &self.agent_scroller,
             &active_model,
+            Some(max_w),
             cx.theme().background,
             auth_texts.as_ref(),
             balance_texts.as_ref(),
@@ -227,7 +229,6 @@ impl FolioShell {
             .flex_1()
             .min_h_0()
             .w_full()
-            .max_w(px(max_w))
             .child(feed)
     }
 
