@@ -81,9 +81,11 @@ impl FolioShell {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.diagnostics_open = !self.diagnostics_open;
-        if self.diagnostics_open {
-            self.terminal.open = false;
+        if self.diagnostics_open && self.bottom_dock_tab == crate::shell::BottomDockTab::Issues {
+            self.diagnostics_open = false;
+        } else {
+            self.diagnostics_open = true;
+            self.bottom_dock_tab = crate::shell::BottomDockTab::Issues;
         }
         cx.notify();
     }
@@ -94,6 +96,15 @@ impl FolioShell {
         cx: &mut Context<Self>,
     ) {
         self.diagnostics_filter = filter;
+        cx.notify();
+    }
+
+    pub(crate) fn set_diagnostics_source_filter(
+        &mut self,
+        source_filter: crate::intelligence::diagnostics_panel::DiagnosticsSourceFilter,
+        cx: &mut Context<Self>,
+    ) {
+        self.diagnostics_source_filter = source_filter;
         cx.notify();
     }
 
@@ -110,6 +121,43 @@ impl FolioShell {
         if !self.diagnostics_collapsed_files.remove(doc_id) {
             self.diagnostics_collapsed_files.insert(doc_id.to_owned());
         }
+        cx.notify();
+    }
+
+    pub(crate) fn toggle_all_diagnostics_files(
+        &mut self,
+        file_ids: Vec<String>,
+        cx: &mut Context<Self>,
+    ) {
+        let all_collapsed = !file_ids.is_empty()
+            && file_ids
+                .iter()
+                .all(|id| self.diagnostics_collapsed_files.contains(id));
+        if all_collapsed {
+            for id in file_ids {
+                self.diagnostics_collapsed_files.remove(&id);
+            }
+        } else {
+            for id in file_ids {
+                self.diagnostics_collapsed_files.insert(id);
+            }
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn clear_diagnostics_filters(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.diagnostics_filter = crate::intelligence::diagnostics_panel::DiagnosticsFilter::All;
+        self.diagnostics_source_filter =
+            crate::intelligence::diagnostics_panel::DiagnosticsSourceFilter::All;
+        self.diagnostics_active_file_only = false;
+        self.diagnostics_search_query.clear();
+        self.diagnostics_search_input.update(cx, |state, cx| {
+            state.set_value("", window, cx);
+        });
         cx.notify();
     }
 

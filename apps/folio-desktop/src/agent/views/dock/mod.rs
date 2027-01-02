@@ -333,7 +333,7 @@ impl FolioShell {
         });
         SkillContextSignals {
             is_folio_compliant: !self.migration_banner_visible,
-            diagnostic_error_count: self.diagnostics.len(),
+            diagnostic_error_count: self.unified_diagnostics().len(),
             has_bib_files,
             active_is_style_file,
         }

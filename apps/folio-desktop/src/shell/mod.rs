@@ -45,7 +45,7 @@ use crate::authoring::pdf_studio::PdfStudioState;
 use crate::authoring::preview::{PreviewContent, TypstBlockRender};
 use crate::avatars::AvatarEntry;
 use crate::intelligence::diagnostics_panel::{
-    DiagnosticRow, DiagnosticsFilter, render_diagnostics_panel,
+    DiagnosticRow, DiagnosticsFilter, DiagnosticsSourceFilter, render_diagnostics_panel,
 };
 use crate::vcs::{ActiveDiff, CommitDiffStatus, GitChartKind, GitSidebarTab};
 
@@ -59,13 +59,26 @@ use settings::{FontPickerTarget, UiLocale};
 use crate::authoring::project_search::SearchMatch;
 use crate::shell::settings::views::{AppearanceSubSection, SettingsCategory};
 
+/// Active tab in the bottom dock when Issues and Terminal coexist.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum BottomDockTab {
+    #[default]
+    Issues,
+    Terminal,
+}
+
 #[expect(clippy::struct_excessive_bools)]
 pub struct FolioShell {
     pub(crate) sidebar_open: bool,
     pub(crate) sidebar_mode: SidebarMode,
     pub(crate) preview_open: bool,
     pub(crate) diagnostics_open: bool,
+    pub(crate) bottom_dock_tab: BottomDockTab,
     pub(crate) diagnostics_filter: DiagnosticsFilter,
+    pub(crate) diagnostics_source_filter: DiagnosticsSourceFilter,
+    pub(crate) diagnostics_search_input: Entity<InputState>,
+    pub(crate) _diagnostics_search_sub: Subscription,
+    pub(crate) diagnostics_search_query: String,
     pub(crate) diagnostics_active_file_only: bool,
     pub(crate) diagnostics_collapsed_files: std::collections::HashSet<String>,
     pub(crate) template_registry: TemplateRegistry,

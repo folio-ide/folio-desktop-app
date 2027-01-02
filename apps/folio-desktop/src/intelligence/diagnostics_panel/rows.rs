@@ -1,5 +1,4 @@
-
-use folio_kernel::Severity;
+use folio_kernel::{DiagnosticSource, Severity};
 use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -15,6 +14,16 @@ use super::{
     format_diagnostic_row,
 };
 
+/// Human-readable short label for a diagnostic source.
+#[must_use]
+pub(super) const fn source_badge_label(source: DiagnosticSource) -> &'static str {
+    match source {
+        DiagnosticSource::Engine => "Typst",
+        DiagnosticSource::Analyzer => "Folio",
+        DiagnosticSource::ExternalLsp => "LSP",
+    }
+}
+
 pub(super) fn render_file_header(
     doc_id: SharedString,
     error_count: usize,
@@ -29,19 +38,26 @@ pub(super) fn render_file_header(
         LucideIcon::ChevronDown
     };
     let toggle_doc = doc_id.clone();
+    let total = error_count + warning_count;
+    let count_color = if error_count > 0 {
+        cx.theme().danger.opacity(0.85)
+    } else if warning_count > 0 {
+        cx.theme().warning.opacity(0.85)
+    } else {
+        cx.theme().muted_foreground
+    };
 
     div()
         .id(ElementId::Name(format!("diag-file-{doc_id}").into()))
         .w_full()
-        .h(px(28.0))
+        .h(px(26.0))
         .h_flex()
         .items_center()
         .justify_between()
         .gap_2()
         .px_3()
-        .bg(cx.theme().secondary.opacity(0.4))
         .cursor_pointer()
-        .hover(|style| style.bg(cx.theme().secondary))
+        .hover(|style| style.bg(cx.theme().secondary.opacity(0.45)))
         .on_click(move |_, window, cx| {
             on_toggle_file(toggle_doc.as_ref(), window, cx);
         })
@@ -58,11 +74,6 @@ pub(super) fn render_file_header(
                         .text_color(cx.theme().muted_foreground),
                 )
                 .child(
-                    Icon::new(LucideIcon::FileText)
-                        .xsmall()
-                        .text_color(cx.theme().muted_foreground),
-                )
-                .child(
                     div()
                         .text_xs()
                         .font_weight(FontWeight::MEDIUM)
@@ -71,36 +82,14 @@ pub(super) fn render_file_header(
                         .child(doc_id),
                 ),
         )
-        .child(
-            div()
-                .h_flex()
-                .items_center()
-                .gap_2()
-                .when(error_count > 0, |el| {
-                    el.child(
-                        div()
-                            .h_flex()
-                            .items_center()
-                            .gap_1()
-                            .text_xs()
-                            .text_color(cx.theme().danger)
-                            .child(Icon::new(LucideIcon::CircleX).xsmall())
-                            .child(error_count.to_string()),
-                    )
-                })
-                .when(warning_count > 0, |el| {
-                    el.child(
-                        div()
-                            .h_flex()
-                            .items_center()
-                            .gap_1()
-                            .text_xs()
-                            .text_color(cx.theme().warning)
-                            .child(Icon::new(LucideIcon::TriangleAlert).xsmall())
-                            .child(warning_count.to_string()),
-                    )
-                }),
-        )
+        .when(total > 0, |el| {
+            el.child(
+                div()
+                    .text_xs()
+                    .text_color(count_color)
+                    .child(total.to_string()),
+            )
+        })
 }
 
 pub(super) fn render_diagnostic_row(
@@ -115,6 +104,7 @@ pub(super) fn render_diagnostic_row(
         Severity::Info => (LucideIcon::Info, cx.theme().info),
         Severity::Hint => (LucideIcon::CircleDot, cx.theme().muted_foreground),
     };
+    let source_label = source_badge_label(row.source);
     let formatted = format_diagnostic_row(&row);
     let copy_text = formatted.clone();
     let row_id = row.id.clone();
@@ -125,16 +115,17 @@ pub(super) fn render_diagnostic_row(
 
     div()
         .id(ElementId::Name(row.id))
+        .group("diag-row")
         .w_full()
-        .h(px(28.0))
+        .h(px(26.0))
         .h_flex()
         .items_center()
         .justify_between()
         .gap_3()
-        .pl_6()
+        .pl_7()
         .pr_3()
         .cursor_pointer()
-        .hover(|style| style.bg(cx.theme().secondary))
+        .hover(|style| style.bg(cx.theme().secondary.opacity(0.45)))
         .on_click(move |_, window, cx| {
             on_jump(jump_doc.as_ref(), jump_line, jump_col, window, cx);
         })
@@ -148,51 +139,68 @@ pub(super) fn render_diagnostic_row(
                 .child(Icon::new(icon).xsmall().text_color(color))
                 .child(
                     div()
-                        .text_sm()
+                        .text_xs()
                         .text_color(cx.theme().foreground)
                         .truncate()
                         .child(row.message),
                 )
                 .child(
                     div()
+                        .flex_shrink_0()
                         .text_xs()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(row.code),
+                        .text_color(cx.theme().muted_foreground.opacity(0.7))
+                        .opacity(0.0)
+                        .group_hover("diag-row", |style| style.opacity(1.0))
+                        .child(if row.code.is_empty() {
+                            SharedString::from(source_label)
+                        } else {
+                            SharedString::from(format!("{source_label} · {}", row.code))
+                        }),
                 ),
         )
         .child(
             div()
                 .h_flex()
                 .items_center()
-                .gap_1p5()
+                .gap_1()
+                .flex_shrink_0()
+                .child(
+                    div()
+                        .h_flex()
+                        .items_center()
+                        .gap_0p5()
+                        .opacity(0.0)
+                        .group_hover("diag-row", |style| style.opacity(1.0))
+                        .child(
+                            Button::new(ElementId::Name(format!("diag-copy-{row_id}").into()))
+                                .ghost()
+                                .xsmall()
+                                .icon(Icon::new(LucideIcon::Copy).xsmall())
+                                .on_click(move |_, _, cx| {
+                                    cx.stop_propagation();
+                                    cx.write_to_clipboard(ClipboardItem::new_string(
+                                        copy_text.clone(),
+                                    ));
+                                }),
+                        )
+                        .child(
+                            Button::new(ElementId::Name(format!("diag-send-{row_id}").into()))
+                                .ghost()
+                                .xsmall()
+                                .icon(Icon::new(LucideIcon::Sparkles).xsmall())
+                                .on_click(move |_, window, cx| {
+                                    cx.stop_propagation();
+                                    if let Some(cb) = &on_send {
+                                        cb(formatted.clone(), window, cx);
+                                    }
+                                }),
+                        ),
+                )
                 .child(
                     div()
                         .text_xs()
-                        .text_color(cx.theme().muted_foreground)
+                        .text_color(cx.theme().muted_foreground.opacity(0.75))
                         .child(line_col),
-                )
-                .child(
-                    Button::new(ElementId::Name(format!("diag-copy-{row_id}").into()))
-                        .ghost()
-                        .xsmall()
-                        .icon(Icon::new(LucideIcon::Copy).xsmall())
-                        .on_click(move |_, _, cx| {
-                            cx.stop_propagation();
-                            cx.write_to_clipboard(ClipboardItem::new_string(copy_text.clone()));
-                        }),
-                )
-                .child(
-                    Button::new(ElementId::Name(format!("diag-send-{row_id}").into()))
-                        .ghost()
-                        .xsmall()
-                        .icon(Icon::new(LucideIcon::Sparkles).xsmall())
-                        .on_click(move |_, window, cx| {
-                            cx.stop_propagation();
-                            if let Some(cb) = &on_send {
-                                cb(formatted.clone(), window, cx);
-                            }
-                        }),
                 ),
         )
 }
-

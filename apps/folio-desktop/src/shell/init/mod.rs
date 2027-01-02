@@ -109,7 +109,13 @@ impl FolioShell {
             sidebar_mode: SidebarMode::Explorer,
             preview_open: config.preview.open_by_default,
             diagnostics_open: false,
+            bottom_dock_tab: super::BottomDockTab::Issues,
             diagnostics_filter: crate::intelligence::diagnostics_panel::DiagnosticsFilter::All,
+            diagnostics_source_filter:
+                crate::intelligence::diagnostics_panel::DiagnosticsSourceFilter::All,
+            diagnostics_search_input: ui.diagnostics_search_input,
+            _diagnostics_search_sub: ui.diagnostics_search_sub,
+            diagnostics_search_query: String::new(),
             diagnostics_active_file_only: false,
             diagnostics_collapsed_files: std::collections::HashSet::new(),
             template_registry: TemplateRegistry::with_defaults(),

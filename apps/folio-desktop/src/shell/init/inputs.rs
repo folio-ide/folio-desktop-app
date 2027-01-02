@@ -31,6 +31,8 @@ pub(super) struct ShellUiInputs {
     pub pdf_color_hex_sub: Subscription,
     pub preview_zoom_input: Entity<InputState>,
     pub preview_zoom_sub: Subscription,
+    pub diagnostics_search_input: Entity<InputState>,
+    pub diagnostics_search_sub: Subscription,
     pub keystroke_sub: Subscription,
 }
 
@@ -171,6 +173,14 @@ pub(super) fn init_shell_ui_inputs(
 
     let (pdf_color_hex_input, pdf_color_hex_sub) = init_pdf_color_input(window, cx);
     let (preview_zoom_input, preview_zoom_sub) = init_preview_zoom_input(window, cx);
+    let (diagnostics_search_input, diagnostics_search_sub) = bind_filter_input(
+        "Filter issues...",
+        window,
+        cx,
+        |this, value| {
+            this.diagnostics_search_query = value;
+        },
+    );
     let keystroke_sub = cx.observe_keystrokes(handle_shell_keystroke);
 
     ShellUiInputs {
@@ -193,6 +203,8 @@ pub(super) fn init_shell_ui_inputs(
         pdf_color_hex_sub,
         preview_zoom_input,
         preview_zoom_sub,
+        diagnostics_search_input,
+        diagnostics_search_sub,
         keystroke_sub,
     }
 }
