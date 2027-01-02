@@ -68,6 +68,7 @@ impl FolioShell {
             page_ix: self.settings_category_index(),
             group_ix: None,
         };
+        let category_ix = default_index.page_ix;
 
         div()
             .size_full()
@@ -157,10 +158,13 @@ impl FolioShell {
             )
             .child(
                 div().flex_1().min_h_0().w_full().overflow_hidden().child(
-                    Settings::new("folio-settings")
-                        .pages(pages)
-                        .default_selected_index(default_index)
-                        .sidebar_width(px(230.0)),
+                    crate::shell::render::home::motion::section_fade_in(
+                        gpui_kit::ElementId::Name(format!("settings-cat-{category_ix}").into()),
+                        Settings::new("folio-settings")
+                            .pages(pages)
+                            .default_selected_index(default_index)
+                            .sidebar_width(px(230.0)),
+                    ),
                 ),
             )
     }
