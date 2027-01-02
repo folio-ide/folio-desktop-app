@@ -628,14 +628,36 @@ impl FolioShell {
             .or_else(|| self.home_selected_project.clone());
 
         let resolved: Option<PathBuf> = if candidate.is_absolute() {
-            if let Some(root) = &ws_root {
-                candidate
-                    .strip_prefix(root)
-                    .ok()
-                    .map(std::path::Path::to_path_buf)
-                    .or_else(|| candidate.exists().then(|| candidate.to_path_buf()))
+            let direct_rel = ws_root
+                .as_ref()
+                .and_then(|root| candidate.strip_prefix(root).ok())
+                .filter(|rel| ws_root.as_ref().is_some_and(|r| r.join(rel).exists()))
+                .map(std::path::Path::to_path_buf);
+            if let Some(rel) = direct_rel {
+                Some(rel)
+            } else if candidate.exists() {
+                Some(candidate.to_path_buf())
+            } else if let Some(ws) = &self.workspace {
+                // Fallback when the agent cites a moved/stale path (e.g. `typst/templates/style.typ` → `templates/style.typ`).
+                let target_name = candidate.file_name().and_then(|n| n.to_str());
+                let suffix = ws_root
+                    .as_ref()
+                    .and_then(|root| candidate.strip_prefix(root).ok())
+                    .map(|rel| rel.to_string_lossy().replace('\\', "/"));
+                ws.entries().find_map(|entry| {
+                    let rel = entry.relative_path();
+                    let rel_str = rel.to_string_lossy().replace('\\', "/");
+                    if suffix.as_deref().is_some_and(|s| rel_str == s)
+                        || (target_name.is_some()
+                            && rel.file_name().and_then(|n| n.to_str()) == target_name)
+                    {
+                        Some(rel.to_path_buf())
+                    } else {
+                        None
+                    }
+                })
             } else {
-                candidate.exists().then(|| candidate.to_path_buf())
+                None
             }
         } else if let Some(root) = &ws_root {
             if root.join(candidate).exists() {
