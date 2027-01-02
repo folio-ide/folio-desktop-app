@@ -28,6 +28,13 @@ impl FolioShell {
             .thread_store
             .grouped_by_workspace(active_ws)
             .into_iter()
+            .map(|(ws, threads)| {
+                let non_empty: Vec<_> = threads
+                    .into_iter()
+                    .filter(|t| !t.messages.is_empty())
+                    .collect();
+                (ws, non_empty)
+            })
             .filter(|(_, threads)| !threads.is_empty())
             .collect();
         let known_acp_ids: std::collections::HashSet<&str> = self

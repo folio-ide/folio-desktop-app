@@ -94,7 +94,7 @@ impl FolioShell {
                 _ => None,
             })
             .collect();
-        if messages.is_empty() && thread.acp_session_id.is_none() {
+        if messages.is_empty() {
             let thread_id = thread.id.clone();
             self.agent_panel.thread_store.remove_thread(&thread_id);
             return;
