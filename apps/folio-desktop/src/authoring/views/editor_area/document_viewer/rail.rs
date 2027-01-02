@@ -45,7 +45,10 @@ impl FolioShell {
                 self.render_doc_viewer_outline_list(cols, cx),
             )
         } else {
-            self.render_doc_viewer_thumbs_list(total_pages, cols, cx)
+            motion::section_fade_in(
+                "doc-rail-thumbs",
+                self.render_doc_viewer_thumbs_list(total_pages, cols, cx),
+            )
         };
 
         let rail_width_cell = std::rc::Rc::clone(&self.doc_viewer.rail_width);
@@ -80,14 +83,17 @@ impl FolioShell {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         if total_pages == 0 {
+            let rail_w = self.doc_viewer.rail_width.get().max(120.0);
+            let skel_w = (rail_w * 0.56).clamp(64.0, 120.0);
+            let skel_h = (skel_w * self.page_aspect_ratio()).round();
             let mut skel = div().w_full().py_2().v_flex().items_center().gap_3();
             for _ in 0..4 {
                 skel = skel.child(
                     Skeleton::new()
                         .secondary()
-                        .w(px(72.0))
-                        .h(px(96.0))
-                        .rounded(px(2.0)),
+                        .w(px(skel_w))
+                        .h(px(skel_h))
+                        .rounded(px(3.0)),
                 );
             }
             return skel.into_any_element();
