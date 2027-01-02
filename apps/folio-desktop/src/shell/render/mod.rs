@@ -16,6 +16,9 @@ impl Render for FolioShell {
         }
         self.flush_pending_editor_reloads(window, cx);
         self.drain_lsp_events(cx);
+        for file_url in crate::agent::panel::drain_pending_file_links() {
+            self.open_agent_file_ref(&file_url, window, cx);
+        }
         if self.was_window_active
             && !window_active
             && matches!(

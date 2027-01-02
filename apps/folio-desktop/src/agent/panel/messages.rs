@@ -2,7 +2,29 @@
 //! `@file` context mentions, workspace skills, and checkpoint restore.
 
 use std::rc::Rc;
+use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
+
+fn pending_file_links() -> &'static Mutex<Vec<String>> {
+    static QUEUE: OnceLock<Mutex<Vec<String>>> = OnceLock::new();
+    QUEUE.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+/// Queues a `file://` link clicked inside `TextView::markdown` (which requires `Send + Sync`)
+/// so `FolioShell::render` can open it directly inside Folio's editor.
+pub(crate) fn queue_pending_file_link(url: String) {
+    if let Ok(mut queue) = pending_file_links().lock() {
+        queue.push(url);
+    }
+}
+
+/// Drains queued `file://` links clicked from assistant Markdown messages.
+pub(crate) fn drain_pending_file_links() -> Vec<String> {
+    pending_file_links()
+        .lock()
+        .map(|mut q| std::mem::take(&mut *q))
+        .unwrap_or_default()
+}
 
 use crate::icons::acp_agent_icon_element;
 use folio_agent::infrastructure::threads::now_epoch_secs;
@@ -364,32 +386,17 @@ pub(super) fn render_chat_entry(
             )
             .selectable(true)
             .on_link_click(|url, _, _, app| {
-                app.open_url(url);
-            });
-            let mentioned_files = extract_mentioned_files(text);
-            let file_chips_row = (!mentioned_files.is_empty()).then(|| {
-                div()
-                    .w_full()
-                    .pt_1()
-                    .h_flex()
-                    .flex_wrap()
-                    .gap_1p5()
-                    .children(mentioned_files.iter().enumerate().map(|(c_idx, path)| {
-                        render_file_chip(
-                            ElementId::Name(format!("agent-asst-chip-{idx}-{c_idx}").into()),
-                            path,
-                            Rc::clone(on_open_file),
-                            cx,
-                        )
-                    }))
+                if url.starts_with("file://") {
+                    queue_pending_file_link(url.to_string());
+                    app.refresh_windows();
+                } else {
+                    app.open_url(url);
+                }
             });
             let body = Bubble::new()
                 .with_variant(BubbleVariant::Ghost)
                 .w_full()
-                .v_flex()
-                .gap_1()
-                .child(div().w_full().min_w_0().child(md_view))
-                .children(file_chips_row);
+                .child(div().w_full().min_w_0().child(md_view));
             let footer = MessageFooter::new()
                 .content_inset(false)
                 .child(
