@@ -44,8 +44,9 @@ use gpui_kit::component::text::TextView;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    Anchor, App, ElementId, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
-    SharedString, StatefulInteractiveElement as _, Styled as _, div, px,
+    Anchor, Animation, AnimationExt as _, App, ElementId, FontWeight, InteractiveElement as _,
+    IntoElement, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _,
+    div, ease_out_quint, px,
 };
 
 use super::pickers::model_provider_icon;
@@ -195,10 +196,18 @@ pub(super) fn render_chat_entry(
                         .child(text.clone()),
                 );
 
-            Message::new()
+            let msg = Message::new()
                 .id(ElementId::Name(format!("agent-msg-{idx}").into()))
                 .alignment(MessageAlignment::End)
-                .content(MessageContent::new().bubble(bubble))
+                .content(MessageContent::new().bubble(bubble));
+            div()
+                .w_full()
+                .child(msg)
+                .with_animation(
+                    ElementId::Name(format!("agent-user-enter-{idx}").into()),
+                    Animation::new(Duration::from_millis(180)).with_easing(ease_out_quint()),
+                    |el, delta| el.opacity(delta).pt(px((1.0 - delta) * 10.0)),
+                )
                 .into_any_element()
         }
         AgentChatEntry::Assistant { text, model } => {
@@ -291,13 +300,21 @@ pub(super) fn render_chat_entry(
                         }),
                 );
 
-            Message::new()
+            let msg = Message::new()
                 .id(ElementId::Name(format!("agent-msg-{idx}").into()))
                 .alignment(MessageAlignment::Start)
                 .py_0p5()
                 .header(header)
                 .content(MessageContent::new().bubble(body))
-                .footer(footer)
+                .footer(footer);
+            div()
+                .w_full()
+                .child(msg)
+                .with_animation(
+                    ElementId::Name(format!("agent-asst-enter-{idx}").into()),
+                    Animation::new(Duration::from_millis(160)).with_easing(ease_out_quint()),
+                    |el, delta| el.opacity(0.85 + 0.15 * delta).pt(px((1.0 - delta) * 4.0)),
+                )
                 .into_any_element()
         }
         AgentChatEntry::Thought { text, collapsed } => {
