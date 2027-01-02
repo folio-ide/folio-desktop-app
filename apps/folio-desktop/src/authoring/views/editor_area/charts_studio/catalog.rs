@@ -526,6 +526,8 @@ impl FolioShell {
                                                     div()
                                                         .w_full()
                                                         .h(px(preview_h))
+                                                        .p_2()
+                                                        .overflow_hidden()
                                                         .rounded(cx.theme().radius)
                                                         .bg(cx.theme().secondary.opacity(0.35))
                                                         .border_1()

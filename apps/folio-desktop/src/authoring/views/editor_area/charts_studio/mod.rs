@@ -13,7 +13,7 @@ use folio_authoring::charts::{ChartKind, ChartOutputFormat, ChartSpec};
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::InputState;
-use gpui_kit::component::resizable::{h_resizable, resizable_panel};
+use gpui_kit::component::resizable::{h_resizable, resizable_panel, v_resizable};
 use gpui_kit::gpui::{
     AnyElement, Context, Entity, IntoElement as _, ParentElement as _, Styled as _, Subscription,
     Window, div, px,
@@ -137,18 +137,57 @@ impl FolioShell {
             return self.render_charts_catalog_view(window, cx);
         }
 
+        let metrics = crate::layout_metrics::LayoutMetrics::from_window(window);
+        let avail_w =
+            metrics.available_width(self.sidebar_open, self.agent_panel.open, 0.0, 320.0);
+        let stack_vertical = avail_w < 960.0;
+        let inspector_w = (avail_w * 0.42).clamp(320.0, 620.0);
+        let preview_w = if stack_vertical {
+            avail_w
+        } else {
+            (avail_w - inspector_w).max(300.0)
+        };
+        let preview_h = if stack_vertical {
+            (metrics.viewport_h * 0.46).clamp(240.0, 560.0)
+        } else {
+            (metrics.viewport_h - 100.0).max(260.0)
+        };
+
         let header = self.render_charts_header(cx);
         let left_pane = self.render_charts_inspector_pane(cx);
-        let right_pane = self.render_charts_preview_pane(cx);
+        let right_pane = self.render_charts_preview_pane(preview_w, preview_h, cx);
 
-        let split = h_resizable("charts-studio-split")
-            .child(
-                resizable_panel()
-                    .size(px(500.0))
-                    .size_range(px(340.0)..px(820.0))
-                    .child(left_pane),
-            )
-            .child(resizable_panel().child(right_pane));
+        let split = if stack_vertical {
+            v_resizable("charts-studio-split-v")
+                .child(
+                    resizable_panel()
+                        .size(px((metrics.viewport_h * 0.46).clamp(220.0, 520.0)))
+                        .size_range(px(180.0)..px(metrics.viewport_h * 0.78))
+                        .child(left_pane),
+                )
+                .child(
+                    resizable_panel()
+                        .size(px(preview_h))
+                        .size_range(px(200.0)..px(metrics.viewport_h * 0.78))
+                        .child(right_pane),
+                )
+                .into_any_element()
+        } else {
+            h_resizable("charts-studio-split-h")
+                .child(
+                    resizable_panel()
+                        .size(px(inspector_w))
+                        .size_range(px(280.0)..px((avail_w * 0.65).max(320.0)))
+                        .child(left_pane),
+                )
+                .child(
+                    resizable_panel()
+                        .size(px(preview_w))
+                        .size_range(px(280.0)..px((avail_w * 0.75).max(320.0)))
+                        .child(right_pane),
+                )
+                .into_any_element()
+        };
 
         div()
             .size_full()

@@ -409,7 +409,12 @@ impl FolioShell {
     }
 
     #[expect(clippy::too_many_lines)]
-    pub(super) fn render_charts_preview_pane(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_charts_preview_pane(
+        &self,
+        preview_avail_w: f32,
+        preview_avail_h: f32,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let (dir_exists, saved_entries) = self
             .workspace
             .as_ref()
@@ -427,7 +432,7 @@ impl FolioShell {
                         .p_6()
                         .child(
                             div()
-                                .max_w(px(480.0))
+                                .max_w_full()
                                 .p_4()
                                 .rounded(cx.theme().radius_lg)
                                 .border_1()
@@ -440,9 +445,14 @@ impl FolioShell {
                         .into_any_element()
                 } else {
                     let zoom = f32::from(self.charts.zoom_pct.clamp(25, 250)) / 100.0;
-                    let w = (self.charts.spec.width_px as f32) * zoom;
-                    let h = (self.charts.spec.height_px as f32) * zoom;
-                    let outer_r = (w.min(h) * 0.28).clamp(50.0, 180.0);
+                    let exp_w = (self.charts.spec.width_px as f32).max(160.0);
+                    let exp_h = (self.charts.spec.height_px as f32).max(120.0);
+                    let fit_w = (preview_avail_w - 56.0).max(200.0);
+                    let fit_h = (preview_avail_h - 96.0).max(160.0);
+                    let fit_scale = (fit_w / exp_w).min(fit_h / exp_h).min(1.0);
+                    let w = (exp_w * fit_scale * zoom).max(180.0);
+                    let h = (exp_h * fit_scale * zoom).max(140.0);
+                    let outer_r = (w.min(h) * 0.28).clamp(44.0, 180.0);
                     let native_el = render_native_gpui_chart(
                         "live-preview",
                         &self.charts.spec,
@@ -454,11 +464,11 @@ impl FolioShell {
                         .id("charts-preview-scroll")
                         .size_full()
                         .overflow_scrollbar()
-                        .p_6()
+                        .p_4()
                         .flex()
                         .items_center()
                         .justify_center()
-                        .child(div().w(px(w)).h(px(h)).child(native_el))
+                        .child(div().w(px(w)).h(px(h)).flex_shrink_0().overflow_hidden().child(native_el))
                         .into_any_element()
                 }
             }

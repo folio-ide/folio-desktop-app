@@ -27,6 +27,34 @@ pub(super) struct LiveChartPalette {
     pub bearish: Hsla,
 }
 
+fn format_chart_value(v: f64) -> String {
+    let abs = v.abs();
+    if abs >= 1_000_000.0 {
+        return format!("{:.1}M", v / 1_000_000.0);
+    }
+    if abs >= 10_000.0 {
+        return format!("{:.1}k", v / 1_000.0);
+    }
+    if (v - v.round()).abs() < 0.005 {
+        format!("{:.0}", v)
+    } else {
+        format!("{:.2}", v)
+            .trim_end_matches('0')
+            .trim_end_matches('.')
+            .to_owned()
+    }
+}
+
+fn dynamic_tick_stride(count: usize) -> usize {
+    if count <= 8 {
+        1
+    } else if count <= 16 {
+        2
+    } else {
+        (count / 8).max(2)
+    }
+}
+
 fn hsla_from_hex(hex: &str) -> Hsla {
     let trimmed = hex.trim().trim_start_matches('#');
     let val = u32::from_str_radix(trimmed, 16).unwrap_or(0x2563EB);
@@ -208,9 +236,11 @@ pub(super) fn render_native_gpui_chart(
                 .value_axis(true)
                 .grid(spec.show_grid)
                 .tick_margin(tick_stride)
+                .tooltip_title(|r| r.label.clone())
+                .tooltip_value(|_, v| SharedString::from(format_chart_value(v)))
                 .interactive(interactive);
             if spec.show_values {
-                chart = chart.label(|r| format!("{:.0}", r.value));
+                chart = chart.label(|r| format_chart_value(r.value));
             }
             chart.into_any_element()
         }
@@ -238,6 +268,7 @@ pub(super) fn render_native_gpui_chart(
                             color: col,
                         })
                         .collect();
+                    let stride = dynamic_tick_stride(layer.len());
                     let chart = LineChart::new(layer)
                         .id(SharedString::from(format!("{id_prefix}-line-{si}")))
                         .x(|r| r.label.clone())
@@ -247,8 +278,10 @@ pub(super) fn render_native_gpui_chart(
                         .x_axis(true)
                         .y_axis(true)
                         .grid(si == 0 && spec.show_grid)
-                        .tick_margin(1)
+                        .tick_margin(stride)
                         .dot()
+                        .tooltip_title(|r| r.label.clone())
+                        .tooltip_value(|_, v| SharedString::from(format_chart_value(v)))
                         .interactive(interactive && si == 0);
                     let el = if spec.step {
                         chart.step_after().into_any_element()
@@ -261,6 +294,7 @@ pub(super) fn render_native_gpui_chart(
                 }
                 stack_div.into_any_element()
             } else {
+                let stride = dynamic_tick_stride(rows.len());
                 let chart = LineChart::new(rows)
                     .id(SharedString::from(format!("{id_prefix}-line-0")))
                     .x(|r| r.label.clone())
@@ -268,8 +302,10 @@ pub(super) fn render_native_gpui_chart(
                     .stroke(primary_color)
                     .y_axis(true)
                     .grid(spec.show_grid)
-                    .tick_margin(1)
+                    .tick_margin(stride)
                     .dot()
+                    .tooltip_title(|r| r.label.clone())
+                    .tooltip_value(|_, v| SharedString::from(format_chart_value(v)))
                     .interactive(interactive);
                 if spec.step {
                     chart.step_after().into_any_element()
@@ -304,6 +340,7 @@ pub(super) fn render_native_gpui_chart(
                     let stroke_col = series_color(&palette, si);
                     let mut fill_col = stroke_col;
                     fill_col.a = spec.fill_opacity.clamp(0.22, 0.85);
+                    let stride = dynamic_tick_stride(layer.len());
                     let chart = AreaChart::new(layer)
                         .id(SharedString::from(format!("{id_prefix}-area-{si}")))
                         .x(|r| r.label.clone())
@@ -314,7 +351,9 @@ pub(super) fn render_native_gpui_chart(
                         .x_axis(true)
                         .y_axis(true)
                         .grid(si == 0 && spec.show_grid)
-                        .tick_margin(1)
+                        .tick_margin(stride)
+                        .tooltip_title(|r| r.label.clone())
+                        .tooltip_value(|_, _, v| SharedString::from(format_chart_value(v)))
                         .interactive(interactive && si == 0);
                     let el = if spec.step {
                         chart.step_after().into_any_element()
@@ -329,6 +368,7 @@ pub(super) fn render_native_gpui_chart(
             } else {
                 let mut fill_col = primary_color;
                 fill_col.a = spec.fill_opacity.clamp(0.08, 0.9);
+                let stride = dynamic_tick_stride(rows.len());
                 let chart = AreaChart::new(rows)
                     .id(SharedString::from(format!("{id_prefix}-area-0")))
                     .x(|r| r.label.clone())
@@ -337,7 +377,9 @@ pub(super) fn render_native_gpui_chart(
                     .fill(fill_col)
                     .y_axis(true)
                     .grid(spec.show_grid)
-                    .tick_margin(1)
+                    .tick_margin(stride)
+                    .tooltip_title(|r| r.label.clone())
+                    .tooltip_value(|_, _, v| SharedString::from(format_chart_value(v)))
                     .interactive(interactive);
                 if spec.step {
                     chart.step_after().into_any_element()
@@ -350,16 +392,26 @@ pub(super) fn render_native_gpui_chart(
         }
         ChartKind::Pie => {
             let show_vals = spec.show_values || outer_radius >= 70.0;
+            let total: f64 = rows.iter().map(|r| r.value.max(0.0)).sum::<f64>().max(0.0001);
             let mut chart = PieChart::new(rows)
                 .id(SharedString::from(format!("{id_prefix}-pie")))
                 .value(|r| r.value.max(0.0) as f32)
                 .color(|r| r.color)
                 .label(move |r| {
                     if show_vals {
-                        SharedString::from(format!("{}: {:.0}", r.label, r.value))
+                        let pct = (r.value.max(0.0) / total) * 100.0;
+                        SharedString::from(format!(
+                            "{}: {} ({pct:.0}%)",
+                            r.label,
+                            format_chart_value(r.value)
+                        ))
                     } else {
                         r.label.clone()
                     }
+                })
+                .tooltip_name(|r| r.label.clone())
+                .tooltip_value(|_, v, pct| {
+                    SharedString::from(format!("{} ({:.1}%)", format_chart_value(f64::from(v)), pct))
                 })
                 .label_gap(if outer_radius <= 0.0 || outer_radius < 70.0 {
                     10.0
@@ -576,7 +628,7 @@ pub(super) fn render_native_gpui_chart(
                 .low(|c| c.low)
                 .close(|c| c.close)
                 .grid(spec.show_grid)
-                .tick_margin(1)
+                .tick_margin(dynamic_tick_stride(spec.candles.len()))
                 .interactive(interactive)
                 .into_any_element()
         }
