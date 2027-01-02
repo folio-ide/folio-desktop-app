@@ -71,6 +71,7 @@ impl FolioShell {
         }
         self.settings_open = !self.settings_open;
         if self.settings_open {
+            self.hide_team_webview(cx);
             self.active_diff = None;
             folio_extensions::infrastructure::engine_registry::invalidate_system_engine_cache();
             self.sync_active_engine_paths();

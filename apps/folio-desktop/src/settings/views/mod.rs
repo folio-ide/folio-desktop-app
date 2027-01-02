@@ -3,5 +3,6 @@
 mod appearance;
 mod controls;
 mod font_picker;
+mod modal;
 
 pub(crate) use controls::*;

@@ -43,12 +43,6 @@ impl FolioShell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        if self.settings_open {
-            return crate::shell::render::home::motion::section_fade_in(
-                "ide-view-settings",
-                self.render_settings_view(cx),
-            );
-        }
         if self.assets_catalog.open {
             return self.render_assets_catalog(window, cx);
         }
