@@ -28,8 +28,13 @@ pub enum AgentChatEntry {
         /// Workspace-relative attached file paths.
         files: Vec<PathBuf>,
     },
-    /// Assistant prose response.
-    Assistant(String),
+    /// Assistant prose response, stamped with the model that generated it.
+    Assistant {
+        /// Markdown response text.
+        text: String,
+        /// Model or agent display label active when this message was generated.
+        model: Option<String>,
+    },
     /// Collapsible thinking / reasoning block.
     Thought {
         /// Accumulated reasoning text.
@@ -487,6 +492,8 @@ pub struct AgentPanelCallbacks {
     pub fork_acp_session: AgentClickCb,
     /// Open an external URL (e.g. plan upgrade URI).
     pub open_external_url: AgentArgCb<String>,
+    /// Open a workspace or `file://` path referenced in an agent message inside Folio's editor.
+    pub open_file: AgentArgCb<String>,
     /// Expand or collapse the live ACP task plan card.
     pub toggle_plan_expand: AgentClickCb,
     /// Resume a remote ACP session returned by `session/list`.

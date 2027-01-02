@@ -54,16 +54,49 @@ impl LayoutMetrics {
         }
     }
 
-    /// Fluid width for the animated Folio wordmark in Home.
+    /// Fluid available content width inside Home (after sidebar and horizontal padding).
+    #[must_use]
+    pub(crate) fn home_available_width(self) -> f32 {
+        let sidebar_w = if self.tier == LayoutTier::Compact {
+            190.0
+        } else {
+            240.0
+        };
+        (self.viewport_w - sidebar_w - 64.0).max(320.0)
+    }
+
+    /// Fluid width for the animated Folio wordmark in Home, adapting to both width and height.
     #[must_use]
     pub(crate) fn home_logo_width(self) -> f32 {
-        (self.viewport_w * 0.24).clamp(180.0, 340.0)
+        let by_w = self.home_available_width() * 0.28;
+        let by_h = self.viewport_h * 0.28;
+        by_w.min(by_h).clamp(150.0, 320.0)
     }
 
     /// Fluid `max_w` for the Home composer and hero text block.
     #[must_use]
     pub(crate) fn home_composer_max_width(self) -> f32 {
-        (self.viewport_w * 0.62).clamp(480.0, 780.0)
+        let avail = self.home_available_width();
+        (avail * 0.78).min(avail).clamp(320.0, 780.0)
+    }
+
+    /// Fluid vertical gap between hero and composer in the Home empty state.
+    #[must_use]
+    pub(crate) fn home_compose_gap(self) -> f32 {
+        (self.viewport_h * 0.032).clamp(14.0, 32.0)
+    }
+
+    /// Fluid horizontal padding for the Home compose canvas.
+    #[must_use]
+    pub(crate) fn home_compose_px(self) -> f32 {
+        (self.home_available_width() * 0.04).clamp(16.0, 40.0)
+    }
+
+    /// Approximate vertical offset from the bottom edge to the centered empty composer,
+    /// used to animate the composer smoothly downward when a conversation starts.
+    #[must_use]
+    pub(crate) fn home_compose_center_offset(self) -> f32 {
+        ((self.viewport_h - 320.0) * 0.34).clamp(32.0, 220.0)
     }
 
     /// Fluid sidebar width for the onboarding flow.
@@ -143,18 +176,22 @@ mod tests {
     fn classifies_tiers_and_clamps_fluid_sizes() {
         let compact = LayoutMetrics::from_dimensions(640.0, 480.0);
         assert_eq!(compact.tier, LayoutTier::Compact);
-        assert_eq!(compact.home_logo_width(), 180.0);
-        assert_eq!(compact.home_composer_max_width(), 480.0);
+        assert_eq!(compact.home_logo_width(), 150.0);
+        assert_eq!(compact.home_composer_max_width(), 320.0);
         assert_eq!(compact.onboarding_sidebar_width(), 220.0);
+        assert!(compact.home_compose_gap() >= 14.0 && compact.home_compose_gap() <= 32.0);
+        assert!(compact.home_compose_center_offset() >= 32.0);
 
         let medium = LayoutMetrics::from_dimensions(1100.0, 720.0);
         assert_eq!(medium.tier, LayoutTier::Medium);
-        assert!(medium.home_logo_width() > 240.0 && medium.home_logo_width() < 280.0);
+        assert!(medium.home_logo_width() > 190.0 && medium.home_logo_width() < 240.0);
+        assert!(medium.home_composer_max_width() > 580.0 && medium.home_composer_max_width() < 700.0);
 
         let expanded = LayoutMetrics::from_dimensions(1920.0, 1080.0);
         assert_eq!(expanded.tier, LayoutTier::Expanded);
-        assert_eq!(expanded.home_logo_width(), 340.0);
+        assert_eq!(expanded.home_logo_width(), 302.4);
         assert_eq!(expanded.home_composer_max_width(), 780.0);
+        assert_eq!(expanded.home_compose_center_offset(), 220.0);
         assert_eq!(expanded.onboarding_max_width(), 1120.0);
         assert_eq!(expanded.page_content_max_width(), 1040.0);
         assert_eq!(expanded.modal_max_width(), 1060.0);

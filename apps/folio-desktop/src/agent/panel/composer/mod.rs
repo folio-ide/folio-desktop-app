@@ -365,7 +365,11 @@ pub fn render_composer_and_meter<V: 'static>(
                 .p_2p5()
                 .rounded(px(12.0))
                 .border_1()
-                .border_color(cx.theme().border)
+                .border_color(if state.running {
+                    cx.theme().primary.opacity(0.55)
+                } else {
+                    cx.theme().border
+                })
                 .bg(cx.theme().background)
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .children(has_chips.then_some(chips_row))
@@ -416,19 +420,33 @@ pub fn render_composer_and_meter<V: 'static>(
                                         .on_click(move |ev, win, app| cb(ev, win, app))
                                         .into_any_element()
                                 })
-                                .child(if state.running {
-                                    Button::new("agent-send-btn")
-                                        .outline()
-                                        .xsmall()
-                                        .icon(LucideIcon::Square)
-                                        .on_click(send_or_stop)
-                                } else {
-                                    Button::new("agent-send-btn")
-                                        .primary()
-                                        .xsmall()
-                                        .icon(IconName::ArrowUp)
-                                        .tooltip(labels.send.clone())
-                                        .on_click(send_or_stop)
+                                .child({
+                                    use gpui_kit::{Animation, AnimationExt as _, ease_out_quint};
+                                    let btn = if state.running {
+                                        Button::new("agent-send-btn")
+                                            .outline()
+                                            .xsmall()
+                                            .icon(LucideIcon::Square)
+                                            .on_click(send_or_stop)
+                                    } else {
+                                        Button::new("agent-send-btn")
+                                            .primary()
+                                            .xsmall()
+                                            .icon(IconName::ArrowUp)
+                                            .tooltip(labels.send.clone())
+                                            .on_click(send_or_stop)
+                                    };
+                                    let anim_id = if state.running {
+                                        "agent-btn-stop-anim"
+                                    } else {
+                                        "agent-btn-send-anim"
+                                    };
+                                    div().child(btn).with_animation(
+                                        anim_id,
+                                        Animation::new(std::time::Duration::from_millis(140))
+                                            .with_easing(ease_out_quint()),
+                                        |el, delta| el.opacity(0.55 + 0.45 * delta),
+                                    )
                                 }),
                         ),
                 ),

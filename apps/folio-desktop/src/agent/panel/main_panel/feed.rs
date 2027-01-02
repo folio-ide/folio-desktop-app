@@ -156,7 +156,7 @@ pub fn agent_feed_sync_signature(state: &AgentPanelState) -> (String, usize, usi
         .unwrap_or_default();
     let tail_sig = rows.last().map_or(0, |row| match row {
         AgentFeedRow::Entry { entry, .. } => match entry {
-            AgentChatEntry::Assistant(text) | AgentChatEntry::Error(text) => text.len(),
+            AgentChatEntry::Assistant { text, .. } | AgentChatEntry::Error(text) => text.len(),
             AgentChatEntry::User { text, files } => text.len().saturating_add(files.len()),
             AgentChatEntry::Thought { text, collapsed } => {
                 text.len().saturating_add(usize::from(*collapsed))
@@ -218,6 +218,7 @@ pub fn render_agent_feed_scroller<V: 'static>(
     state: &AgentPanelState,
     scroller: &Entity<MessageScrollerState>,
     active_model: &str,
+    content_max_w: Option<f32>,
     bottom_fade: Hsla,
     auth_texts: Option<&types::AcpAuthTexts>,
     balance_texts: Option<&types::ProviderBalanceTexts>,
@@ -230,6 +231,7 @@ pub fn render_agent_feed_scroller<V: 'static>(
     toggle_skill_rc: &Rc<types::AgentArgCb<String>>,
     toggle_work_group_rc: &Rc<types::AgentArgCb<usize>>,
     open_diff_rc: &Rc<types::AgentDiffCb>,
+    open_file_rc: &Rc<types::AgentArgCb<String>>,
     toggle_expand_rc: &Rc<types::AgentArgCb<usize>>,
     copy_text_rc: &Rc<types::AgentArgCb<String>>,
     respond_perm_rc: &Rc<types::AgentArgCb<bool>>,
@@ -281,6 +283,7 @@ pub fn render_agent_feed_scroller<V: 'static>(
     let toggle_skill = Rc::clone(toggle_skill_rc);
     let toggle_work_group = Rc::clone(toggle_work_group_rc);
     let open_diff = Rc::clone(open_diff_rc);
+    let open_file = Rc::clone(open_file_rc);
     let toggle_expand = Rc::clone(toggle_expand_rc);
     let copy_text = Rc::clone(copy_text_rc);
     let respond_perm = Rc::clone(respond_perm_rc);
@@ -355,6 +358,7 @@ pub fn render_agent_feed_scroller<V: 'static>(
                 *worked_secs,
                 &toggle_work_group,
                 &open_diff,
+                &open_file,
                 &toggle_expand,
                 &copy_text,
                 win,
@@ -366,6 +370,7 @@ pub fn render_agent_feed_scroller<V: 'static>(
                 &assistant_label,
                 active_acp_id.as_deref(),
                 &open_diff,
+                &open_file,
                 &toggle_expand,
                 &copy_text,
                 app,
@@ -423,12 +428,28 @@ pub fn render_agent_feed_scroller<V: 'static>(
             }
         };
 
-        div()
-            .w_full()
-            .px_3()
-            .py_1()
-            .child(content)
-            .into_any_element()
+        if let Some(max_w) = content_max_w {
+            div()
+                .w_full()
+                .h_flex()
+                .justify_center()
+                .child(
+                    div()
+                        .w_full()
+                        .max_w(gpui_kit::px(max_w))
+                        .px_4()
+                        .py_1()
+                        .child(content),
+                )
+                .into_any_element()
+        } else {
+            div()
+                .w_full()
+                .px_3()
+                .py_1()
+                .child(content)
+                .into_any_element()
+        }
     })
     .size_full()
     .scrollbar(true)

@@ -90,11 +90,11 @@ impl FolioShell {
             .iter()
             .filter_map(|e| match e {
                 AgentChatEntry::User { text, .. } => Some((true, text.clone())),
-                AgentChatEntry::Assistant(text) => Some((false, text.clone())),
+                AgentChatEntry::Assistant { text, .. } => Some((false, text.clone())),
                 _ => None,
             })
             .collect();
-        if messages.is_empty() && thread.acp_session_id.is_none() {
+        if messages.is_empty() {
             let thread_id = thread.id.clone();
             self.agent_panel.thread_store.remove_thread(&thread_id);
             return;
@@ -387,7 +387,7 @@ impl FolioShell {
                     let short: String = text.chars().take(120).collect();
                     let _ = writeln!(summary, "- User: {short}");
                 }
-                AgentChatEntry::Assistant(text) => {
+                AgentChatEntry::Assistant { text, .. } => {
                     let short: String = text.chars().take(160).collect();
                     let _ = writeln!(summary, "- Assistant: {short}");
                 }
@@ -399,7 +399,10 @@ impl FolioShell {
                 AgentChatEntry::Thought { .. } | AgentChatEntry::Error(_) => {}
             }
         }
-        thread.entries = vec![AgentChatEntry::Assistant(summary)];
+        thread.entries = vec![AgentChatEntry::Assistant {
+            text: summary,
+            model: None,
+        }];
         thread.input_tokens = 0;
         thread.output_tokens = 0;
         cx.notify();
@@ -431,7 +434,10 @@ impl FolioShell {
                         files: Vec::new(),
                     });
                 } else {
-                    thread.entries.push(AgentChatEntry::Assistant(text));
+                    thread.entries.push(AgentChatEntry::Assistant {
+                        text,
+                        model: None,
+                    });
                 }
             }
             self.agent_panel.threads.push(thread);
@@ -520,7 +526,10 @@ impl FolioShell {
                         files: Vec::new(),
                     });
                 } else {
-                    thread.entries.push(AgentChatEntry::Assistant(text.clone()));
+                    thread.entries.push(AgentChatEntry::Assistant {
+                        text: text.clone(),
+                        model: None,
+                    });
                 }
             }
         }

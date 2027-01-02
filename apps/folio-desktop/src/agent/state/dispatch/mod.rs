@@ -61,7 +61,7 @@ impl FolioShell {
                     .iter()
                     .filter_map(|e| match e {
                         AgentChatEntry::User { text, .. } => Some((true, text.clone())),
-                        AgentChatEntry::Assistant(text) => Some((false, text.clone())),
+                        AgentChatEntry::Assistant { text, .. } => Some((false, text.clone())),
                         _ => None,
                     })
                     .collect()

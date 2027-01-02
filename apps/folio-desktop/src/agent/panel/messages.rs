@@ -2,7 +2,29 @@
 //! `@file` context mentions, workspace skills, and checkpoint restore.
 
 use std::rc::Rc;
+use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
+
+fn pending_file_links() -> &'static Mutex<Vec<String>> {
+    static QUEUE: OnceLock<Mutex<Vec<String>>> = OnceLock::new();
+    QUEUE.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+/// Queues a `file://` link clicked inside `TextView::markdown` (which requires `Send + Sync`)
+/// so `FolioShell::render` can open it directly inside Folio's editor.
+pub(crate) fn queue_pending_file_link(url: String) {
+    if let Ok(mut queue) = pending_file_links().lock() {
+        queue.push(url);
+    }
+}
+
+/// Drains queued `file://` links clicked from assistant Markdown messages.
+pub(crate) fn drain_pending_file_links() -> Vec<String> {
+    pending_file_links()
+        .lock()
+        .map(|mut q| std::mem::take(&mut *q))
+        .unwrap_or_default()
+}
 
 use crate::icons::acp_agent_icon_element;
 use folio_agent::infrastructure::threads::now_epoch_secs;
@@ -22,8 +44,9 @@ use gpui_kit::component::text::TextView;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    Anchor, App, ElementId, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
-    SharedString, StatefulInteractiveElement as _, Styled as _, div, px,
+    Anchor, Animation, AnimationExt as _, App, ElementId, FontWeight, InteractiveElement as _,
+    IntoElement, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _,
+    div, ease_out_quint, px,
 };
 
 use super::pickers::model_provider_icon;
@@ -41,6 +64,91 @@ fn render_assistant_icon(
     }
 }
 
+fn render_file_chip(
+    id: ElementId,
+    path_label: &str,
+    on_open_file: Rc<AgentArgCb<String>>,
+    cx: &App,
+) -> gpui_kit::AnyElement {
+    let basename = std::path::Path::new(path_label)
+        .file_name()
+        .and_then(|n| n.to_str())
+        .filter(|s| !s.is_empty())
+        .unwrap_or(path_label)
+        .to_owned();
+    let target = path_label.to_owned();
+    div()
+        .id(id)
+        .h_flex()
+        .items_center()
+        .gap_1()
+        .px_1p5()
+        .py(px(2.0))
+        .rounded(cx.theme().radius)
+        .bg(cx.theme().secondary.opacity(0.65))
+        .border_1()
+        .border_color(cx.theme().border.opacity(0.55))
+        .text_xs()
+        .text_color(cx.theme().foreground.opacity(0.92))
+        .cursor_pointer()
+        .hover(|s| {
+            s.bg(cx.theme().secondary)
+                .border_color(cx.theme().primary.opacity(0.55))
+        })
+        .on_click(move |_, win, app| {
+            app.stop_propagation();
+            on_open_file(target.clone(), win, app);
+        })
+        .child(
+            Icon::new(LucideIcon::FileText)
+                .xsmall()
+                .text_color(cx.theme().primary.opacity(0.85)),
+        )
+        .child(div().truncate().child(basename))
+        .into_any_element()
+}
+
+fn looks_like_file_path(s: &str) -> bool {
+    let trimmed = s.trim();
+    !trimmed.is_empty()
+        && !trimmed.contains('\n')
+        && !trimmed.contains(' ')
+        && (trimmed.contains('/') || trimmed.contains('.'))
+        && trimmed.len() <= 160
+}
+
+fn humanize_tool_call(name: &str, running: bool) -> &'static str {
+    let lower = name.to_ascii_lowercase();
+    if lower.contains("read") || lower.contains("view") || lower.contains("open") {
+        if running { "Reading" } else { "Read" }
+    } else if lower.contains("edit")
+        || lower.contains("write")
+        || lower.contains("patch")
+        || lower.contains("replace")
+    {
+        if running { "Editing" } else { "Edited" }
+    } else if lower.contains("compile") || lower.contains("build") || lower.contains("typst") {
+        if running { "Compiling" } else { "Compiled" }
+    } else if lower.contains("search")
+        || lower.contains("grep")
+        || lower.contains("find")
+        || lower.contains("list")
+    {
+        if running { "Searching" } else { "Searched" }
+    } else if lower.contains("run")
+        || lower.contains("cmd")
+        || lower.contains("bash")
+        || lower.contains("shell")
+        || lower.contains("exec")
+    {
+        if running { "Running" } else { "Ran" }
+    } else if running {
+        "Working"
+    } else {
+        "Done"
+    }
+}
+
 #[expect(clippy::too_many_lines, clippy::too_many_arguments)]
 pub(super) fn render_chat_entry(
     idx: usize,
@@ -48,6 +156,7 @@ pub(super) fn render_chat_entry(
     assistant_label: &str,
     active_acp_id: Option<&str>,
     on_open_diff: &Rc<AgentDiffCb>,
+    on_open_file: &Rc<AgentArgCb<String>>,
     on_toggle_expand: &Rc<AgentArgCb<usize>>,
     on_copy: &Rc<AgentArgCb<String>>,
     cx: &App,
@@ -56,35 +165,28 @@ pub(super) fn render_chat_entry(
         AgentChatEntry::User { text, files } => {
             let bubble = Bubble::new()
                 .with_variant(BubbleVariant::Secondary)
-                .max_w(px(280.0))
+                .max_w(px(360.0))
                 .overflow_hidden()
                 .px_3()
-                .py_1p5()
+                .py_2()
                 .rounded(px(14.0))
+                .v_flex()
+                .gap_1p5()
                 .children((!files.is_empty()).then(|| {
                     div()
                         .w_full()
-                        .min_w_0()
-                        .truncate()
-                        .text_xs()
-                        .text_color(cx.theme().primary)
-                        .child(
-                            files
-                                .iter()
-                                .map(|p| {
-                                    let name = p
-                                        .file_name()
-                                        .and_then(|n| n.to_str())
-                                        .unwrap_or_default();
-                                    if name.is_empty() {
-                                        format!("@{}", p.display())
-                                    } else {
-                                        format!("@{name}")
-                                    }
-                                })
-                                .collect::<Vec<_>>()
-                                .join(" "),
-                        )
+                        .h_flex()
+                        .flex_wrap()
+                        .gap_1()
+                        .children(files.iter().enumerate().map(|(f_idx, p)| {
+                            let label = p.to_string_lossy().replace('\\', "/");
+                            render_file_chip(
+                                ElementId::Name(format!("agent-user-chip-{idx}-{f_idx}").into()),
+                                &label,
+                                Rc::clone(on_open_file),
+                                cx,
+                            )
+                        }))
                 }))
                 .child(
                     div()
@@ -94,19 +196,31 @@ pub(super) fn render_chat_entry(
                         .child(text.clone()),
                 );
 
-            Message::new()
+            let msg = Message::new()
                 .id(ElementId::Name(format!("agent-msg-{idx}").into()))
                 .alignment(MessageAlignment::End)
-                .content(MessageContent::new().bubble(bubble))
+                .content(MessageContent::new().bubble(bubble));
+            div()
+                .w_full()
+                .child(msg)
+                .with_animation(
+                    ElementId::Name(format!("agent-user-enter-{idx}").into()),
+                    Animation::new(Duration::from_millis(180)).with_easing(ease_out_quint()),
+                    |el, delta| el.opacity(delta).pt(px((1.0 - delta) * 10.0)),
+                )
                 .into_any_element()
         }
-        AgentChatEntry::Assistant(text) => {
+        AgentChatEntry::Assistant { text, model } => {
             let cb_copy = Rc::clone(on_copy);
             let text_owned = text.clone();
-            let display_model = if assistant_label.trim().is_empty() {
+            let raw_model = model
+                .as_deref()
+                .filter(|m| !m.trim().is_empty())
+                .unwrap_or(assistant_label);
+            let display_model = if raw_model.trim().is_empty() {
                 "Assistant"
             } else {
-                assistant_label
+                raw_model
             };
             let model_hover_name = display_model.to_owned();
             let acp_id_owned = active_acp_id.map(str::to_owned);
@@ -161,8 +275,14 @@ pub(super) fn render_chat_entry(
                 SharedString::from(text.clone()),
             )
             .selectable(true)
+            .plugin(super::file_chip_plugin::FileChipMarkdownPlugin)
             .on_link_click(|url, _, _, app| {
-                app.open_url(url);
+                if url.starts_with("file://") {
+                    queue_pending_file_link(url.to_string());
+                    app.refresh_windows();
+                } else {
+                    app.open_url(url);
+                }
             });
             let body = Bubble::new()
                 .with_variant(BubbleVariant::Ghost)
@@ -180,13 +300,21 @@ pub(super) fn render_chat_entry(
                         }),
                 );
 
-            Message::new()
+            let msg = Message::new()
                 .id(ElementId::Name(format!("agent-msg-{idx}").into()))
                 .alignment(MessageAlignment::Start)
                 .py_0p5()
                 .header(header)
                 .content(MessageContent::new().bubble(body))
-                .footer(footer)
+                .footer(footer);
+            div()
+                .w_full()
+                .child(msg)
+                .with_animation(
+                    ElementId::Name(format!("agent-asst-enter-{idx}").into()),
+                    Animation::new(Duration::from_millis(160)).with_easing(ease_out_quint()),
+                    |el, delta| el.opacity(0.85 + 0.15 * delta).pt(px((1.0 - delta) * 4.0)),
+                )
                 .into_any_element()
         }
         AgentChatEntry::Thought { text, collapsed } => {
@@ -311,8 +439,31 @@ pub(super) fn render_chat_entry(
                 let a_lines = after.lines().count();
                 let added = a_lines.saturating_sub(b_lines);
                 let removed = b_lines.saturating_sub(a_lines);
-                format!("+{added} -{removed}")
+                (added, removed)
             });
+            let verb = humanize_tool_call(name, ok.is_none());
+            let target_el: gpui_kit::AnyElement = if is_multiline {
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(first_line.clone())
+                    .into_any_element()
+            } else if looks_like_file_path(&display_detail) {
+                render_file_chip(
+                    ElementId::Name(format!("agent-tool-chip-{idx}").into()),
+                    &display_detail,
+                    Rc::clone(on_open_file),
+                    cx,
+                )
+            } else {
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(display_detail.clone())
+                    .into_any_element()
+            };
             let diff_btn = diff.clone().map(|(rel, before, after)| {
                 let cb = Rc::clone(on_open_diff);
                 Button::new(ElementId::Name(format!("agent-diff-{idx}").into()))
@@ -387,24 +538,46 @@ pub(super) fn render_chat_entry(
                                     cx.theme().muted_foreground
                                 })
                                 .child(div().flex_shrink_0().child(status_icon))
-                                .child(div().flex_1().min_w_0().truncate().child(if is_multiline {
-                                    first_line
-                                } else {
-                                    display_detail
-                                })),
+                                .child(
+                                    div()
+                                        .flex_shrink_0()
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .text_color(if *ok == Some(false) {
+                                            cx.theme().danger
+                                        } else {
+                                            cx.theme().foreground.opacity(0.85)
+                                        })
+                                        .child(verb),
+                                )
+                                .child(target_el),
                         )
                         .child(
                             div()
                                 .flex_shrink_0()
                                 .h_flex()
                                 .items_center()
-                                .gap_1()
-                                .when_some(diff_stats, |el, stats| {
+                                .gap_1p5()
+                                .when_some(diff_stats, |el, (added, removed)| {
                                     el.child(
                                         div()
+                                            .h_flex()
+                                            .items_center()
+                                            .gap_1()
                                             .text_xs()
-                                            .text_color(cx.theme().muted_foreground)
-                                            .child(stats),
+                                            .when(added > 0, |d| {
+                                                d.child(
+                                                    div()
+                                                        .text_color(cx.theme().success)
+                                                        .child(format!("+{added}")),
+                                                )
+                                            })
+                                            .when(removed > 0, |d| {
+                                                d.child(
+                                                    div()
+                                                        .text_color(cx.theme().danger)
+                                                        .child(format!("−{removed}")),
+                                                )
+                                            }),
                                     )
                                 })
                                 .children(diff_btn)

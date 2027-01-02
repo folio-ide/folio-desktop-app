@@ -63,6 +63,7 @@ pub fn render_agent_panel<V: 'static>(
     let toggle_sel_rc = Rc::new(callbacks.toggle_selection_ctx);
     let toggle_git_rc = Rc::new(callbacks.toggle_git_ctx);
     let open_diff_rc = Rc::new(callbacks.open_tool_diff);
+    let open_file_rc = Rc::new(callbacks.open_file);
     let toggle_expand_rc = Rc::new(callbacks.toggle_entry_expand);
     let run_slash_rc = Rc::new(callbacks.run_slash_command);
     let auth_acp_rc = Rc::new(callbacks.authenticate_acp);
@@ -250,6 +251,7 @@ pub fn render_agent_panel<V: 'static>(
         state,
         scroller,
         active_model,
+        None,
         cx.theme().sidebar,
         labels.auth_texts.as_ref(),
         labels.balance_texts.as_ref(),
@@ -262,6 +264,7 @@ pub fn render_agent_panel<V: 'static>(
         &toggle_skill_rc,
         &toggle_work_group_rc,
         &open_diff_rc,
+        &open_file_rc,
         &toggle_expand_rc,
         &copy_text_rc,
         &respond_perm_rc,
