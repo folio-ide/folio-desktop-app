@@ -436,7 +436,7 @@ pub fn render_agent_feed_scroller<V: 'static>(
                 .child(
                     div()
                         .w_full()
-                        .max_w(px(max_w))
+                        .max_w(gpui_kit::px(max_w))
                         .px_4()
                         .py_1()
                         .child(content),
